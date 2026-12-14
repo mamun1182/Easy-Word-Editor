@@ -16,6 +16,7 @@ const imgToolbar = document.getElementById("imgToolbar");
 
 let avroEnabled = true;
 let currentZoom = 1;
+let lastWinWidth = window.innerWidth;
 let savedRange = null;
 let selectedImg = null;
 
@@ -29,6 +30,7 @@ let currentHeader = "";
 let currentFooter = "";
 let showPageNum = false;
 
+workspace.style.touchAction = "pan-x pan-y";
 document.execCommand("defaultParagraphSeparator", false, "p");
 
 if (localStorage.getItem("easyword_dark_ui") === "1") {
@@ -226,7 +228,7 @@ function insertHtmlAtCursor(html) {
   captureCursor(); updateStats(); saveDoc();
 }
 
-// ৩. পেজ সেটআপ ও সঠিক জুম ইঞ্জিন
+// ৩. পেজ সেটআপ ও ২-আঙুলে জুম ইঞ্জিন
 function syncZoomBoxSize() {
   const w = pageFrame.offsetWidth;
   const h = pageFrame.offsetHeight;
@@ -258,33 +260,51 @@ document.getElementById("btnZoomIn").onclick = () => applyZoom(currentZoom + 0.1
 document.getElementById("btnZoomOut").onclick = () => applyZoom(currentZoom - 0.15);
 document.getElementById("btnZoomFit").onclick = fitToScreen;
 
-// ২-আঙুলে Pinch-to-Zoom সাপোর্ট
+// ২-আঙুলে নিখুঁত Pinch-to-Zoom (কিবোর্ড বা স্ক্রল আটকাবে না)
+let isPinching = false;
 let pinchStartDist = 0;
 let pinchStartZoom = 1;
 
+function getTouchDist(touches) {
+  return Math.hypot(
+    touches[0].clientX - touches[1].clientX,
+    touches[0].clientY - touches[1].clientY
+  );
+}
+
 workspace.addEventListener("touchstart", (e) => {
   if (e.touches.length === 2) {
-    pinchStartDist = Math.hypot(
-      e.touches[0].clientX - e.touches[1].clientX,
-      e.touches[0].clientY - e.touches[1].clientY
-    );
+    if (e.cancelable) e.preventDefault();
+    isPinching = true;
+    pinchStartDist = getTouchDist(e.touches);
     pinchStartZoom = currentZoom;
   }
-}, { passive: true });
+}, { passive: false });
 
 workspace.addEventListener("touchmove", (e) => {
-  if (e.touches.length === 2 && pinchStartDist > 0) {
-    e.preventDefault();
-    const dist = Math.hypot(
-      e.touches[0].clientX - e.touches[1].clientX,
-      e.touches[0].clientY - e.touches[1].clientY
-    );
+  if (e.touches.length === 2) {
+    if (e.cancelable) e.preventDefault();
+    if (!isPinching || pinchStartDist <= 0) {
+      isPinching = true;
+      pinchStartDist = getTouchDist(e.touches);
+      pinchStartZoom = currentZoom;
+      return;
+    }
+    const dist = getTouchDist(e.touches);
     applyZoom(pinchStartZoom * (dist / pinchStartDist));
   }
 }, { passive: false });
 
 workspace.addEventListener("touchend", (e) => {
-  if (e.touches.length < 2) pinchStartDist = 0;
+  if (e.touches.length < 2) {
+    isPinching = false;
+    pinchStartDist = 0;
+  }
+});
+
+workspace.addEventListener("touchcancel", () => {
+  isPinching = false;
+  pinchStartDist = 0;
 });
 
 function applyPageSetup() {
@@ -814,4 +834,9 @@ docTitle.addEventListener("input", saveDoc);
 
 initDocsStore();
 window.addEventListener("load", fitToScreen);
-window.addEventListener("resize", fitToScreen);
+window.addEventListener("resize", () => {
+  if (window.innerWidth !== lastWinWidth) {
+    lastWinWidth = window.innerWidth;
+    fitToScreen();
+  }
+});
