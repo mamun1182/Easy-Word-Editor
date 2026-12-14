@@ -2,10 +2,15 @@ const ribbonEl = document.getElementById("ribbon");
 const btnToggleTools = document.getElementById("btnToggleTools");
 const btnAutoHide = document.getElementById("btnAutoHide");
 
+const rulerGrid = document.getElementById("rulerGrid");
+const rulerCorner = document.getElementById("rulerCorner");
+const topRulerTicks = document.getElementById("topRulerTicks");
+const leftRulerTicks = document.getElementById("leftRulerTicks");
+const marginDragToast = document.getElementById("marginDragToast");
+
 const pageFrame = document.getElementById("pageFrame");
 const page = document.getElementById("page");
 const leftMarginNote = document.getElementById("leftMarginNote");
-const leftMarginHandle = document.getElementById("leftMarginHandle");
 const stampSpaceLabel = document.getElementById("stampSpaceLabel");
 const btnStampMenu = document.getElementById("btnStampMenu");
 const pageHeaderEl = document.getElementById("pageHeader");
@@ -37,15 +42,22 @@ let lastActiveEditor = page;
 
 let toolsCollapsed = localStorage.getItem("easyword_tools_collapsed") === "1";
 let autoHideTools = localStorage.getItem("easyword_autohide") === "1";
+let rulerUnit = localStorage.getItem("easyword_ruler_unit") || "cm";
 
 let docsStore = [];
 let activeDocId = null;
 let activeFolderTab = "drafts";
 let currentPageSize = "a4";
+let customPageW = 210;
+let customPageH = 297;
 let currentOrientation = "portrait";
 let currentMargins = { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 };
+let currentGutter = 0;
 let currentBorder = "none";
 let currentLineSpacing = "1.35";
+let currentParaBefore = 0;
+let currentParaAfter = 0;
+let currentFirstIndent = 0;
 let showPageNum = false;
 let showGuides = true;
 let stampEnabled = false;
@@ -54,6 +66,7 @@ let stampHeightMm = 95;
 workspace.style.touchAction = "pan-x pan-y";
 document.execCommand("defaultParagraphSeparator", false, "p");
 
+// ০. টুলবার হাইড
 function syncRibbonCollapseUI() {
   ribbonEl.classList.toggle("tools-collapsed", toolsCollapsed);
   btnToggleTools.textContent = toolsCollapsed ? "🔽 টুলস" : "🔼 টুলস";
@@ -69,6 +82,7 @@ btnAutoHide.addEventListener("click", () => {
 });
 syncRibbonCollapseUI();
 
+// ১. থিম
 function applyTheme(themeName) {
   document.body.classList.remove("theme-blue", "theme-green", "theme-purple", "theme-crimson", "theme-sepia", "theme-dark");
   if (themeName && themeName !== "blue") document.body.classList.add(`theme-${themeName}`);
@@ -86,15 +100,18 @@ document.getElementById("themeGrid").addEventListener("click", (e) => {
   themeModal.classList.remove("open");
 });
 
+// ২. ফাইল ম্যানেজার ও সেভ মোডাল
 function makeNewDocObject(title = "নতুন ডকুমেন্ট", html = "<p>এখানে লেখা শুরু করুন...</p>") {
   return {
     id: "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     title, html, leftMarginHtml: "", headerHtml: "", footerHtml: "",
     updatedAt: Date.now(),
-    pageSize: "a4", orientation: "portrait",
+    pageSize: "a4", customPageW: 210, customPageH: 297,
+    orientation: "portrait",
     margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
-    pageColor: "#ffffff", pageBorder: "none",
-    lineSpacing: "1.35", showPageNum: false, showGuides: true,
+    gutter: 0, pageColor: "#ffffff", pageBorder: "none",
+    lineSpacing: "1.35", paraBefore: 0, paraAfter: 0, firstIndent: 0,
+    showPageNum: false, showGuides: true,
     stampEnabled: false, stampHeightMm: 95
   };
 }
@@ -120,28 +137,31 @@ function openDocById(id) {
   docTitle.value = doc.title || "নতুন ডকুমেন্ট";
   page.innerHTML = doc.html || "<p><br></p>";
   leftMarginNote.innerHTML = doc.leftMarginHtml || "";
-  pageHeaderEl.innerHTML = doc.headerHtml || (doc.headerText || "");
-  footerTextSpan.innerHTML = doc.footerHtml || (doc.footerText || "");
+  pageHeaderEl.innerHTML = doc.headerHtml || "";
+  footerTextSpan.innerHTML = doc.footerHtml || "";
 
   currentPageSize = doc.pageSize || "a4";
+  customPageW = doc.customPageW || 210;
+  customPageH = doc.customPageH || 297;
   currentOrientation = doc.orientation || "portrait";
   currentMargins = doc.margins || { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 };
+  currentGutter = doc.gutter || 0;
   currentBorder = doc.pageBorder || "none";
   currentLineSpacing = doc.lineSpacing || "1.35";
+  currentParaBefore = doc.paraBefore || 0;
+  currentParaAfter = doc.paraAfter || 0;
+  currentFirstIndent = doc.firstIndent || 0;
   showPageNum = !!doc.showPageNum;
   showGuides = doc.showGuides !== undefined ? doc.showGuides : true;
   stampEnabled = !!doc.stampEnabled;
   stampHeightMm = doc.stampHeightMm || 95;
-
-  document.getElementById("lineSpacing").value = currentLineSpacing;
-  pageFrame.style.lineHeight = currentLineSpacing;
-  page.style.lineHeight = currentLineSpacing;
 
   const pColor = doc.pageColor || "#ffffff";
   pageFrame.style.backgroundColor = pColor;
   document.getElementById("pageColor").value = pColor;
 
   clearLineSelection();
+  applyParagraphSpacing();
   applyPageSetup();
   updateStats();
 }
@@ -164,16 +184,14 @@ function saveDoc() {
     headerHtml: pageHeaderEl.innerHTML,
     footerHtml: footerTextSpan.innerHTML,
     updatedAt: Date.now(),
-    pageSize: currentPageSize,
+    pageSize: currentPageSize, customPageW, customPageH,
     orientation: currentOrientation,
-    margins: currentMargins,
+    margins: currentMargins, gutter: currentGutter,
     pageColor: document.getElementById("pageColor").value,
     pageBorder: currentBorder,
     lineSpacing: currentLineSpacing,
-    showPageNum,
-    showGuides,
-    stampEnabled,
-    stampHeightMm
+    paraBefore: currentParaBefore, paraAfter: currentParaAfter, firstIndent: currentFirstIndent,
+    showPageNum, showGuides, stampEnabled, stampHeightMm
   };
 
   try {
@@ -196,21 +214,16 @@ document.getElementById("btnSaveMenu").addEventListener("click", () => {
 document.getElementById("btnCloseSaveModal").addEventListener("click", () => saveModal.classList.remove("open"));
 document.getElementById("btnSaveDraftOnly").addEventListener("click", () => {
   docTitle.value = saveModalTitle.value.trim() || "নতুন ডকুমেন্ট";
-  saveDoc();
-  saveModal.classList.remove("open");
+  saveDoc(); saveModal.classList.remove("open");
   alert("প্রজেক্ট ড্রাফট ফোল্ডারে সেভ হয়েছে!");
 });
 document.getElementById("btnSaveAsWord").addEventListener("click", () => {
   docTitle.value = saveModalTitle.value.trim() || "নতুন ডকুমেন্ট";
-  saveDoc();
-  saveModal.classList.remove("open");
-  exportWordDoc();
+  saveDoc(); saveModal.classList.remove("open"); exportWordDoc();
 });
 document.getElementById("btnSaveAsPdf").addEventListener("click", () => {
   docTitle.value = saveModalTitle.value.trim() || "নতুন ডকুমেন্ট";
-  saveDoc();
-  saveModal.classList.remove("open");
-  exportPdfDoc();
+  saveDoc(); saveModal.classList.remove("open"); exportPdfDoc();
 });
 
 const docsModal = document.getElementById("docsModal");
@@ -220,31 +233,22 @@ const draftActionsRow = document.getElementById("draftActionsRow");
 const folderHint = document.getElementById("folderHint");
 
 function getBrowserExportsLog(folder) {
-  try {
-    const raw = localStorage.getItem("easyword_exports_log");
-    const all = raw ? JSON.parse(raw) : [];
-    return all.filter(x => x.folder === folder);
-  } catch (e) { return []; }
+  try { return (JSON.parse(localStorage.getItem("easyword_exports_log") || "[]")).filter(x => x.folder === folder); }
+  catch (e) { return []; }
 }
-
 function addBrowserExportLog(folder, name, sizeBytes) {
   try {
-    const raw = localStorage.getItem("easyword_exports_log");
-    const all = raw ? JSON.parse(raw) : [];
-    const filtered = all.filter(x => !(x.folder === folder && x.name === name));
-    filtered.unshift({ folder, name, size: sizeBytes, modified: Date.now() });
-    localStorage.setItem("easyword_exports_log", JSON.stringify(filtered.slice(0, 60)));
+    const all = JSON.parse(localStorage.getItem("easyword_exports_log") || "[]").filter(x => !(x.folder === folder && x.name === name));
+    all.unshift({ folder, name, size: sizeBytes, modified: Date.now() });
+    localStorage.setItem("easyword_exports_log", JSON.stringify(all.slice(0, 60)));
   } catch (e) {}
 }
-
 function removeBrowserExportLog(folder, name) {
   try {
-    const raw = localStorage.getItem("easyword_exports_log");
-    const all = raw ? JSON.parse(raw) : [];
+    const all = JSON.parse(localStorage.getItem("easyword_exports_log") || "[]");
     localStorage.setItem("easyword_exports_log", JSON.stringify(all.filter(x => !(x.folder === folder && x.name === name))));
   } catch (e) {}
 }
-
 function formatBytes(b) {
   if (!b) return "";
   if (b < 1024) return b + " B";
@@ -259,29 +263,17 @@ function renderDocsList() {
   if (activeFolderTab === "drafts") {
     draftActionsRow.style.display = "flex";
     folderHint.style.display = "none";
-
     const sorted = [...docsStore].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const filtered = q ? sorted.filter(d => (d.title || "").toLowerCase().includes(q)) : sorted;
-
-    if (filtered.length === 0) {
-      docsListEl.innerHTML = `<p style="text-align:center;opacity:0.7;">কোনো ড্রাফট পাওয়া যায়নি।</p>`;
-      return;
-    }
+    if (filtered.length === 0) { docsListEl.innerHTML = `<p style="text-align:center;opacity:0.7;">কোনো ড্রাফট পাওয়া যায়নি।</p>`; return; }
 
     filtered.forEach(d => {
       const item = document.createElement("div");
       item.className = "doc-item" + (d.id === activeDocId ? " active-doc" : "");
       const dt = new Date(d.updatedAt || Date.now()).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
       item.innerHTML = `
-        <div class="doc-item-info">
-          <span class="doc-item-title">📝 ${d.title || "শিরোনামহীন"}</span>
-          <span class="doc-item-date">আপডেট: ${dt}</span>
-        </div>
-        <div class="doc-item-actions">
-          <button type="button" data-act="open">খুলুন</button>
-          <button type="button" data-act="dup">কপি</button>
-          <button type="button" data-act="del">মুছুন</button>
-        </div>
+        <div class="doc-item-info"><span class="doc-item-title">📝 ${d.title || "শিরোনামহীন"}</span><span class="doc-item-date">আপডেট: ${dt}</span></div>
+        <div class="doc-item-actions"><button type="button" data-act="open">খুলুন</button><button type="button" data-act="dup">কপি</button><button type="button" data-act="del">মুছুন</button></div>
       `;
       item.querySelector('[data-act="open"]').onclick = () => { openDocById(d.id); docsModal.classList.remove("open"); };
       item.querySelector('[data-act="dup"]').onclick = () => {
@@ -292,8 +284,7 @@ function renderDocsList() {
         if (docsStore.length <= 1) { alert("অন্তত একটি ডকুমেন্ট থাকতে হবে!"); return; }
         if (!confirm(`"${d.title}" মুছে ফেলবেন?`)) return;
         docsStore = docsStore.filter(x => x.id !== d.id);
-        if (activeDocId === d.id) openDocById(docsStore[0].id);
-        else saveDoc();
+        if (activeDocId === d.id) openDocById(docsStore[0].id); else saveDoc();
         renderDocsList();
       };
       docsListEl.appendChild(item);
@@ -302,99 +293,69 @@ function renderDocsList() {
   }
 
   const subFolder = activeFolderTab === "pdf" ? "PDF" : "Word";
-  const mimeType = activeFolderTab === "pdf"
-    ? "application/pdf"
-    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
+  const mimeType = activeFolderTab === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   draftActionsRow.style.display = "none";
   folderHint.style.display = "block";
   folderHint.textContent = `📁 ফোনের মাই ফাইল লোকেশন: Downloads / EasyWordEditor / ${subFolder}`;
 
   let files = [];
   if (window.AndroidOffice && typeof window.AndroidOffice.listExports === "function") {
-    try {
-      files = JSON.parse(window.AndroidOffice.listExports(subFolder) || "[]");
-    } catch (e) { files = []; }
-  } else {
-    files = getBrowserExportsLog(subFolder);
-  }
+    try { files = JSON.parse(window.AndroidOffice.listExports(subFolder) || "[]"); } catch (e) { files = []; }
+  } else files = getBrowserExportsLog(subFolder);
 
   const filtered = q ? files.filter(f => (f.name || "").toLowerCase().includes(q)) : files;
-  if (filtered.length === 0) {
-    docsListEl.innerHTML = `<p style="text-align:center;opacity:0.7;">${subFolder} ফোল্ডারে এখনো কোনো ফাইল সেভ করা হয়নি।</p>`;
-    return;
-  }
+  if (filtered.length === 0) { docsListEl.innerHTML = `<p style="text-align:center;opacity:0.7;">${subFolder} ফোল্ডারে এখনো কোনো ফাইল সেভ করা হয়নি।</p>`; return; }
 
   filtered.forEach(f => {
     const item = document.createElement("div");
     item.className = "doc-item";
     const dt = new Date(f.modified || Date.now()).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const icon = activeFolderTab === "pdf" ? "📕" : "📘";
-
     let btnsHtml = "";
     if (window.AndroidOffice && typeof window.AndroidOffice.openExport === "function") {
-      if (activeFolderTab === "word") {
-        btnsHtml += `<button type="button" data-act="edit">এডিট</button>`;
-      }
-      btnsHtml += `<button type="button" data-act="view">খুলুন</button>`;
-      btnsHtml += `<button type="button" data-act="share">শেয়ার</button>`;
+      if (activeFolderTab === "word") btnsHtml += `<button type="button" data-act="edit">এডিট</button>`;
+      btnsHtml += `<button type="button" data-act="view">খুলুন</button><button type="button" data-act="share">শেয়ার</button>`;
     }
     btnsHtml += `<button type="button" data-act="del">মুছুন</button>`;
 
     item.innerHTML = `
-      <div class="doc-item-info">
-        <span class="doc-item-title">${icon} ${f.name}</span>
-        <span class="doc-item-date">${dt} • ${formatBytes(f.size)}</span>
-      </div>
+      <div class="doc-item-info"><span class="doc-item-title">${icon} ${f.name}</span><span class="doc-item-date">${dt} • ${formatBytes(f.size)}</span></div>
       <div class="doc-item-actions">${btnsHtml}</div>
     `;
-
     const viewBtn = item.querySelector('[data-act="view"]');
     if (viewBtn) viewBtn.onclick = () => window.AndroidOffice.openExport(subFolder, f.name, mimeType);
-
     const shareBtn = item.querySelector('[data-act="share"]');
     if (shareBtn) shareBtn.onclick = () => window.AndroidOffice.shareExport(subFolder, f.name, mimeType);
-
     const editBtn = item.querySelector('[data-act="edit"]');
     if (editBtn) {
       editBtn.onclick = async () => {
         try {
           const b64 = window.AndroidOffice.readExportBase64(subFolder, f.name);
           if (!b64) { alert("ফাইলটি পড়া যায়নি।"); return; }
-          const bin = atob(b64);
-          const bytes = new Uint8Array(bin.length);
+          const bin = atob(b64), bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           const result = await window.mammoth.convertToHtml({ arrayBuffer: bytes.buffer });
           const nd = makeNewDocObject(f.name.replace(/\.docx$/i, ""), result.value || "<p><br></p>");
-          docsStore.unshift(nd);
-          openDocById(nd.id);
-          docsModal.classList.remove("open");
+          docsStore.unshift(nd); openDocById(nd.id); docsModal.classList.remove("open");
         } catch (err) { alert("Word ফাইল এডিটরে খোলা যায়নি: " + err.message); }
       };
     }
-
     item.querySelector('[data-act="del"]').onclick = () => {
       if (!confirm(`"${f.name}" তালিকা থেকে মুছবেন?`)) return;
-      if (window.AndroidOffice && typeof window.AndroidOffice.deleteExport === "function") {
-        window.AndroidOffice.deleteExport(subFolder, f.name);
-      } else {
-        removeBrowserExportLog(subFolder, f.name);
-      }
+      if (window.AndroidOffice && typeof window.AndroidOffice.deleteExport === "function") window.AndroidOffice.deleteExport(subFolder, f.name);
+      else removeBrowserExportLog(subFolder, f.name);
       renderDocsList();
     };
-
     docsListEl.appendChild(item);
   });
 }
 
 document.getElementById("folderTabs").addEventListener("click", (e) => {
-  const btn = e.target.closest(".ftab");
-  if (!btn) return;
+  const btn = e.target.closest(".ftab"); if (!btn) return;
   activeFolderTab = btn.dataset.tab;
   document.querySelectorAll(".ftab").forEach(t => t.classList.toggle("active", t === btn));
   renderDocsList();
 });
-
 document.getElementById("btnDocsMenu").addEventListener("click", () => { saveDoc(); renderDocsList(); docsModal.classList.add("open"); });
 document.getElementById("btnCloseDocs").addEventListener("click", () => docsModal.classList.remove("open"));
 docSearchInput.addEventListener("input", renderDocsList);
@@ -409,13 +370,11 @@ document.getElementById("importDocInput").addEventListener("change", async (e) =
     let html = "";
     if (file.name.toLowerCase().endsWith(".docx")) {
       const arrayBuffer = await file.arrayBuffer();
-      const result = await window.mammoth.convertToHtml({ arrayBuffer });
-      html = result.value || "<p><br></p>";
+      html = (await window.mammoth.convertToHtml({ arrayBuffer })).value || "<p><br></p>";
     } else if (file.name.toLowerCase().endsWith(".html") || file.name.toLowerCase().endsWith(".htm")) {
       html = await file.text();
     } else {
-      const txt = await file.text();
-      html = txt.split(/\r?\n/).map(line => `<p>${line ? line.replace(/</g, "&lt;") : "<br>"}</p>`).join("");
+      html = (await file.text()).split(/\r?\n/).map(l => `<p>${l ? l.replace(/</g, "&lt;") : "<br>"}</p>`).join("");
     }
     const nd = makeNewDocObject(baseName, html);
     docsStore.unshift(nd); openDocById(nd.id); docsModal.classList.remove("open");
@@ -423,6 +382,7 @@ document.getElementById("importDocInput").addEventListener("change", async (e) =
   e.target.value = "";
 });
 
+// ৩. কার্সার ও ইনসার্ট
 function captureCursor() {
   const sel = window.getSelection();
   if (sel.rangeCount > 0 && pageFrame.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
@@ -436,8 +396,9 @@ function insertHtmlAtCursor(html) {
   captureCursor(); updateStats(); saveDoc();
 }
 
+// ৪. জুম ও ২-আঙুলের Pinch-to-Zoom
 function syncZoomBoxSize() {
-  const w = pageFrame.offsetWidth, h = pageFrame.offsetHeight;
+  const w = pageScaler.offsetWidth, h = pageScaler.offsetHeight;
   if (w > 0 && h > 0) {
     pageZoomBox.style.width = `${Math.round(w * currentZoom)}px`;
     pageZoomBox.style.height = `${Math.round(h * currentZoom)}px`;
@@ -450,11 +411,11 @@ function applyZoom(zoom) {
   document.getElementById("zoomLabel").textContent = `${Math.round(currentZoom * 100)}%`;
 }
 function fitToScreen() {
-  const availableW = workspace.clientWidth - 24, pageW = pageFrame.offsetWidth;
-  if (pageW > 0 && availableW < pageW) applyZoom(availableW / pageW);
+  const availableW = workspace.clientWidth - 20, rawW = pageScaler.offsetWidth;
+  if (rawW > 0 && availableW < rawW) applyZoom(availableW / rawW);
   else applyZoom(1);
 }
-if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncZoomBoxSize).observe(pageFrame);
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncZoomBoxSize).observe(pageScaler);
 document.getElementById("btnZoomIn").onclick = () => applyZoom(currentZoom + 0.15);
 document.getElementById("btnZoomOut").onclick = () => applyZoom(currentZoom - 0.15);
 document.getElementById("btnZoomFit").onclick = fitToScreen;
@@ -462,13 +423,13 @@ document.getElementById("btnZoomFit").onclick = fitToScreen;
 let isPinching = false, pinchStartDist = 0, pinchStartZoom = 1;
 function getTouchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
 workspace.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 2 && !isDraggingMargin) {
+  if (e.touches.length === 2 && !activeDragSide) {
     if (e.cancelable) e.preventDefault();
     isPinching = true; pinchStartDist = getTouchDist(e.touches); pinchStartZoom = currentZoom;
   }
 }, { passive: false });
 workspace.addEventListener("touchmove", (e) => {
-  if (e.touches.length === 2 && !isDraggingMargin) {
+  if (e.touches.length === 2 && !activeDragSide) {
     if (e.cancelable) e.preventDefault();
     if (!isPinching || pinchStartDist <= 0) { isPinching = true; pinchStartDist = getTouchDist(e.touches); pinchStartZoom = currentZoom; return; }
     applyZoom(pinchStartZoom * (getTouchDist(e.touches) / pinchStartDist));
@@ -477,42 +438,140 @@ workspace.addEventListener("touchmove", (e) => {
 workspace.addEventListener("touchend", (e) => { if (e.touches.length < 2) { isPinching = false; pinchStartDist = 0; } });
 workspace.addEventListener("touchcancel", () => { isPinching = false; pinchStartDist = 0; });
 
-let isDraggingMargin = false, marginDragStartX = 0, marginDragStartMm = 25.4;
-
-function startMarginDrag(clientX) {
-  isDraggingMargin = true; marginDragStartX = clientX; marginDragStartMm = currentMargins.left;
-  leftMarginHandle.classList.add("dragging");
+// ৫. MS Word রুলার স্কেল + ৪ দিকের মার্জিন টেনে ছোট-বড় করা
+function getPaperDimMm() {
+  let w = 210, h = 297;
+  if (currentPageSize === "legal") { w = 215.9; h = 355.6; }
+  else if (currentPageSize === "letter") { w = 215.9; h = 279.4; }
+  else if (currentPageSize === "foolscap") { w = 215.9; h = 330.2; }
+  else if (currentPageSize === "custom") { w = customPageW; h = customPageH; }
+  return currentOrientation === "landscape" ? { w: h, h: w } : { w, h };
 }
-function moveMarginDrag(clientX) {
-  if (!isDraggingMargin) return;
+
+function renderRulers() {
+  const dim = getPaperDimMm();
+  const isInch = rulerUnit === "in";
+  rulerCorner.textContent = isInch ? "in" : "cm";
+
+  const stepMm = isInch ? 25.4 : 10;
+  const minorMm = isInch ? 6.35 : 5;
+
+  topRulerTicks.style.backgroundImage = `
+    repeating-linear-gradient(to right, #475569 0, #475569 1px, transparent 1px, transparent ${stepMm}mm),
+    repeating-linear-gradient(to right, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent ${minorMm}mm)
+  `;
+  leftRulerTicks.style.backgroundImage = `
+    repeating-linear-gradient(to bottom, #475569 0, #475569 1px, transparent 1px, transparent ${stepMm}mm),
+    repeating-linear-gradient(to bottom, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent ${minorMm}mm)
+  `;
+
+  topRulerTicks.innerHTML = "";
+  const countH = Math.floor(dim.w / stepMm);
+  for (let i = 1; i <= countH; i++) {
+    const sp = document.createElement("span");
+    sp.className = "r-num-h";
+    sp.style.left = `${i * stepMm}mm`;
+    sp.textContent = i;
+    topRulerTicks.appendChild(sp);
+  }
+
+  leftRulerTicks.innerHTML = "";
+  const countV = Math.floor(dim.h / stepMm);
+  for (let i = 1; i <= countV; i++) {
+    const sp = document.createElement("span");
+    sp.className = "r-num-v";
+    sp.style.top = `${i * stepMm}mm`;
+    sp.textContent = i;
+    leftRulerTicks.appendChild(sp);
+  }
+}
+
+rulerCorner.addEventListener("click", () => {
+  rulerUnit = rulerUnit === "cm" ? "in" : "cm";
+  localStorage.setItem("easyword_ruler_unit", rulerUnit);
+  renderRulers();
+});
+
+let activeDragSide = null; // 'left' | 'right' | 'top' | 'bottom'
+let dragStartPos = 0;
+let dragStartMm = 0;
+let activeHandleEl = null;
+
+function startMarginDrag(side, clientX, clientY, el) {
+  activeDragSide = side;
+  activeHandleEl = el;
+  if (el) el.classList.add("dragging");
+  dragStartPos = (side === "left" || side === "right") ? clientX : clientY;
+  dragStartMm = currentMargins[side];
+  showMarginToast(side, dragStartMm);
+}
+
+function showMarginToast(side, mmVal) {
+  const names = { left: "বাম মার্জিন", right: "ডান মার্জিন", top: "উপরের মার্জিন", bottom: "নিচের মার্জিন" };
+  const inchVal = (mmVal / 25.4).toFixed(2);
+  marginDragToast.textContent = `${names[side]}: ${mmVal.toFixed(1)} mm (${inchVal}")`;
+  marginDragToast.classList.add("show");
+}
+
+function moveMarginDrag(clientX, clientY) {
+  if (!activeDragSide) return;
   const pxPerMm = 3.779527559 * currentZoom;
-  const deltaMm = (clientX - marginDragStartX) / pxPerMm;
-  const nextMm = Math.round(Math.max(8, Math.min(90, marginDragStartMm + deltaMm)) * 2) / 2;
-  currentMargins.left = nextMm;
-  pageFrame.style.setProperty("--m-left", `${nextMm}mm`);
+  const curPos = (activeDragSide === "left" || activeDragSide === "right") ? clientX : clientY;
+  let deltaMm = (curPos - dragStartPos) / pxPerMm;
+  if (activeDragSide === "right" || activeDragSide === "bottom") deltaMm = -deltaMm;
+
+  const maxMm = (activeDragSide === "top" || activeDragSide === "bottom") ? 110 : 95;
+  const nextMm = Math.round(Math.max(5, Math.min(maxMm, dragStartMm + deltaMm)) * 2) / 2;
+  currentMargins[activeDragSide] = nextMm;
+
+  const effLeft = currentMargins.left + currentGutter;
+  rulerGrid.style.setProperty("--m-top", `${currentMargins.top}mm`);
+  rulerGrid.style.setProperty("--m-right", `${currentMargins.right}mm`);
+  rulerGrid.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
+  rulerGrid.style.setProperty("--m-left", `${effLeft}mm`);
+
+  showMarginToast(activeDragSide, nextMm);
   updatePageInfoBar();
 }
+
 function endMarginDrag() {
-  if (!isDraggingMargin) return;
-  isDraggingMargin = false; leftMarginHandle.classList.remove("dragging"); saveDoc();
+  if (!activeDragSide) return;
+  if (activeHandleEl) activeHandleEl.classList.remove("dragging");
+  activeDragSide = null;
+  activeHandleEl = null;
+  marginDragToast.classList.remove("show");
+  applyPageSetup();
 }
 
-leftMarginHandle.addEventListener("mousedown", (e) => { e.preventDefault(); startMarginDrag(e.clientX); });
-window.addEventListener("mousemove", (e) => moveMarginDrag(e.clientX));
+document.querySelectorAll("[data-drag]").forEach(el => {
+  const side = el.dataset.drag;
+  el.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); startMarginDrag(side, e.clientX, e.clientY, el); });
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 1) {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+      startMarginDrag(side, e.touches[0].clientX, e.touches[0].clientY, el);
+    }
+  }, { passive: false });
+});
+
+window.addEventListener("mousemove", (e) => moveMarginDrag(e.clientX, e.clientY));
 window.addEventListener("mouseup", endMarginDrag);
-leftMarginHandle.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 1) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); startMarginDrag(e.touches[0].clientX); }
-}, { passive: false });
 window.addEventListener("touchmove", (e) => {
-  if (isDraggingMargin && e.touches.length >= 1) { if (e.cancelable) e.preventDefault(); moveMarginDrag(e.touches[0].clientX); }
+  if (activeDragSide && e.touches.length >= 1) {
+    if (e.cancelable) e.preventDefault();
+    moveMarginDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }
 }, { passive: false });
 window.addEventListener("touchend", endMarginDrag);
 window.addEventListener("touchcancel", endMarginDrag);
 
+// ৬. পেজ সেটআপ ও স্ট্যাম্প মোড
 function updatePageInfoBar() {
+  const sz = currentPageSize === "custom" ? `${customPageW}×${customPageH}` : currentPageSize.toUpperCase();
   document.getElementById("pageInfo").textContent =
-    `${currentPageSize.toUpperCase()} (${currentOrientation === "portrait" ? "L" : "W"}) | বাম: ${currentMargins.left}mm` +
-    (stampEnabled ? ` | স্ট্যাম্প: ${stampHeightMm}mm` : "");
+    `${sz} (${currentOrientation === "portrait" ? "L" : "W"}) | T:${currentMargins.top} B:${currentMargins.bottom} L:${currentMargins.left} R:${currentMargins.right}mm` +
+    (stampEnabled ? ` | স্ট্যাম্প:${stampHeightMm}mm` : "");
 }
 
 function applyPageSetup() {
@@ -520,13 +579,26 @@ function applyPageSetup() {
   if (showGuides) cls += " show-guides";
   if (stampEnabled) cls += " stamp-active";
   pageFrame.className = cls;
+  rulerGrid.classList.toggle("show-guides", showGuides);
 
-  pageFrame.style.setProperty("--m-top", `${currentMargins.top}mm`);
-  pageFrame.style.setProperty("--m-right", `${currentMargins.right}mm`);
-  pageFrame.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
-  pageFrame.style.setProperty("--m-left", `${currentMargins.left}mm`);
-  pageFrame.style.setProperty("--stamp-h", stampEnabled ? `${stampHeightMm}mm` : "0mm");
+  if (currentPageSize === "custom") {
+    const dim = getPaperDimMm();
+    pageFrame.style.width = `${dim.w}mm`;
+    pageFrame.style.minHeight = `${dim.h}mm`;
+  } else {
+    pageFrame.style.width = "";
+    pageFrame.style.minHeight = "";
+  }
+
+  const effLeft = currentMargins.left + currentGutter;
+  rulerGrid.style.setProperty("--m-top", `${currentMargins.top}mm`);
+  rulerGrid.style.setProperty("--m-right", `${currentMargins.right}mm`);
+  rulerGrid.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
+  rulerGrid.style.setProperty("--m-left", `${effLeft}mm`);
+  rulerGrid.style.setProperty("--stamp-h", stampEnabled ? `${stampHeightMm}mm` : "0mm");
   pageFrame.style.border = currentBorder === "none" ? "none" : currentBorder;
+
+  renderRulers();
 
   stampSpaceLabel.textContent = `${stampHeightMm} mm`;
   btnStampMenu.classList.toggle("active", stampEnabled);
@@ -534,9 +606,10 @@ function applyPageSetup() {
   footerPageNumSpan.textContent = showPageNum ? "Page 1" : "";
   updateFooterEmptyState();
 
-  const sizeMap = { a4: "A4", legal: "215.9mm 355.6mm", letter: "215.9mm 279.4mm" };
+  const dim = getPaperDimMm();
+  const sizeCss = `${dim.w}mm ${dim.h}mm`;
   document.getElementById("dynamicPrintStyle").textContent = `
-    @media print { @page { size: ${sizeMap[currentPageSize]} ${currentOrientation}; margin: ${currentMargins.top}mm 0 ${currentMargins.bottom}mm 0; } }
+    @media print { @page { size: ${sizeCss}; margin: ${currentMargins.top}mm 0 ${currentMargins.bottom}mm 0; } }
   `;
 
   updatePageInfoBar();
@@ -546,6 +619,7 @@ function applyPageSetup() {
 
 btnToggleGuides.addEventListener("click", () => { showGuides = !showGuides; applyPageSetup(); });
 
+// স্ট্যাম্প
 document.getElementById("btnStampMinus").addEventListener("click", () => { stampHeightMm = Math.max(20, stampHeightMm - 5); applyPageSetup(); });
 document.getElementById("btnStampPlus").addEventListener("click", () => { stampHeightMm = Math.min(170, stampHeightMm + 5); applyPageSetup(); });
 document.getElementById("btnStampOff").addEventListener("click", () => { stampEnabled = false; applyPageSetup(); });
@@ -566,7 +640,6 @@ btnStampMenu.addEventListener("click", () => {
   chkStampLegal.checked = currentPageSize === "legal" || !stampEnabled;
   stampModal.classList.add("open");
 });
-
 stampPresetSelect.addEventListener("change", () => {
   if (stampPresetSelect.value !== "custom") {
     const v = parseInt(stampPresetSelect.value, 10);
@@ -580,11 +653,9 @@ stampHeightInput.addEventListener("input", () => {
   const v = parseInt(stampHeightInput.value, 10) || 95;
   stampHeightRange.value = Math.min(150, Math.max(40, v)); stampRangeLabel.textContent = `${v} mm`; stampPresetSelect.value = "custom";
 });
-
 const closeStampModal = () => stampModal.classList.remove("open");
 document.getElementById("btnCloseStamp").addEventListener("click", closeStampModal);
 document.getElementById("btnCancelStamp").addEventListener("click", closeStampModal);
-
 document.getElementById("btnApplyStamp").addEventListener("click", () => {
   stampEnabled = chkStampMode.checked;
   stampHeightMm = Math.max(20, Math.min(170, parseInt(stampHeightInput.value, 10) || 95));
@@ -595,23 +666,66 @@ document.getElementById("btnApplyStamp").addEventListener("click", () => {
   applyPageSetup(); closeStampModal();
 });
 
+// MS Word পেজ ও মার্জিন সেটআপ মোডাল (Inch / cm / mm + Gutter)
 const setupModal = document.getElementById("pageSetupModal");
+const marginUnitSelect = document.getElementById("marginUnitSelect");
 const mSize = document.getElementById("modalPageSize");
+const customPaperRow = document.getElementById("customPaperRow");
+const customPageWInp = document.getElementById("customPageW");
+const customPageHInp = document.getElementById("customPageH");
 const mOrient = document.getElementById("modalOrientation");
 const mPreset = document.getElementById("modalMarginPreset");
 const mTop = document.getElementById("marginTop");
 const mBottom = document.getElementById("marginBottom");
 const mLeft = document.getElementById("marginLeft");
 const mRight = document.getElementById("marginRight");
+const mGutter = document.getElementById("marginGutter");
 const mGuides = document.getElementById("modalShowGuides");
 const mShowNum = document.getElementById("modalShowPageNum");
 const mColor = document.getElementById("modalPageColor");
 const mBorder = document.getElementById("modalPageBorder");
 
+let modalUnit = "mm";
+function fromMm(mm, unit) {
+  if (unit === "in") return +(mm / 25.4).toFixed(2);
+  if (unit === "cm") return +(mm / 10).toFixed(2);
+  return +mm.toFixed(1);
+}
+function toMm(val, unit) {
+  const n = parseFloat(val) || 0;
+  if (unit === "in") return n * 25.4;
+  if (unit === "cm") return n * 10;
+  return n;
+}
+
+function fillMarginInputsFromMm(t, b, l, r, g) {
+  mTop.value = fromMm(t, modalUnit);
+  mBottom.value = fromMm(b, modalUnit);
+  mLeft.value = fromMm(l, modalUnit);
+  mRight.value = fromMm(r, modalUnit);
+  mGutter.value = fromMm(g, modalUnit);
+}
+
+marginUnitSelect.addEventListener("change", () => {
+  const t = toMm(mTop.value, modalUnit), b = toMm(mBottom.value, modalUnit);
+  const l = toMm(mLeft.value, modalUnit), r = toMm(mRight.value, modalUnit), g = toMm(mGutter.value, modalUnit);
+  modalUnit = marginUnitSelect.value;
+  fillMarginInputsFromMm(t, b, l, r, g);
+});
+
+mSize.addEventListener("change", () => {
+  customPaperRow.style.display = mSize.value === "custom" ? "grid" : "none";
+});
+
 document.getElementById("btnPageSetup").addEventListener("click", () => {
-  mSize.value = currentPageSize; mOrient.value = currentOrientation;
-  mTop.value = currentMargins.top; mBottom.value = currentMargins.bottom;
-  mLeft.value = currentMargins.left; mRight.value = currentMargins.right;
+  modalUnit = marginUnitSelect.value;
+  mSize.value = currentPageSize;
+  customPaperRow.style.display = currentPageSize === "custom" ? "grid" : "none";
+  customPageWInp.value = customPageW;
+  customPageHInp.value = customPageH;
+  mOrient.value = currentOrientation;
+  fillMarginInputsFromMm(currentMargins.top, currentMargins.bottom, currentMargins.left, currentMargins.right, currentGutter);
+  mPreset.value = "custom";
   mGuides.checked = showGuides; mShowNum.checked = showPageNum;
   mColor.value = document.getElementById("pageColor").value;
   mBorder.value = currentBorder;
@@ -619,12 +733,15 @@ document.getElementById("btnPageSetup").addEventListener("click", () => {
 });
 
 mPreset.addEventListener("change", () => {
-  if (mPreset.value === "normal") { mTop.value = 25.4; mBottom.value = 25.4; mLeft.value = 25.4; mRight.value = 25.4; }
-  else if (mPreset.value === "legal") { mTop.value = 25.4; mBottom.value = 25.4; mLeft.value = 38; mRight.value = 19; }
-  else if (mPreset.value === "narrow") { mTop.value = 12.7; mBottom.value = 12.7; mLeft.value = 12.7; mRight.value = 12.7; }
-  else if (mPreset.value === "moderate") { mTop.value = 19; mBottom.value = 19; mLeft.value = 19; mRight.value = 19; }
+  const p = mPreset.value;
+  if (p === "normal") fillMarginInputsFromMm(25.4, 25.4, 25.4, 25.4, 0);
+  else if (p === "narrow") fillMarginInputsFromMm(12.7, 12.7, 12.7, 12.7, 0);
+  else if (p === "moderate") fillMarginInputsFromMm(25.4, 25.4, 19.05, 19.05, 0);
+  else if (p === "wide") fillMarginInputsFromMm(25.4, 25.4, 50.8, 50.8, 0);
+  else if (p === "legal") fillMarginInputsFromMm(25.4, 25.4, 38.1, 19.05, 0);
 });
-[mTop, mBottom, mLeft, mRight].forEach(inp => inp.addEventListener("input", () => { mPreset.value = "custom"; }));
+
+[mTop, mBottom, mLeft, mRight, mGutter].forEach(inp => inp.addEventListener("input", () => { mPreset.value = "custom"; }));
 document.querySelectorAll(".swatch").forEach(btn => btn.addEventListener("click", () => { mColor.value = btn.dataset.color; }));
 
 const closeSetupModal = () => setupModal.classList.remove("open");
@@ -632,17 +749,131 @@ document.getElementById("btnCloseModal").addEventListener("click", closeSetupMod
 document.getElementById("btnCancelSetup").addEventListener("click", closeSetupModal);
 
 document.getElementById("btnApplySetup").addEventListener("click", () => {
-  currentPageSize = mSize.value; currentOrientation = mOrient.value;
+  currentPageSize = mSize.value;
+  customPageW = Math.max(80, Math.min(500, parseFloat(customPageWInp.value) || 210));
+  customPageH = Math.max(80, Math.min(600, parseFloat(customPageHInp.value) || 297));
+  currentOrientation = mOrient.value;
   currentMargins = {
-    top: parseFloat(mTop.value) || 0, bottom: parseFloat(mBottom.value) || 0,
-    left: parseFloat(mLeft.value) || 0, right: parseFloat(mRight.value) || 0
+    top: Math.max(0, toMm(mTop.value, modalUnit)),
+    bottom: Math.max(0, toMm(mBottom.value, modalUnit)),
+    left: Math.max(0, toMm(mLeft.value, modalUnit)),
+    right: Math.max(0, toMm(mRight.value, modalUnit))
   };
+  currentGutter = Math.max(0, toMm(mGutter.value, modalUnit));
   showGuides = mGuides.checked; showPageNum = mShowNum.checked; currentBorder = mBorder.value;
   pageFrame.style.backgroundColor = mColor.value;
   document.getElementById("pageColor").value = mColor.value;
   applyPageSetup(); closeSetupModal();
 });
 
+// ৭. ↕️ লাইন ও প্যারাগ্রাফ স্পেসিং মোডাল
+const spacingModal = document.getElementById("spacingModal");
+const spLineHeight = document.getElementById("spLineHeight");
+const spBefore = document.getElementById("spBefore");
+const spAfter = document.getElementById("spAfter");
+const spIndent = document.getElementById("spIndent");
+
+function applyParagraphSpacing() {
+  pageFrame.style.lineHeight = currentLineSpacing;
+  page.style.lineHeight = currentLineSpacing;
+  pageFrame.style.setProperty("--p-before", `${currentParaBefore}pt`);
+  pageFrame.style.setProperty("--p-after", `${currentParaAfter}pt`);
+  pageFrame.style.setProperty("--p-indent", `${currentFirstIndent}mm`);
+}
+
+document.getElementById("btnSpacingModal").addEventListener("click", () => {
+  spLineHeight.value = currentLineSpacing;
+  spBefore.value = currentParaBefore;
+  spAfter.value = currentParaAfter;
+  spIndent.value = String(currentFirstIndent);
+  spacingModal.classList.add("open");
+});
+const closeSpacing = () => spacingModal.classList.remove("open");
+document.getElementById("btnCloseSpacing").addEventListener("click", closeSpacing);
+document.getElementById("btnCancelSpacing").addEventListener("click", closeSpacing);
+
+document.getElementById("btnApplySpacing").addEventListener("click", () => {
+  currentLineSpacing = spLineHeight.value;
+  currentParaBefore = Math.max(0, parseFloat(spBefore.value) || 0);
+  currentParaAfter = Math.max(0, parseFloat(spAfter.value) || 0);
+  currentFirstIndent = parseFloat(spIndent.value) || 0;
+  page.querySelectorAll("p, h1, h2, h3, li").forEach(el => { el.style.lineHeight = currentLineSpacing; });
+  applyParagraphSpacing();
+  saveDoc();
+  closeSpacing();
+});
+
+// ৮. 🔢 ক্রমিক নং (১. ২. ৩., ক. খ., 1. 2.) ও বুলেট লাইব্রেরি
+const listModal = document.getElementById("listModal");
+document.getElementById("btnListMenu").addEventListener("click", () => { captureCursor(); listModal.classList.add("open"); });
+document.getElementById("btnCloseListModal").addEventListener("click", () => listModal.classList.remove("open"));
+
+function applyListStyle(kind, styleName) {
+  listModal.classList.remove("open");
+  (lastActiveEditor || page).focus();
+  const sel = window.getSelection();
+  if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
+
+  if (kind === "none") {
+    const node = sel.anchorNode;
+    const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+    if (el && el.closest("ol")) document.execCommand("insertOrderedList", false, null);
+    else if (el && el.closest("ul")) document.execCommand("insertUnorderedList", false, null);
+    saveDoc();
+    return;
+  }
+
+  const node0 = sel.anchorNode;
+  const el0 = node0 ? (node0.nodeType === 1 ? node0 : node0.parentElement) : null;
+  const existingList = el0 ? el0.closest("ol, ul") : null;
+
+  if (kind === "ol") {
+    if (!existingList || existingList.tagName !== "OL") {
+      document.execCommand("insertOrderedList", false, null);
+    }
+  } else {
+    if (!existingList || existingList.tagName !== "UL") {
+      document.execCommand("insertUnorderedList", false, null);
+    }
+  }
+
+  const selAfter = window.getSelection();
+  if (selAfter.rangeCount > 0) {
+    const n = selAfter.anchorNode;
+    const el = n ? (n.nodeType === 1 ? n : n.parentElement) : null;
+    const targetList = el ? el.closest(kind) : null;
+    if (targetList) {
+      targetList.classList.remove("doc-checklist");
+      targetList.style.listStyleType = styleName;
+      targetList.dataset.listType = styleName;
+    }
+  }
+  saveDoc();
+}
+
+document.getElementById("numStyleGrid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".list-opt");
+  if (btn) applyListStyle(btn.dataset.kind, btn.dataset.style);
+});
+document.getElementById("bulletStyleGrid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".list-opt");
+  if (btn) applyListStyle(btn.dataset.kind, btn.dataset.style);
+});
+
+// Change Case (Aa) ইংরেজি লেখার জন্য
+document.getElementById("btnChangeCase").addEventListener("click", () => {
+  const sel = window.getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) { alert("আগে কিছু লেখা সিলেক্ট (Select) করুন!"); return; }
+  const txt = sel.toString();
+  let next = txt;
+  if (txt === txt.toUpperCase()) next = txt.toLowerCase();
+  else if (txt === txt.toLowerCase()) next = txt.replace(/\b\w/g, c => c.toUpperCase());
+  else next = txt.toUpperCase();
+  document.execCommand("insertText", false, next);
+  saveDoc();
+});
+
+// ৯. সহজ টেবিল
 const tableModal = document.getElementById("tableModal");
 const visualGrid = document.getElementById("visualTableGrid");
 const gridDimLabel = document.getElementById("gridDimLabel");
@@ -680,12 +911,12 @@ document.getElementById("btnDoInsertTable").addEventListener("click", () => {
   tableModal.classList.remove("open"); insertTable(r, c);
 });
 
+// ১০. ইন্টারঅ্যাক্টিভ দাগ
 function clearLineSelection() {
   if (selectedLine) selectedLine.classList.remove("selected-line");
   selectedLine = null;
   lineToolbar.classList.remove("show");
 }
-
 function selectLineElement(lineWrap) {
   clearLineSelection();
   selectedLine = lineWrap;
@@ -693,7 +924,6 @@ function selectLineElement(lineWrap) {
   lineColorPicker.value = selectedLine.dataset.c || "#000000";
   lineToolbar.classList.add("show");
 }
-
 function deleteLineElement(lineWrap) {
   if (!lineWrap) return;
   const row = lineWrap.closest(".doc-line-row") || lineWrap;
@@ -709,10 +939,7 @@ function createAndInsertLine(width = "90px", thickness = "2", style = "solid", c
 
   const wrap = document.createElement("div");
   wrap.className = "doc-line-wrap";
-  wrap.dataset.w = width;
-  wrap.dataset.t = thickness;
-  wrap.dataset.s = style;
-  wrap.dataset.c = color;
+  wrap.dataset.w = width; wrap.dataset.t = thickness; wrap.dataset.s = style; wrap.dataset.c = color;
   wrap.style.width = width;
 
   const bar = document.createElement("div");
@@ -720,17 +947,10 @@ function createAndInsertLine(width = "90px", thickness = "2", style = "solid", c
   bar.style.borderBottom = `${thickness}px ${style} ${color}`;
 
   const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "line-inline-del";
-  delBtn.textContent = "×";
-  delBtn.title = "দাগ মুছুন";
+  delBtn.type = "button"; delBtn.className = "line-inline-del"; delBtn.textContent = "×"; delBtn.title = "দাগ মুছুন";
 
-  wrap.appendChild(bar);
-  wrap.appendChild(delBtn);
-  row.appendChild(wrap);
-
-  const nextP = document.createElement("p");
-  nextP.innerHTML = "<br>";
+  wrap.appendChild(bar); wrap.appendChild(delBtn); row.appendChild(wrap);
+  const nextP = document.createElement("p"); nextP.innerHTML = "<br>";
 
   page.focus();
   const sel = window.getSelection();
@@ -746,18 +966,14 @@ function createAndInsertLine(width = "90px", thickness = "2", style = "solid", c
   }
 
   if (insertedAfter && insertedAfter !== page && page.contains(insertedAfter)) {
-    insertedAfter.after(row);
-    row.after(nextP);
+    insertedAfter.after(row); row.after(nextP);
   } else {
-    page.appendChild(row);
-    page.appendChild(nextP);
+    page.appendChild(row); page.appendChild(nextP);
   }
 
   const r = document.createRange();
-  r.setStart(nextP, 0);
-  r.collapse(true);
-  sel.removeAllRanges();
-  sel.addRange(r);
+  r.setStart(nextP, 0); r.collapse(true);
+  sel.removeAllRanges(); sel.addRange(r);
   savedRange = r.cloneRange();
 
   selectLineElement(wrap);
@@ -765,8 +981,7 @@ function createAndInsertLine(width = "90px", thickness = "2", style = "solid", c
 }
 
 document.getElementById("btnShortLine").addEventListener("click", () => {
-  captureCursor();
-  createAndInsertLine("90px", "2", "solid", "#000000");
+  captureCursor(); createAndInsertLine("90px", "2", "solid", "#000000");
 });
 
 function updateSelectedLineStyle(newW, newT, newS, newC) {
@@ -777,10 +992,7 @@ function updateSelectedLineStyle(newW, newT, newS, newC) {
   const s = newS !== undefined ? newS : (selectedLine.dataset.s || "solid");
   const c = newC !== undefined ? newC : (selectedLine.dataset.c || "#000000");
 
-  selectedLine.dataset.w = w;
-  selectedLine.dataset.t = t;
-  selectedLine.dataset.s = s;
-  selectedLine.dataset.c = c;
+  selectedLine.dataset.w = w; selectedLine.dataset.t = t; selectedLine.dataset.s = s; selectedLine.dataset.c = c;
   selectedLine.style.width = w;
   if (bar) {
     bar.style.borderBottom = `${t}px ${s} ${c}`;
@@ -792,33 +1004,18 @@ function updateSelectedLineStyle(newW, newT, newS, newC) {
 document.getElementById("btnLineSmaller").addEventListener("click", () => {
   if (!selectedLine) return;
   const curW = selectedLine.dataset.w || "90px";
-  if (curW.endsWith("%")) {
-    updateSelectedLineStyle(`${Math.max(15, parseInt(curW, 10) - 10)}%`);
-  } else {
-    updateSelectedLineStyle(`${Math.max(30, (parseInt(curW, 10) || 90) - 20)}px`);
-  }
+  if (curW.endsWith("%")) updateSelectedLineStyle(`${Math.max(15, parseInt(curW, 10) - 10)}%`);
+  else updateSelectedLineStyle(`${Math.max(30, (parseInt(curW, 10) || 90) - 20)}px`);
 });
-
 document.getElementById("btnLineBigger").addEventListener("click", () => {
   if (!selectedLine) return;
   const curW = selectedLine.dataset.w || "90px";
-  if (curW.endsWith("%")) {
-    updateSelectedLineStyle(`${Math.min(100, parseInt(curW, 10) + 10)}%`);
-  } else {
-    const px = parseInt(curW, 10) || 90;
-    updateSelectedLineStyle(px >= 320 ? "100%" : `${px + 20}px`);
-  }
+  if (curW.endsWith("%")) updateSelectedLineStyle(`${Math.min(100, parseInt(curW, 10) + 10)}%`);
+  else { const px = parseInt(curW, 10) || 90; updateSelectedLineStyle(px >= 320 ? "100%" : `${px + 20}px`); }
 });
-
-lineToolbar.querySelectorAll("button[data-line-w]").forEach(btn => {
-  btn.addEventListener("click", () => updateSelectedLineStyle(btn.dataset.lineW));
-});
-lineToolbar.querySelectorAll("button[data-line-t]").forEach(btn => {
-  btn.addEventListener("click", () => updateSelectedLineStyle(undefined, btn.dataset.lineT, btn.dataset.lineS));
-});
-lineColorPicker.addEventListener("input", (e) => {
-  updateSelectedLineStyle(undefined, undefined, undefined, e.target.value);
-});
+lineToolbar.querySelectorAll("button[data-line-w]").forEach(btn => btn.addEventListener("click", () => updateSelectedLineStyle(btn.dataset.lineW)));
+lineToolbar.querySelectorAll("button[data-line-t]").forEach(btn => btn.addEventListener("click", () => updateSelectedLineStyle(undefined, btn.dataset.lineT, btn.dataset.lineS)));
+lineColorPicker.addEventListener("input", (e) => updateSelectedLineStyle(undefined, undefined, undefined, e.target.value));
 lineToolbar.querySelectorAll("button[data-line-align]").forEach(btn => {
   btn.addEventListener("click", () => {
     if (!selectedLine) return;
@@ -831,18 +1028,11 @@ document.getElementById("btnLineDelete").addEventListener("click", () => deleteL
 
 page.addEventListener("click", (e) => {
   const inlineDel = e.target.closest(".line-inline-del");
-  if (inlineDel) {
-    e.stopPropagation();
-    deleteLineElement(inlineDel.closest(".doc-line-wrap"));
-    return;
-  }
+  if (inlineDel) { e.stopPropagation(); deleteLineElement(inlineDel.closest(".doc-line-wrap")); return; }
 
   const lineWrap = e.target.closest(".doc-line-wrap");
-  if (lineWrap && page.contains(lineWrap)) {
-    selectLineElement(lineWrap);
-  } else {
-    clearLineSelection();
-  }
+  if (lineWrap && page.contains(lineWrap)) selectLineElement(lineWrap);
+  else clearLineSelection();
 
   if (e.target.tagName === "IMG") { selectedImg = e.target; imgToolbar.classList.add("show"); }
   else { selectedImg = null; imgToolbar.classList.remove("show"); }
@@ -899,6 +1089,7 @@ document.getElementById("btnImgDelete").addEventListener("click", () => {
   if (!selectedImg) return; selectedImg.remove(); selectedImg = null; imgToolbar.classList.remove("show"); saveDoc();
 });
 
+// ১১. Find & Replace
 const findModal = document.getElementById("findModal");
 const findInput = document.getElementById("findInput");
 const replaceInput = document.getElementById("replaceInput");
@@ -942,6 +1133,7 @@ findMatchCase.addEventListener("change", countMatches);
 document.getElementById("btnReplaceOne").addEventListener("click", () => replaceInPage(false));
 document.getElementById("btnReplaceAll").addEventListener("click", () => replaceInPage(true));
 
+// ১২. ইনসার্ট মেনু ও আর্ট বোর্ড
 const insertModal = document.getElementById("insertModal");
 const closeInsertModal = () => insertModal.classList.remove("open");
 document.getElementById("btnInsertMenu").addEventListener("click", () => { captureCursor(); insertModal.classList.add("open"); });
@@ -1032,6 +1224,7 @@ document.getElementById("symbolGrid").addEventListener("click", (e) => {
   closeInsertModal(); insertHtmlAtCursor(e.target.textContent);
 });
 
+// ১৩. ফরম্যাটিং, চেকলিস্ট, ভয়েস
 document.getElementById("headingStyle").addEventListener("change", (e) => {
   const val = e.target.value;
   (lastActiveEditor || page).focus();
@@ -1044,14 +1237,6 @@ document.getElementById("headingStyle").addEventListener("change", (e) => {
     const sel = window.getSelection();
     if (sel.anchorNode) { const p = (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest("p"); if (p) p.className = "doc-subtitle-block"; }
   } else document.execCommand("formatBlock", false, val);
-  saveDoc();
-});
-
-document.getElementById("lineSpacing").addEventListener("change", (e) => {
-  currentLineSpacing = e.target.value;
-  pageFrame.style.lineHeight = currentLineSpacing;
-  page.style.lineHeight = currentLineSpacing;
-  page.querySelectorAll("p, h1, h2, h3, li").forEach(el => { el.style.lineHeight = currentLineSpacing; });
   saveDoc();
 });
 
@@ -1103,6 +1288,7 @@ document.getElementById("textColor").addEventListener("input", (e) => { (lastAct
 document.getElementById("highlightColor").addEventListener("input", (e) => { (lastActiveEditor || page).focus(); document.execCommand("hiliteColor", false, e.target.value); saveDoc(); });
 document.getElementById("pageColor").addEventListener("input", (e) => { pageFrame.style.backgroundColor = e.target.value; saveDoc(); });
 
+// ১৪. অভ্র বাংলা টাইপিং + Backspace দাগ ডিলিট + Tab লিস্ট ইন্ডেন্ট
 function toggleAvro() {
   avroEnabled = !avroEnabled;
   btnAvroToggle.classList.toggle("active", avroEnabled);
@@ -1156,10 +1342,7 @@ function attachAvroHandlers(editorEl) {
   editorEl.addEventListener("focus", () => { lastActiveEditor = editorEl; });
 
   editorEl.addEventListener("input", (e) => {
-    if (autoHideTools && !toolsCollapsed) {
-      toolsCollapsed = true;
-      syncRibbonCollapseUI();
-    }
+    if (autoHideTools && !toolsCollapsed) { toolsCollapsed = true; syncRibbonCollapseUI(); }
     updateStats();
     saveDoc();
     if (!avroEnabled) return;
@@ -1194,28 +1377,32 @@ function attachAvroHandlers(editorEl) {
 
   editorEl.addEventListener("keydown", (e) => {
     if (e.key === "Backspace" || e.key === "Delete") {
-      if (selectedLine && editorEl === page) {
-        e.preventDefault();
-        deleteLineElement(selectedLine);
-        return;
-      }
+      if (selectedLine && editorEl === page) { e.preventDefault(); deleteLineElement(selectedLine); return; }
       if (e.key === "Backspace" && editorEl === page) {
         const sel = window.getSelection();
         if (sel.rangeCount && sel.isCollapsed) {
-          const range = sel.getRangeAt(0);
-          const container = range.startContainer;
+          const range = sel.getRangeAt(0), container = range.startContainer;
           const block = container.nodeType === 1 ? container : container.parentElement;
           const curP = block ? block.closest("p") : null;
           if (curP && range.startOffset === 0 && !curP.textContent.replace(/\u00A0/g, "").trim()) {
             const prev = curP.previousElementSibling;
             if (prev && prev.classList && prev.classList.contains("doc-line-row")) {
-              e.preventDefault();
-              prev.remove();
-              clearLineSelection();
-              saveDoc();
-              return;
+              e.preventDefault(); prev.remove(); clearLineSelection(); saveDoc(); return;
             }
           }
+        }
+      }
+    }
+
+    if (e.key === "Tab" && editorEl === page) {
+      const sel = window.getSelection();
+      if (sel.rangeCount) {
+        const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+        if (el && el.closest("li")) {
+          e.preventDefault();
+          document.execCommand(e.shiftKey ? "outdent" : "indent", false, null);
+          saveDoc();
+          return;
         }
       }
     }
@@ -1239,8 +1426,7 @@ function attachAvroHandlers(editorEl) {
 
 window.addEventListener("keydown", (e) => {
   if ((e.key === "Backspace" || e.key === "Delete") && selectedLine && document.activeElement === document.body) {
-    e.preventDefault();
-    deleteLineElement(selectedLine);
+    e.preventDefault(); deleteLineElement(selectedLine);
   }
 });
 
@@ -1250,12 +1436,28 @@ avroPreview.addEventListener("click", () => { (lastActiveEditor || page).focus()
 function updateStats() {
   const text = (page.innerText || "").trim();
   const words = text ? text.split(/\s+/).length : 0;
-  const pageMmH = currentOrientation === "portrait"
-    ? (currentPageSize === "legal" ? 355.6 : (currentPageSize === "letter" ? 279.4 : 297))
-    : (currentPageSize === "legal" ? 215.9 : (currentPageSize === "letter" ? 215.9 : 210));
-  const onePagePx = pageMmH * 3.779527559;
+  const dim = getPaperDimMm();
+  const onePagePx = dim.h * 3.779527559;
   const estPages = Math.max(1, Math.ceil((pageFrame.scrollHeight - 10) / onePagePx));
   document.getElementById("wordCount").textContent = `শব্দ: ${words} | পেজ: ~${estPages}`;
+}
+
+// ১৫. PDF, Word (.docx) ও প্রিন্ট (বাংলা ক্রমিক নং সহ)
+function toBnDigits(num) {
+  const d = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+  return String(num).split("").map(ch => d[ch] || ch).join("");
+}
+
+function getListMarkerText(listType, index1) {
+  if (listType === "bengali") return toBnDigits(index1) + ". ";
+  if (listType === "bengali-paren") return toBnDigits(index1) + ") ";
+  if (listType === "bengali-alpha") {
+    const letters = "কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ";
+    return (letters[(index1 - 1) % letters.length] || "ক") + ". ";
+  }
+  if (listType === "arrow-bullet") return "➢ ";
+  if (listType === "check-bullet") return "✓ ";
+  return "";
 }
 
 async function saveBlobFile(blob, fileName, mimeType, subFolder) {
@@ -1297,11 +1499,12 @@ async function exportPdfDoc() {
   if (showPageNum) footerPageNumSpan.textContent = "";
 
   if (isWhitePage) {
-    pageFrame.style.setProperty("--m-top", "0mm");
-    pageFrame.style.setProperty("--m-bottom", "0mm");
+    rulerGrid.style.setProperty("--m-top", "0mm");
+    rulerGrid.style.setProperty("--m-bottom", "0mm");
   }
 
-  const format = currentPageSize === "legal" ? [215.9, 355.6] : (currentPageSize === "letter" ? "letter" : "a4");
+  const dim = getPaperDimMm();
+  const format = [dim.w, dim.h];
   const opt = {
     margin: isWhitePage ? [currentMargins.top, 0, currentMargins.bottom, 0] : 0,
     filename: fileName,
@@ -1325,8 +1528,8 @@ async function exportPdfDoc() {
     await saveBlobFile(pdf.output("blob"), fileName, "application/pdf", "PDF");
   } finally {
     pageFrame.classList.remove("exporting-pdf");
-    pageFrame.style.setProperty("--m-top", `${currentMargins.top}mm`);
-    pageFrame.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
+    rulerGrid.style.setProperty("--m-top", `${currentMargins.top}mm`);
+    rulerGrid.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
     if (showPageNum) footerPageNumSpan.textContent = "Page 1";
     pageScaler.style.transform = prevTransform;
     pageZoomBox.style.width = prevBoxW;
@@ -1338,7 +1541,9 @@ async function exportWordDoc() {
   clearLineSelection();
   const fileName = (docTitle.value.trim() || "document") + ".docx";
   const bgColor = document.getElementById("pageColor").value || "#ffffff";
-  const pageSizeCss = currentPageSize === "legal" ? "215.9mm 355.6mm" : (currentPageSize === "letter" ? "215.9mm 279.4mm" : "210mm 297mm");
+  const dim = getPaperDimMm();
+  const pageSizeCss = `${dim.w}mm ${dim.h}mm`;
+  const effLeft = currentMargins.left + currentGutter;
 
   const headerTxt = pageHeaderEl.innerHTML.trim();
   const footerTxt = footerTextSpan.innerHTML.trim();
@@ -1350,6 +1555,8 @@ async function exportWordDoc() {
 
   const tempDiv = document.createElement("div");
   tempDiv.innerHTML = page.innerHTML;
+
+  // দাগ রূপান্তর
   tempDiv.querySelectorAll(".doc-line-row").forEach(row => {
     const wrap = row.querySelector(".doc-line-wrap");
     const w = wrap ? (wrap.dataset.w || "90px") : "90px";
@@ -1357,15 +1564,28 @@ async function exportWordDoc() {
     const t = wrap ? (wrap.dataset.t || "2") : "2";
     const s = wrap ? (wrap.dataset.s || "solid") : "solid";
     const align = row.style.textAlign || "left";
-    if (w === "100%") {
-      row.outerHTML = `<hr style="border:none;border-top:${t}px ${s} ${c};" />`;
-    } else {
+    if (w === "100%") row.outerHTML = `<hr style="border:none;border-top:${t}px ${s} ${c};" />`;
+    else {
       const count = w.endsWith("%") ? Math.round(parseInt(w, 10) * 0.7) : Math.max(8, Math.round((parseInt(w, 10) || 90) / 5));
       row.outerHTML = `<p style="text-align:${align};"><span style="color:${c};text-decoration:underline;">${"&nbsp;".repeat(count)}</span></p>`;
     }
   });
-  const cleanBodyHtml = tempDiv.innerHTML;
 
+  // বাংলা ক্রমিক নং ও কাস্টম বুলেট যেন MS Word-এও হুবহু দেখায়
+  tempDiv.querySelectorAll("ol, ul").forEach(list => {
+    const lt = list.dataset.listType || list.style.listStyleType || "";
+    if (["bengali", "bengali-paren", "bengali-alpha", "arrow-bullet", "check-bullet"].includes(lt)) {
+      let out = "";
+      Array.from(list.children).forEach((li, i) => {
+        if (li.tagName === "LI") {
+          out += `<p style="margin-left:18pt;"><b>${getListMarkerText(lt, i + 1)}</b>${li.innerHTML}</p>`;
+        }
+      });
+      list.outerHTML = out;
+    }
+  });
+
+  const cleanBodyHtml = tempDiv.innerHTML;
   const bodyContent = leftNoteTxt
     ? `<table style="width:100%;border:none;border-collapse:collapse;">
          <tr>
@@ -1381,9 +1601,9 @@ async function exportWordDoc() {
       <head>
         <meta charset="UTF-8" />
         <style>
-          @page { size: ${pageSizeCss} ${currentOrientation}; margin: ${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${currentMargins.left}mm; }
+          @page { size: ${pageSizeCss}; margin: ${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${effLeft}mm; }
           body { background-color: ${bgColor}; font-family: 'Noto Sans Bengali', 'Times New Roman', serif; font-size: 12pt; line-height: ${currentLineSpacing}; }
-          p { margin: 0; padding: 0; }
+          p { margin-top: ${currentParaBefore}pt; margin-bottom: ${currentParaAfter}pt; text-indent: ${currentFirstIndent}mm; padding: 0; }
           table { border-collapse: collapse; width: 100%; }
           td, th { border: 1px solid #555; padding: 5px; }
         </style>
@@ -1398,7 +1618,7 @@ async function exportWordDoc() {
       top: Math.round(currentMargins.top * 56.7),
       right: Math.round(currentMargins.right * 56.7),
       bottom: Math.round(currentMargins.bottom * 56.7),
-      left: leftNoteTxt ? 720 : Math.round(currentMargins.left * 56.7)
+      left: leftNoteTxt ? 720 : Math.round(effLeft * 56.7)
     }
   });
 
