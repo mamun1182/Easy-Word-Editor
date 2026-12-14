@@ -4,6 +4,7 @@ const pageHeaderEl = document.getElementById("pageHeader");
 const pageFooterEl = document.getElementById("pageFooter");
 const footerTextSpan = document.getElementById("footerTextSpan");
 const footerPageNumSpan = document.getElementById("footerPageNumSpan");
+const pageZoomBox = document.getElementById("pageZoomBox");
 const pageScaler = document.getElementById("pageScaler");
 const workspace = document.getElementById("workspace");
 const docTitle = document.getElementById("docTitle");
@@ -18,7 +19,6 @@ let currentZoom = 1;
 let savedRange = null;
 let selectedImg = null;
 
-// মাল্টি-ডকুমেন্ট স্টেট
 let docsStore = [];
 let activeDocId = null;
 let currentPageSize = "a4";
@@ -31,7 +31,6 @@ let showPageNum = false;
 
 document.execCommand("defaultParagraphSeparator", false, "p");
 
-// ডার্ক মোড লোড ও টগল
 if (localStorage.getItem("easyword_dark_ui") === "1") {
   document.body.classList.add("dark-ui");
 }
@@ -40,21 +39,15 @@ document.getElementById("btnDarkUi").addEventListener("click", () => {
   localStorage.setItem("easyword_dark_ui", document.body.classList.contains("dark-ui") ? "1" : "0");
 });
 
-// ১. ফাইল ম্যানেজার (অনেকগুলো ডকুমেন্ট সেভ ও ওপেন)
+// ১. ফাইল ম্যানেজার
 function makeNewDocObject(title = "নতুন ডকুমেন্ট", html = "<p>এখানে লেখা শুরু করুন...</p>") {
   return {
     id: "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-    title,
-    html,
-    updatedAt: Date.now(),
-    pageSize: "a4",
-    orientation: "portrait",
+    title, html, updatedAt: Date.now(),
+    pageSize: "a4", orientation: "portrait",
     margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
-    pageColor: "#ffffff",
-    pageBorder: "none",
-    headerText: "",
-    footerText: "",
-    showPageNum: false
+    pageColor: "#ffffff", pageBorder: "none",
+    headerText: "", footerText: "", showPageNum: false
   };
 }
 
@@ -65,7 +58,6 @@ function initDocsStore() {
   } catch (e) { docsStore = []; }
 
   if (!Array.isArray(docsStore) || docsStore.length === 0) {
-    // পুরোনো সিঙ্গেল ডকুমেন্ট থাকলে মাইগ্রেট করা
     const oldRaw = localStorage.getItem("easyword_doc") || localStorage.getItem("banglaoffice_doc");
     if (oldRaw) {
       try {
@@ -77,9 +69,7 @@ function initDocsStore() {
         migrated.pageColor = old.pageColor || "#ffffff";
         migrated.pageBorder = old.pageBorder || "none";
         docsStore = [migrated];
-      } catch (e) {
-        docsStore = [makeNewDocObject()];
-      }
+      } catch (e) { docsStore = [makeNewDocObject()]; }
     } else {
       docsStore = [makeNewDocObject()];
     }
@@ -142,7 +132,6 @@ function saveDoc() {
   }
 }
 
-// ফাইল ম্যানেজার মোডাল ও রেন্ডার
 const docsModal = document.getElementById("docsModal");
 const docsListEl = document.getElementById("docsList");
 const docSearchInput = document.getElementById("docSearchInput");
@@ -175,21 +164,13 @@ function renderDocsList() {
         <button type="button" data-act="del">মুছুন</button>
       </div>
     `;
-    item.querySelector('[data-act="open"]').onclick = () => {
-      openDocById(d.id);
-      docsModal.classList.remove("open");
-    };
+    item.querySelector('[data-act="open"]').onclick = () => { openDocById(d.id); docsModal.classList.remove("open"); };
     item.querySelector('[data-act="dup"]').onclick = () => {
       const copy = { ...d, id: makeNewDocObject().id, title: d.title + " (কপি)", updatedAt: Date.now() };
-      docsStore.unshift(copy);
-      openDocById(copy.id);
-      renderDocsList();
+      docsStore.unshift(copy); openDocById(copy.id); renderDocsList();
     };
     item.querySelector('[data-act="del"]').onclick = () => {
-      if (docsStore.length <= 1) {
-        alert("অন্তত একটি ডকুমেন্ট থাকতে হবে!");
-        return;
-      }
+      if (docsStore.length <= 1) { alert("অন্তত একটি ডকুমেন্ট থাকতে হবে!"); return; }
       if (!confirm(`"${d.title}" ডকুমেন্টটি মুছে ফেলবেন?`)) return;
       docsStore = docsStore.filter(x => x.id !== d.id);
       if (activeDocId === d.id) openDocById(docsStore[0].id);
@@ -200,27 +181,17 @@ function renderDocsList() {
   });
 }
 
-document.getElementById("btnDocsMenu").addEventListener("click", () => {
-  saveDoc();
-  renderDocsList();
-  docsModal.classList.add("open");
-});
+document.getElementById("btnDocsMenu").addEventListener("click", () => { saveDoc(); renderDocsList(); docsModal.classList.add("open"); });
 document.getElementById("btnCloseDocs").addEventListener("click", () => docsModal.classList.remove("open"));
 docSearchInput.addEventListener("input", renderDocsList);
-
 document.getElementById("btnNewDoc").addEventListener("click", () => {
-  const nd = makeNewDocObject();
-  docsStore.unshift(nd);
-  openDocById(nd.id);
-  docsModal.classList.remove("open");
+  const nd = makeNewDocObject(); docsStore.unshift(nd); openDocById(nd.id); docsModal.classList.remove("open");
 });
 
-// ফোনের .docx / .txt / .html ফাইল ওপেন করা
 document.getElementById("importDocInput").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const baseName = file.name.replace(/\.[^.]+$/, "");
-
   try {
     let html = "";
     if (file.name.toLowerCase().endsWith(".docx")) {
@@ -233,14 +204,9 @@ document.getElementById("importDocInput").addEventListener("change", async (e) =
       const txt = await file.text();
       html = txt.split(/\r?\n/).map(line => `<p>${line ? line.replace(/</g, "&lt;") : "<br>"}</p>`).join("");
     }
-
     const nd = makeNewDocObject(baseName, html);
-    docsStore.unshift(nd);
-    openDocById(nd.id);
-    docsModal.classList.remove("open");
-  } catch (err) {
-    alert("ফাইলটি খোলা যায়নি: " + err.message);
-  }
+    docsStore.unshift(nd); openDocById(nd.id); docsModal.classList.remove("open");
+  } catch (err) { alert("ফাইলটি খোলা যায়নি: " + err.message); }
   e.target.value = "";
 });
 
@@ -255,17 +221,72 @@ function captureCursor() {
 function insertHtmlAtCursor(html) {
   page.focus();
   const sel = window.getSelection();
-  if (savedRange) {
-    sel.removeAllRanges();
-    sel.addRange(savedRange);
-  }
+  if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
   document.execCommand("insertHTML", false, html);
-  captureCursor();
-  updateStats();
-  saveDoc();
+  captureCursor(); updateStats(); saveDoc();
 }
 
-// ৩. পেজ সেটআপ প্রয়োগ (A4 / Legal + Header/Footer/PageNum)
+// ৩. পেজ সেটআপ ও সঠিক জুম ইঞ্জিন
+function syncZoomBoxSize() {
+  const w = pageFrame.offsetWidth;
+  const h = pageFrame.offsetHeight;
+  if (w > 0 && h > 0) {
+    pageZoomBox.style.width = `${Math.round(w * currentZoom)}px`;
+    pageZoomBox.style.height = `${Math.round(h * currentZoom)}px`;
+  }
+}
+
+function applyZoom(zoom) {
+  currentZoom = Math.max(0.3, Math.min(2.5, zoom));
+  pageScaler.style.transform = `scale(${currentZoom})`;
+  syncZoomBoxSize();
+  document.getElementById("zoomLabel").textContent = `${Math.round(currentZoom * 100)}%`;
+}
+
+function fitToScreen() {
+  const availableW = workspace.clientWidth - 24;
+  const pageW = pageFrame.offsetWidth;
+  if (pageW > 0 && availableW < pageW) applyZoom(availableW / pageW);
+  else applyZoom(1);
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(syncZoomBoxSize).observe(pageFrame);
+}
+
+document.getElementById("btnZoomIn").onclick = () => applyZoom(currentZoom + 0.15);
+document.getElementById("btnZoomOut").onclick = () => applyZoom(currentZoom - 0.15);
+document.getElementById("btnZoomFit").onclick = fitToScreen;
+
+// ২-আঙুলে Pinch-to-Zoom সাপোর্ট
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+
+workspace.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 2) {
+    pinchStartDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    pinchStartZoom = currentZoom;
+  }
+}, { passive: true });
+
+workspace.addEventListener("touchmove", (e) => {
+  if (e.touches.length === 2 && pinchStartDist > 0) {
+    e.preventDefault();
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    applyZoom(pinchStartZoom * (dist / pinchStartDist));
+  }
+}, { passive: false });
+
+workspace.addEventListener("touchend", (e) => {
+  if (e.touches.length < 2) pinchStartDist = 0;
+});
+
 function applyPageSetup() {
   pageFrame.className = `page size-${currentPageSize} ${currentOrientation}`;
   pageFrame.style.padding = `${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${currentMargins.left}mm`;
@@ -281,11 +302,7 @@ function applyPageSetup() {
     @media print { @page { size: ${sizeMap[currentPageSize]} ${currentOrientation}; margin: 0; } }
   `;
 
-  const sizeLabel = currentPageSize.toUpperCase();
-  const orientLabel = currentOrientation === "portrait" ? "Portrait" : "Landscape";
-  document.getElementById("pageInfo").textContent =
-    `পেজ: ${sizeLabel} (${orientLabel}) | মার্জিন: ${currentMargins.top}/${currentMargins.left} mm`;
-
+  document.getElementById("pageInfo").textContent = `${currentPageSize.toUpperCase()} (${currentOrientation === "portrait" ? "L" : "W"})`;
   fitToScreen();
   saveDoc();
 }
@@ -305,14 +322,10 @@ const mColor = document.getElementById("modalPageColor");
 const mBorder = document.getElementById("modalPageBorder");
 
 document.getElementById("btnPageSetup").addEventListener("click", () => {
-  mSize.value = currentPageSize;
-  mOrient.value = currentOrientation;
-  mTop.value = currentMargins.top;
-  mBottom.value = currentMargins.bottom;
-  mLeft.value = currentMargins.left;
-  mRight.value = currentMargins.right;
-  mHeader.value = currentHeader;
-  mFooter.value = currentFooter;
+  mSize.value = currentPageSize; mOrient.value = currentOrientation;
+  mTop.value = currentMargins.top; mBottom.value = currentMargins.bottom;
+  mLeft.value = currentMargins.left; mRight.value = currentMargins.right;
+  mHeader.value = currentHeader; mFooter.value = currentFooter;
   mShowNum.checked = showPageNum;
   mColor.value = document.getElementById("pageColor").value;
   mBorder.value = currentBorder;
@@ -326,40 +339,27 @@ mPreset.addEventListener("change", () => {
     mTop.value = v; mBottom.value = v; mLeft.value = v; mRight.value = v;
   }
 });
-
-[mTop, mBottom, mLeft, mRight].forEach(inp => {
-  inp.addEventListener("input", () => { mPreset.value = "custom"; });
-});
-
-document.querySelectorAll(".swatch").forEach(btn => {
-  btn.addEventListener("click", () => { mColor.value = btn.dataset.color; });
-});
+[mTop, mBottom, mLeft, mRight].forEach(inp => inp.addEventListener("input", () => { mPreset.value = "custom"; }));
+document.querySelectorAll(".swatch").forEach(btn => btn.addEventListener("click", () => { mColor.value = btn.dataset.color; }));
 
 const closeSetupModal = () => setupModal.classList.remove("open");
 document.getElementById("btnCloseModal").addEventListener("click", closeSetupModal);
 document.getElementById("btnCancelSetup").addEventListener("click", closeSetupModal);
 
 document.getElementById("btnApplySetup").addEventListener("click", () => {
-  currentPageSize = mSize.value;
-  currentOrientation = mOrient.value;
+  currentPageSize = mSize.value; currentOrientation = mOrient.value;
   currentMargins = {
-    top: parseFloat(mTop.value) || 0,
-    bottom: parseFloat(mBottom.value) || 0,
-    left: parseFloat(mLeft.value) || 0,
-    right: parseFloat(mRight.value) || 0
+    top: parseFloat(mTop.value) || 0, bottom: parseFloat(mBottom.value) || 0,
+    left: parseFloat(mLeft.value) || 0, right: parseFloat(mRight.value) || 0
   };
-  currentHeader = mHeader.value.trim();
-  currentFooter = mFooter.value.trim();
-  showPageNum = mShowNum.checked;
-  currentBorder = mBorder.value;
+  currentHeader = mHeader.value.trim(); currentFooter = mFooter.value.trim();
+  showPageNum = mShowNum.checked; currentBorder = mBorder.value;
   pageFrame.style.backgroundColor = mColor.value;
   document.getElementById("pageColor").value = mColor.value;
-
-  applyPageSetup();
-  closeSetupModal();
+  applyPageSetup(); closeSetupModal();
 });
 
-// ৪. 🔍 Find & Replace (খুঁজুন ও বদলান)
+// ৪. Find & Replace
 const findModal = document.getElementById("findModal");
 const findInput = document.getElementById("findInput");
 const replaceInput = document.getElementById("replaceInput");
@@ -380,15 +380,12 @@ function replaceInPage(replaceAll = false) {
   const q = findInput.value;
   const r = replaceInput.value;
   if (!q) return;
-
   const flags = (findMatchCase.checked ? "" : "i") + (replaceAll ? "g" : "");
   const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(escaped, flags);
-
   const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
-
   let replaced = 0;
   for (const node of nodes) {
     if (regex.test(node.textContent)) {
@@ -397,32 +394,22 @@ function replaceInPage(replaceAll = false) {
       if (!replaceAll) break;
     }
   }
-  if (replaced > 0) {
-    saveDoc();
-    updateStats();
-  }
+  if (replaced > 0) { saveDoc(); updateStats(); }
   countMatches();
 }
 
-document.getElementById("btnFindReplace").addEventListener("click", () => {
-  findModal.classList.add("open");
-  findInput.focus();
-  countMatches();
-});
+document.getElementById("btnFindReplace").addEventListener("click", () => { findModal.classList.add("open"); findInput.focus(); countMatches(); });
 document.getElementById("btnCloseFind").addEventListener("click", () => findModal.classList.remove("open"));
 findInput.addEventListener("input", countMatches);
 findMatchCase.addEventListener("change", countMatches);
 document.getElementById("btnReplaceOne").addEventListener("click", () => replaceInPage(false));
 document.getElementById("btnReplaceAll").addEventListener("click", () => replaceInPage(true));
 
-// ৫. ➕ ইনসার্ট মেনু (ছবি, স্বাক্ষর, টেবিল, পেজ ব্রেক, তারিখ, লিংক, প্রতীক)
+// ৫. ইনসার্ট মেনু
 const insertModal = document.getElementById("insertModal");
 const closeInsertModal = () => insertModal.classList.remove("open");
 
-document.getElementById("btnInsertMenu").addEventListener("click", () => {
-  captureCursor();
-  insertModal.classList.add("open");
-});
+document.getElementById("btnInsertMenu").addEventListener("click", () => { captureCursor(); insertModal.classList.add("open"); });
 document.getElementById("btnCloseInsert").addEventListener("click", closeInsertModal);
 
 document.getElementById("insertImgInput").addEventListener("change", (e) => {
@@ -430,30 +417,18 @@ document.getElementById("insertImgInput").addEventListener("change", (e) => {
   if (!file) return;
   const widthVal = document.getElementById("insertImgWidth").value;
   const reader = new FileReader();
-  reader.onload = (ev) => {
-    closeInsertModal();
-    insertHtmlAtCursor(`<p><img src="${ev.target.result}" style="width:${widthVal}; display:inline-block;" /></p>`);
-  };
+  reader.onload = (ev) => { closeInsertModal(); insertHtmlAtCursor(`<p><img src="${ev.target.result}" style="width:${widthVal}; display:inline-block;" /></p>`); };
   reader.readAsDataURL(file);
   e.target.value = "";
 });
 
 page.addEventListener("click", (e) => {
-  if (e.target.tagName === "IMG") {
-    selectedImg = e.target;
-    imgToolbar.classList.add("show");
-  } else {
-    selectedImg = null;
-    imgToolbar.classList.remove("show");
-  }
+  if (e.target.tagName === "IMG") { selectedImg = e.target; imgToolbar.classList.add("show"); }
+  else { selectedImg = null; imgToolbar.classList.remove("show"); }
 });
 
 imgToolbar.querySelectorAll("button[data-img-size]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    if (!selectedImg) return;
-    selectedImg.style.width = btn.dataset.imgSize;
-    saveDoc();
-  });
+  btn.addEventListener("click", () => { if (!selectedImg) return; selectedImg.style.width = btn.dataset.imgSize; saveDoc(); });
 });
 
 imgToolbar.querySelectorAll("button[data-img-align]").forEach(btn => {
@@ -468,14 +443,9 @@ imgToolbar.querySelectorAll("button[data-img-align]").forEach(btn => {
 });
 
 document.getElementById("btnImgDelete").addEventListener("click", () => {
-  if (!selectedImg) return;
-  selectedImg.remove();
-  selectedImg = null;
-  imgToolbar.classList.remove("show");
-  saveDoc();
+  if (!selectedImg) return; selectedImg.remove(); selectedImg = null; imgToolbar.classList.remove("show"); saveDoc();
 });
 
-// স্বাক্ষর প্যাড
 const sigCanvas = document.getElementById("sigCanvas");
 const sigCtx = sigCanvas.getContext("2d");
 sigCtx.lineWidth = 2.5; sigCtx.lineCap = "round"; sigCtx.strokeStyle = "#0f172a";
@@ -504,53 +474,40 @@ document.getElementById("btnSigInsert").addEventListener("click", () => {
   const dataUrl = sigCanvas.toDataURL("image/png");
   closeInsertModal();
   insertHtmlAtCursor(`<p><img src="${dataUrl}" style="width:160px; display:inline-block;" /></p>`);
-  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
-  hasDrawn = false;
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); hasDrawn = false;
 });
 
 document.getElementById("btnDoInsertTable").addEventListener("click", () => {
   const rows = parseInt(document.getElementById("tblRows").value, 10) || 3;
   const cols = parseInt(document.getElementById("tblCols").value, 10) || 3;
   let html = "<table><tbody>";
-  for (let r = 0; r < rows; r++) {
-    html += "<tr>";
-    for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
-    html += "</tr>";
-  }
+  for (let r = 0; r < rows; r++) { html += "<tr>"; for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>"; html += "</tr>"; }
   html += "</tbody></table><p><br></p>";
-  closeInsertModal();
-  insertHtmlAtCursor(html);
+  closeInsertModal(); insertHtmlAtCursor(html);
 });
 
 document.getElementById("btnInsPageBreak").addEventListener("click", () => {
-  closeInsertModal();
-  insertHtmlAtCursor(`<div class="page-break" contenteditable="false">--- পেজ ব্রেক (নতুন পেজ) ---</div><p><br></p>`);
+  closeInsertModal(); insertHtmlAtCursor(`<div class="page-break" contenteditable="false">--- পেজ ব্রেক (নতুন পেজ) ---</div><p><br></p>`);
 });
 document.getElementById("btnInsHr").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<hr class="doc-hr" /><p><br></p>`); });
 document.getElementById("btnInsBox").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<div class="callout-box"><p>এখানে গুরুত্বপূর্ণ তথ্য বা নোটিশ লিখুন...</p></div><p><br></p>`); });
 document.getElementById("btnInsBnDate").addEventListener("click", () => {
-  closeInsertModal();
-  insertHtmlAtCursor(new Date().toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) + " ");
+  closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) + " ");
 });
 document.getElementById("btnInsEnDate").addEventListener("click", () => {
-  closeInsertModal();
-  insertHtmlAtCursor(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) + " ");
+  closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) + " ");
 });
 document.getElementById("btnInsLink").addEventListener("click", () => {
-  const text = prompt("লিংকের লেখা:", "ওয়েবসাইট লিংক");
-  if (!text) return;
-  const url = prompt("URL লিখুন:", "https://");
-  if (!url) return;
-  closeInsertModal();
-  insertHtmlAtCursor(`<a href="${url}" target="_blank">${text}</a> `);
+  const text = prompt("লিংকের লেখা:", "ওয়েবসাইট লিংক"); if (!text) return;
+  const url = prompt("URL লিখুন:", "https://"); if (!url) return;
+  closeInsertModal(); insertHtmlAtCursor(`<a href="${url}" target="_blank">${text}</a> `);
 });
 document.getElementById("symbolGrid").addEventListener("click", (e) => {
   if (e.target.tagName !== "BUTTON") return;
-  closeInsertModal();
-  insertHtmlAtCursor(e.target.textContent);
+  closeInsertModal(); insertHtmlAtCursor(e.target.textContent);
 });
 
-// ৬. Google Docs স্টাইল ফরম্যাটিং (Heading, Line Spacing, Checklist, Voice)
+// ৬. Heading, Line Spacing, Checklist, Voice
 document.getElementById("headingStyle").addEventListener("change", (e) => {
   const val = e.target.value;
   page.focus();
@@ -559,16 +516,14 @@ document.getElementById("headingStyle").addEventListener("change", (e) => {
     const sel = window.getSelection();
     if (sel.anchorNode) {
       const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-      const h = el.closest("h1");
-      if (h) h.className = "doc-title-block";
+      const h = el.closest("h1"); if (h) h.className = "doc-title-block";
     }
   } else if (val === "subtitle") {
     document.execCommand("formatBlock", false, "p");
     const sel = window.getSelection();
     if (sel.anchorNode) {
       const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-      const p = el.closest("p");
-      if (p) p.className = "doc-subtitle-block";
+      const p = el.closest("p"); if (p) p.className = "doc-subtitle-block";
     }
   } else {
     document.execCommand("formatBlock", false, val);
@@ -606,7 +561,6 @@ page.addEventListener("change", (e) => {
   }
 });
 
-// 🎤 ভয়েস টাইপিং (Android Native + Web Speech API)
 const btnVoice = document.getElementById("btnVoice");
 window.onNativeVoiceResult = function (spokenText) {
   if (!spokenText) return;
@@ -616,97 +570,36 @@ window.onNativeVoiceResult = function (spokenText) {
 btnVoice.addEventListener("click", () => {
   captureCursor();
   const lang = avroEnabled ? "bn-BD" : "en-US";
-
   if (window.AndroidOffice && typeof window.AndroidOffice.startVoiceTyping === "function") {
     window.AndroidOffice.startVoiceTyping(lang);
     return;
   }
-
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) {
-    alert("এই ব্রাউজারে Voice Typing সাপোর্ট নেই। অনুগ্রহ করে Chrome বা Android অ্যাপ ব্যবহার করুন।");
-    return;
-  }
-
+  if (!SpeechRec) { alert("এই ব্রাউজারে Voice Typing সাপোর্ট নেই।"); return; }
   const rec = new SpeechRec();
-  rec.lang = lang;
-  rec.interimResults = false;
-  btnVoice.classList.add("listening");
-  btnVoice.textContent = "🎤 বলুন...";
-
-  rec.onresult = (ev) => {
-    const transcript = ev.results[0][0].transcript;
-    insertHtmlAtCursor(transcript + " ");
-  };
-  rec.onerror = () => {
-    btnVoice.classList.remove("listening");
-    btnVoice.textContent = "🎤 ভয়েস";
-  };
-  rec.onend = () => {
-    btnVoice.classList.remove("listening");
-    btnVoice.textContent = "🎤 ভয়েস";
-  };
+  rec.lang = lang; rec.interimResults = false;
+  btnVoice.classList.add("listening"); btnVoice.textContent = "🎤 বলুন...";
+  rec.onresult = (ev) => insertHtmlAtCursor(ev.results[0][0].transcript + " ");
+  rec.onerror = () => { btnVoice.classList.remove("listening"); btnVoice.textContent = "🎤 ভয়েস"; };
+  rec.onend = () => { btnVoice.classList.remove("listening"); btnVoice.textContent = "🎤 ভয়েস"; };
   rec.start();
 });
 
-// ৭. জুম ও ফিট
-function applyZoom(zoom) {
-  currentZoom = Math.max(0.3, Math.min(2.0, zoom));
-  pageScaler.style.transform = `scale(${currentZoom})`;
-  document.getElementById("zoomLabel").textContent = `${Math.round(currentZoom * 100)}%`;
-}
-function fitToScreen() {
-  const availableW = workspace.clientWidth - 28;
-  const pageW = pageFrame.offsetWidth;
-  if (pageW > 0 && availableW < pageW) applyZoom(availableW / pageW);
-  else applyZoom(1);
-}
-document.getElementById("btnZoomIn").onclick = () => applyZoom(currentZoom + 0.1);
-document.getElementById("btnZoomOut").onclick = () => applyZoom(currentZoom - 0.1);
-document.getElementById("btnZoomFit").onclick = fitToScreen;
-
-// ৮. ফরম্যাটিং বাটন ও কালার
+// ৭. ফরম্যাটিং বাটন ও কালার
 document.querySelectorAll(".tool-btn[data-cmd]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    page.focus();
-    document.execCommand(btn.dataset.cmd, false, null);
-    saveDoc();
-  });
+  btn.addEventListener("click", () => { page.focus(); document.execCommand(btn.dataset.cmd, false, null); saveDoc(); });
 });
-
-document.getElementById("fontFamily").addEventListener("change", (e) => {
-  page.focus();
-  document.execCommand("fontName", false, e.target.value);
-  saveDoc();
-});
-
+document.getElementById("fontFamily").addEventListener("change", (e) => { page.focus(); document.execCommand("fontName", false, e.target.value); saveDoc(); });
 document.getElementById("fontSize").addEventListener("change", (e) => {
-  const pt = e.target.value;
-  page.focus();
-  document.execCommand("fontSize", false, "7");
-  page.querySelectorAll('font[size="7"]').forEach(el => {
-    el.removeAttribute("size");
-    el.style.fontSize = `${pt}pt`;
-  });
+  const pt = e.target.value; page.focus(); document.execCommand("fontSize", false, "7");
+  page.querySelectorAll('font[size="7"]').forEach(el => { el.removeAttribute("size"); el.style.fontSize = `${pt}pt`; });
   saveDoc();
 });
+document.getElementById("textColor").addEventListener("input", (e) => { page.focus(); document.execCommand("foreColor", false, e.target.value); saveDoc(); });
+document.getElementById("highlightColor").addEventListener("input", (e) => { page.focus(); document.execCommand("hiliteColor", false, e.target.value); saveDoc(); });
+document.getElementById("pageColor").addEventListener("input", (e) => { pageFrame.style.backgroundColor = e.target.value; saveDoc(); });
 
-document.getElementById("textColor").addEventListener("input", (e) => {
-  page.focus();
-  document.execCommand("foreColor", false, e.target.value);
-  saveDoc();
-});
-document.getElementById("highlightColor").addEventListener("input", (e) => {
-  page.focus();
-  document.execCommand("hiliteColor", false, e.target.value);
-  saveDoc();
-});
-document.getElementById("pageColor").addEventListener("input", (e) => {
-  pageFrame.style.backgroundColor = e.target.value;
-  saveDoc();
-});
-
-// ৯. অভ্র ফোনেটিক টাইপিং
+// ৮. অভ্র ফোনেটিক
 function toggleAvro() {
   avroEnabled = !avroEnabled;
   btnAvroToggle.classList.toggle("active", avroEnabled);
@@ -733,7 +626,6 @@ function convertCurrentWordWithDelimiter(delimiter = "") {
   const range = sel.getRangeAt(0);
   const node = range.startContainer;
   if (node.nodeType !== Node.TEXT_NODE) return false;
-
   const beforeCursor = node.textContent.slice(0, range.startOffset);
   const escapedDelim = delimiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(`([a-zA-Z0-9^:\`]+)${escapedDelim}$`);
@@ -755,20 +647,16 @@ function convertCurrentWordWithDelimiter(delimiter = "") {
   newRange.collapse(true);
   sel.removeAllRanges();
   sel.addRange(newRange);
-
   avroPreview.style.display = "none";
   return true;
 }
 
 page.addEventListener("input", (e) => {
-  updateStats();
-  saveDoc();
+  updateStats(); saveDoc();
   if (!avroEnabled) return;
-
   const data = e.data || "";
   const triggers = [" ", "\u00A0", ",", "!", "?", ";", ":", "-", ")", "("];
   if (triggers.includes(data)) { convertCurrentWordWithDelimiter(data); return; }
-
   if (data === ".") {
     const sel = window.getSelection();
     if (sel.rangeCount) {
@@ -788,14 +676,11 @@ page.addEventListener("input", (e) => {
     }
     return;
   }
-
   const info = getTrailingLatinWord();
   if (info && /[a-zA-Z]/.test(info.word)) {
     avroPreview.textContent = `${info.word} → ${window.AvroPhonetic.parse(info.word)}`;
     avroPreview.style.display = "inline-block";
-  } else {
-    avroPreview.style.display = "none";
-  }
+  } else { avroPreview.style.display = "none"; }
 });
 
 page.addEventListener("keydown", (e) => {
@@ -823,7 +708,7 @@ function updateStats() {
   document.getElementById("wordCount").textContent = `শব্দ: ${words} | অক্ষর: ${text.length}`;
 }
 
-// ১০. PDF, Word (.docx) ও প্রিন্ট
+// ৯. PDF, Word (.docx) ও প্রিন্ট
 async function saveBlobFile(blob, fileName, mimeType) {
   if (window.AndroidOffice && typeof window.AndroidOffice.saveToDownloads === "function") {
     const base64 = await new Promise((resolve, reject) => {
@@ -842,22 +727,23 @@ async function saveBlobFile(blob, fileName, mimeType) {
 function triggerPrint() {
   if (window.AndroidOffice && typeof window.AndroidOffice.printDocument === "function") {
     window.AndroidOffice.printDocument(docTitle.value.trim() || "EASY_WORD_EDITOR");
-  } else {
-    window.print();
-  }
+  } else { window.print(); }
 }
 
 document.getElementById("btnPdf").addEventListener("click", async () => {
   const fileName = (docTitle.value.trim() || "document") + ".pdf";
   const prevTransform = pageScaler.style.transform;
+  const prevBoxW = pageZoomBox.style.width;
+  const prevBoxH = pageZoomBox.style.height;
   pageScaler.style.transform = "none";
+  pageZoomBox.style.width = "";
+  pageZoomBox.style.height = "";
   pageFrame.classList.add("exporting-pdf");
   if (showPageNum) footerPageNumSpan.textContent = "";
 
   const format = currentPageSize === "legal" ? [215.9, 355.6] : (currentPageSize === "letter" ? "letter" : "a4");
   const opt = {
-    margin: 0,
-    filename: fileName,
+    margin: 0, filename: fileName,
     image: { type: "jpeg", quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
     pagebreak: { mode: ["css", "legacy"], after: ".page-break" },
@@ -869,9 +755,7 @@ document.getElementById("btnPdf").addEventListener("click", async () => {
     if (showPageNum) {
       const total = pdf.internal.getNumberOfPages();
       for (let i = 1; i <= total; i++) {
-        pdf.setPage(i);
-        pdf.setFontSize(9);
-        pdf.setTextColor(100);
+        pdf.setPage(i); pdf.setFontSize(9); pdf.setTextColor(100);
         const pw = pdf.internal.pageSize.getWidth();
         const ph = pdf.internal.pageSize.getHeight();
         pdf.text(`Page ${i} of ${total}`, pw - 15, ph - 8, { align: "right" });
@@ -882,6 +766,8 @@ document.getElementById("btnPdf").addEventListener("click", async () => {
     pageFrame.classList.remove("exporting-pdf");
     if (showPageNum) footerPageNumSpan.textContent = "Page 1";
     pageScaler.style.transform = prevTransform;
+    pageZoomBox.style.width = prevBoxW;
+    pageZoomBox.style.height = prevBoxH;
   }
 });
 
@@ -901,25 +787,13 @@ document.getElementById("btnDocx").addEventListener("click", async () => {
       <head>
         <meta charset="UTF-8" />
         <style>
-          @page {
-            size: ${pageSizeCss} ${currentOrientation};
-            margin: ${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${currentMargins.left}mm;
-          }
-          body {
-            background-color: ${bgColor};
-            font-family: 'Noto Sans Bengali', 'Times New Roman', serif;
-            font-size: 12pt;
-            line-height: 1.6;
-          }
+          @page { size: ${pageSizeCss} ${currentOrientation}; margin: ${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${currentMargins.left}mm; }
+          body { background-color: ${bgColor}; font-family: 'Noto Sans Bengali', 'Times New Roman', serif; font-size: 12pt; line-height: 1.6; }
           table { border-collapse: collapse; width: 100%; }
           td, th { border: 1px solid #555; padding: 6px; }
         </style>
       </head>
-      <body bgcolor="${bgColor}">
-        ${headerHtml}
-        ${page.innerHTML}
-        ${footerHtml}
-      </body>
+      <body bgcolor="${bgColor}">${headerHtml}${page.innerHTML}${footerHtml}</body>
     </html>
   `;
 
