@@ -70,7 +70,7 @@ body {
 .btn-pdf { background: #d93025; color: #fff; }
 .btn-word { background: #fff; color: var(--primary); }
 
-/* ৩ সারির স্ক্রলমুক্ত রিবন */
+/* ৩ সারির স্ক্রলমুক্ত রিবন + হাইড অপশন */
 .ribbon {
   background: var(--bg-toolbar);
   border-bottom: 1px solid var(--border);
@@ -80,6 +80,16 @@ body {
   gap: 5px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.04);
   z-index: 10;
+}
+
+.extra-ribbon-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ribbon.tools-collapsed .extra-ribbon-rows {
+  display: none;
 }
 
 .ribbon-row {
@@ -100,7 +110,7 @@ body {
 .ribbon select { max-width: 128px; }
 .tool-btn { min-width: 27px; }
 
-.btn-voice, .btn-insert, .btn-table, .btn-setup, .btn-guide, .btn-avro {
+.btn-voice, .btn-insert, .btn-table, .btn-setup, .btn-guide, .btn-avro, .btn-tools-toggle, .btn-autohide {
   height: 27px; border-radius: 4px; padding: 0 7px; font-size: 11.5px;
   font-weight: 600; cursor: pointer; font-family: inherit;
 }
@@ -112,6 +122,16 @@ body {
 .btn-setup { border: 1px solid var(--primary); background: #eef4ff; color: var(--primary-dark); }
 .btn-guide { border: 1px solid var(--border); background: var(--bg-card); color: var(--text); }
 .btn-guide.active { border-color: #f59e0b; background: #fef3c7; color: #92400e; }
+
+.btn-tools-toggle {
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+}
+.btn-autohide {
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+}
+.btn-autohide.active {
+  border-color: #16a34a; background: #dcfce7; color: #166534;
+}
 
 .btn-avro {
   border: 1px solid #999; background: #f5f5f5; color: #111;
@@ -145,7 +165,6 @@ body {
 }
 .ctx-toolbar .ctx-del { background: #dc2626; border-color: #ef4444; }
 
-/* কাজের জায়গা, পেজ ও মার্জিন এলাকা */
 .workspace {
   flex: 1;
   overflow: auto;
@@ -179,7 +198,6 @@ body {
 .page.size-letter.portrait { width: 215.9mm; min-height: 279.4mm; }
 .page.size-letter.landscape { width: 279.4mm; min-height: 215.9mm; }
 
-/* বাম মার্জিনে লেখার জায়গা (মামলা নং / তারিখ) */
 .left-margin-note {
   position: absolute;
   left: 3mm;
@@ -210,7 +228,6 @@ body {
   padding: 2px;
 }
 
-/* মার্জিন গাইড লাইন ভিউ */
 .page.show-guides .page-editor { border: 1px dashed #93c5fd; }
 .page.show-guides .page-header { border: 1px dashed #cbd5e1; }
 .page.show-guides .page-footer { border: 1px dashed #cbd5e1; }
@@ -272,7 +289,6 @@ body {
 }
 .zoom-label { font-size: 12px; min-width: 38px; text-align: center; font-weight: 600; }
 
-/* Modals */
 .modal-overlay {
   display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.52);
   z-index: 1000; justify-content: center; align-items: center; padding: 14px;
@@ -310,13 +326,8 @@ body.theme-dark .modal-header h3 { color: #93c5fd; }
 }
 .theme-dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
 
-.visual-table-grid {
-  display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-width: 240px;
-}
-.vt-cell {
-  height: 28px; border: 1px solid var(--border); border-radius: 3px;
-  background: var(--bg-card); cursor: pointer;
-}
+.visual-table-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-width: 240px; }
+.vt-cell { height: 28px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-card); cursor: pointer; }
 .vt-cell.active { background: var(--primary); border-color: var(--primary-dark); }
 .divider-h { height: 1px; background: var(--border); margin: 4px 0; }
 
