@@ -1,0 +1,330 @@
+:root {
+  --primary: #185abd;
+  --primary-dark: #103f8a;
+  --bg-workspace: #e9edf2;
+  --bg-toolbar: #ffffff;
+  --border: #d0d7de;
+  --text: #1f2328;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Noto Sans Bengali', 'Hind Siliguri', Arial, sans-serif;
+  background: var(--bg-workspace);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* উপরের বার */
+.top-bar {
+  background: var(--primary);
+  color: #fff;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-badge {
+  background: #fff;
+  color: var(--primary);
+  font-weight: 800;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-family: 'Times New Roman', serif;
+  font-size: 18px;
+}
+
+#docTitle {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  width: 190px;
+  font-family: inherit;
+}
+
+#docTitle:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.save-status {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.export-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.25); }
+
+.btn-pdf {
+  background: #d93025;
+  color: #fff;
+}
+.btn-pdf:hover { background: #b3261e; }
+
+.btn-word {
+  background: #fff;
+  color: var(--primary);
+}
+.btn-word:hover { background: #f0f4fa; }
+
+/* রিবন টুলবার */
+.ribbon {
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  z-index: 10;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+
+.ribbon select, .tool-btn {
+  height: 30px;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 4px;
+  padding: 0 8px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: inherit;
+}
+
+.tool-btn:hover {
+  background: #f3f6fa;
+}
+
+.btn-avro {
+  height: 30px;
+  border: 1px solid #999;
+  background: #f5f5f5;
+  border-radius: 4px;
+  padding: 0 10px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+}
+
+.btn-avro.active {
+  background: #e6f4ea;
+  border-color: #1e8e3e;
+  color: #137333;
+}
+
+.avro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #888;
+}
+.btn-avro.active .avro-dot {
+  background: #1e8e3e;
+}
+
+.avro-preview {
+  font-size: 13px;
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: #5d4037;
+  display: none;
+}
+
+.color-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fff;
+}
+
+.color-label input[type="color"] {
+  width: 18px;
+  height: 18px;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.hl-badge {
+  background: #fff176;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+.zoom-label {
+  font-size: 12px;
+  min-width: 38px;
+  text-align: center;
+}
+
+/* কাজের জায়গা ও পেজ */
+.workspace {
+  flex: 1;
+  overflow: auto;
+  padding: 24px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.page-scaler {
+  transform-origin: top center;
+  transition: transform 0.15s ease;
+}
+
+.page {
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  padding: 25.4mm;
+  font-family: 'Noto Sans Bengali', 'Kalpurush', sans-serif;
+  font-size: 12pt;
+  line-height: 1.6;
+  outline: none;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+/* A4 ও Legal সাইজ */
+.page.size-a4.portrait {
+  width: 210mm;
+  min-height: 297mm;
+}
+.page.size-a4.landscape {
+  width: 297mm;
+  min-height: 210mm;
+}
+.page.size-legal.portrait {
+  width: 215.9mm;
+  min-height: 355.6mm;
+}
+.page.size-legal.landscape {
+  width: 355.6mm;
+  min-height: 215.9mm;
+}
+
+.page table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0;
+}
+.page td, .page th {
+  border: 1px solid #555;
+  padding: 6px 8px;
+  min-width: 40px;
+}
+
+/* নিচের স্ট্যাটাস বার */
+.status-bar {
+  background: #fff;
+  border-top: 1px solid var(--border);
+  padding: 5px 14px;
+  font-size: 12px;
+  color: #555;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* প্রিন্ট মোড (ভেক্টর PDF) */
+@media print {
+  body {
+    background: none;
+    height: auto;
+    overflow: visible;
+  }
+  .top-bar, .ribbon, .status-bar {
+    display: none !important;
+  }
+  .workspace {
+    padding: 0;
+    overflow: visible;
+  }
+  .page-scaler {
+    transform: none !important;
+  }
+  .page {
+    box-shadow: none !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+@media (max-width: 768px) {
+  #docTitle {
+    width: 130px;
+  }
+  .ribbon {
+    max-height: 125px;
+    overflow-y: auto;
+  }
+}
