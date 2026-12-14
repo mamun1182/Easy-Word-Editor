@@ -1,5 +1,6 @@
 const pageFrame = document.getElementById("pageFrame");
 const page = document.getElementById("page");
+const leftMarginNote = document.getElementById("leftMarginNote");
 const pageHeaderEl = document.getElementById("pageHeader");
 const pageFooterEl = document.getElementById("pageFooter");
 const footerTextSpan = document.getElementById("footerTextSpan");
@@ -13,12 +14,16 @@ const avroPreview = document.getElementById("avroPreview");
 const btnAvroToggle = document.getElementById("btnAvroToggle");
 const avroStateText = document.getElementById("avroStateText");
 const imgToolbar = document.getElementById("imgToolbar");
+const tableToolbar = document.getElementById("tableToolbar");
+const btnToggleGuides = document.getElementById("btnToggleGuides");
 
 let avroEnabled = true;
 let currentZoom = 1;
 let lastWinWidth = window.innerWidth;
 let savedRange = null;
 let selectedImg = null;
+let selectedCell = null;
+let lastActiveEditor = page;
 
 let docsStore = [];
 let activeDocId = null;
@@ -26,30 +31,42 @@ let currentPageSize = "a4";
 let currentOrientation = "portrait";
 let currentMargins = { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 };
 let currentBorder = "none";
-let currentHeader = "";
-let currentFooter = "";
 let showPageNum = false;
+let showGuides = true;
 
 workspace.style.touchAction = "pan-x pan-y";
 document.execCommand("defaultParagraphSeparator", false, "p");
 
-if (localStorage.getItem("easyword_dark_ui") === "1") {
-  document.body.classList.add("dark-ui");
+// ১. থিম সিস্টেম (৬টি থিম)
+function applyTheme(themeName) {
+  document.body.classList.remove("theme-blue", "theme-green", "theme-purple", "theme-crimson", "theme-sepia", "theme-dark");
+  if (themeName && themeName !== "blue") {
+    document.body.classList.add(`theme-${themeName}`);
+  }
+  localStorage.setItem("easyword_theme", themeName || "blue");
 }
-document.getElementById("btnDarkUi").addEventListener("click", () => {
-  document.body.classList.toggle("dark-ui");
-  localStorage.setItem("easyword_dark_ui", document.body.classList.contains("dark-ui") ? "1" : "0");
+applyTheme(localStorage.getItem("easyword_theme") || "blue");
+
+const themeModal = document.getElementById("themeModal");
+document.getElementById("btnThemeMenu").addEventListener("click", () => themeModal.classList.add("open"));
+document.getElementById("btnCloseTheme").addEventListener("click", () => themeModal.classList.remove("open"));
+document.getElementById("themeGrid").addEventListener("click", (e) => {
+  const card = e.target.closest(".theme-card");
+  if (!card) return;
+  applyTheme(card.dataset.theme);
+  themeModal.classList.remove("open");
 });
 
-// ১. ফাইল ম্যানেজার
+// ২. ফাইল ম্যানেজার
 function makeNewDocObject(title = "নতুন ডকুমেন্ট", html = "<p>এখানে লেখা শুরু করুন...</p>") {
   return {
     id: "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-    title, html, updatedAt: Date.now(),
+    title, html, leftMarginHtml: "", headerHtml: "", footerHtml: "",
+    updatedAt: Date.now(),
     pageSize: "a4", orientation: "portrait",
     margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
     pageColor: "#ffffff", pageBorder: "none",
-    headerText: "", footerText: "", showPageNum: false
+    showPageNum: false, showGuides: true
   };
 }
 
@@ -60,23 +77,8 @@ function initDocsStore() {
   } catch (e) { docsStore = []; }
 
   if (!Array.isArray(docsStore) || docsStore.length === 0) {
-    const oldRaw = localStorage.getItem("easyword_doc") || localStorage.getItem("banglaoffice_doc");
-    if (oldRaw) {
-      try {
-        const old = JSON.parse(oldRaw);
-        const migrated = makeNewDocObject(old.title || "নতুন ডকুমেন্ট", old.html || "<p>এখানে লেখা শুরু করুন...</p>");
-        migrated.pageSize = old.pageSize || "a4";
-        migrated.orientation = old.orientation || "portrait";
-        if (old.margins) migrated.margins = old.margins;
-        migrated.pageColor = old.pageColor || "#ffffff";
-        migrated.pageBorder = old.pageBorder || "none";
-        docsStore = [migrated];
-      } catch (e) { docsStore = [makeNewDocObject()]; }
-    } else {
-      docsStore = [makeNewDocObject()];
-    }
+    docsStore = [makeNewDocObject()];
   }
-
   const lastId = localStorage.getItem("easyword_active_id");
   const found = docsStore.find(d => d.id === lastId);
   openDocById(found ? found.id : docsStore[0].id);
@@ -90,13 +92,16 @@ function openDocById(id) {
 
   docTitle.value = doc.title || "নতুন ডকুমেন্ট";
   page.innerHTML = doc.html || "<p><br></p>";
+  leftMarginNote.innerHTML = doc.leftMarginHtml || "";
+  pageHeaderEl.innerHTML = doc.headerHtml || (doc.headerText || "");
+  footerTextSpan.innerHTML = doc.footerHtml || (doc.footerText || "");
+
   currentPageSize = doc.pageSize || "a4";
   currentOrientation = doc.orientation || "portrait";
   currentMargins = doc.margins || { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 };
   currentBorder = doc.pageBorder || "none";
-  currentHeader = doc.headerText || "";
-  currentFooter = doc.footerText || "";
   showPageNum = !!doc.showPageNum;
+  showGuides = doc.showGuides !== undefined ? doc.showGuides : true;
 
   const pColor = doc.pageColor || "#ffffff";
   pageFrame.style.backgroundColor = pColor;
@@ -106,31 +111,39 @@ function openDocById(id) {
   updateStats();
 }
 
+function updateFooterEmptyState() {
+  const empty = !footerTextSpan.innerText.trim() && !showPageNum;
+  pageFooterEl.classList.toggle("empty-footer", empty);
+}
+
 function saveDoc() {
   const idx = docsStore.findIndex(d => d.id === activeDocId);
   if (idx === -1) return;
 
+  updateFooterEmptyState();
   docsStore[idx] = {
     ...docsStore[idx],
     title: docTitle.value || "নতুন ডকুমেন্ট",
     html: page.innerHTML,
+    leftMarginHtml: leftMarginNote.innerHTML,
+    headerHtml: pageHeaderEl.innerHTML,
+    footerHtml: footerTextSpan.innerHTML,
     updatedAt: Date.now(),
     pageSize: currentPageSize,
     orientation: currentOrientation,
     margins: currentMargins,
     pageColor: document.getElementById("pageColor").value,
     pageBorder: currentBorder,
-    headerText: currentHeader,
-    footerText: currentFooter,
-    showPageNum
+    showPageNum,
+    showGuides
   };
 
   try {
     localStorage.setItem("easyword_docs_v1", JSON.stringify(docsStore));
-    saveStatus.textContent = "সেভ হয়েছে";
-    setTimeout(() => { saveStatus.textContent = "অটো-সেভড"; }, 1000);
+    saveStatus.textContent = "সেভড";
+    setTimeout(() => { saveStatus.textContent = "অটো"; }, 900);
   } catch (e) {
-    saveStatus.textContent = "মেমোরি পূর্ণ!";
+    saveStatus.textContent = "মেমোরি পূর্ণ";
   }
 }
 
@@ -152,9 +165,7 @@ function renderDocsList() {
   filtered.forEach(d => {
     const item = document.createElement("div");
     item.className = "doc-item" + (d.id === activeDocId ? " active-doc" : "");
-    const dt = new Date(d.updatedAt || Date.now()).toLocaleString("bn-BD", {
-      day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
-    });
+    const dt = new Date(d.updatedAt || Date.now()).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     item.innerHTML = `
       <div class="doc-item-info">
         <span class="doc-item-title">${d.title || "শিরোনামহীন"}</span>
@@ -173,7 +184,7 @@ function renderDocsList() {
     };
     item.querySelector('[data-act="del"]').onclick = () => {
       if (docsStore.length <= 1) { alert("অন্তত একটি ডকুমেন্ট থাকতে হবে!"); return; }
-      if (!confirm(`"${d.title}" ডকুমেন্টটি মুছে ফেলবেন?`)) return;
+      if (!confirm(`"${d.title}" মুছে ফেলবেন?`)) return;
       docsStore = docsStore.filter(x => x.id !== d.id);
       if (activeDocId === d.id) openDocById(docsStore[0].id);
       else saveDoc();
@@ -208,27 +219,27 @@ document.getElementById("importDocInput").addEventListener("change", async (e) =
     }
     const nd = makeNewDocObject(baseName, html);
     docsStore.unshift(nd); openDocById(nd.id); docsModal.classList.remove("open");
-  } catch (err) { alert("ফাইলটি খোলা যায়নি: " + err.message); }
+  } catch (err) { alert("ফাইল খোলা যায়নি: " + err.message); }
   e.target.value = "";
 });
 
-// ২. কার্সার সংরক্ষণ ও ইনসার্ট
+// ৩. কার্সার ও ইনসার্ট
 function captureCursor() {
   const sel = window.getSelection();
-  if (sel.rangeCount > 0 && page.contains(sel.anchorNode)) {
+  if (sel.rangeCount > 0 && pageFrame.contains(sel.anchorNode)) {
     savedRange = sel.getRangeAt(0).cloneRange();
   }
 }
 
 function insertHtmlAtCursor(html) {
-  page.focus();
+  (lastActiveEditor || page).focus();
   const sel = window.getSelection();
   if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
   document.execCommand("insertHTML", false, html);
   captureCursor(); updateStats(); saveDoc();
 }
 
-// ৩. পেজ সেটআপ ও ২-আঙুলে জুম ইঞ্জিন
+// ৪. জুম ও ২-আঙুলের Pinch-to-Zoom
 function syncZoomBoxSize() {
   const w = pageFrame.offsetWidth;
   const h = pageFrame.offsetHeight;
@@ -260,17 +271,8 @@ document.getElementById("btnZoomIn").onclick = () => applyZoom(currentZoom + 0.1
 document.getElementById("btnZoomOut").onclick = () => applyZoom(currentZoom - 0.15);
 document.getElementById("btnZoomFit").onclick = fitToScreen;
 
-// ২-আঙুলে নিখুঁত Pinch-to-Zoom (কিবোর্ড বা স্ক্রল আটকাবে না)
-let isPinching = false;
-let pinchStartDist = 0;
-let pinchStartZoom = 1;
-
-function getTouchDist(touches) {
-  return Math.hypot(
-    touches[0].clientX - touches[1].clientX,
-    touches[0].clientY - touches[1].clientY
-  );
-}
+let isPinching = false, pinchStartDist = 0, pinchStartZoom = 1;
+function getTouchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
 
 workspace.addEventListener("touchstart", (e) => {
   if (e.touches.length === 2) {
@@ -285,47 +287,42 @@ workspace.addEventListener("touchmove", (e) => {
   if (e.touches.length === 2) {
     if (e.cancelable) e.preventDefault();
     if (!isPinching || pinchStartDist <= 0) {
-      isPinching = true;
-      pinchStartDist = getTouchDist(e.touches);
-      pinchStartZoom = currentZoom;
-      return;
+      isPinching = true; pinchStartDist = getTouchDist(e.touches); pinchStartZoom = currentZoom; return;
     }
-    const dist = getTouchDist(e.touches);
-    applyZoom(pinchStartZoom * (dist / pinchStartDist));
+    applyZoom(pinchStartZoom * (getTouchDist(e.touches) / pinchStartDist));
   }
 }, { passive: false });
 
-workspace.addEventListener("touchend", (e) => {
-  if (e.touches.length < 2) {
-    isPinching = false;
-    pinchStartDist = 0;
-  }
-});
+workspace.addEventListener("touchend", (e) => { if (e.touches.length < 2) { isPinching = false; pinchStartDist = 0; } });
+workspace.addEventListener("touchcancel", () => { isPinching = false; pinchStartDist = 0; });
 
-workspace.addEventListener("touchcancel", () => {
-  isPinching = false;
-  pinchStartDist = 0;
-});
-
+// ৫. পেজ সেটআপ ও মার্জিন গাইড
 function applyPageSetup() {
-  pageFrame.className = `page size-${currentPageSize} ${currentOrientation}`;
-  pageFrame.style.padding = `${currentMargins.top}mm ${currentMargins.right}mm ${currentMargins.bottom}mm ${currentMargins.left}mm`;
+  pageFrame.className = `page size-${currentPageSize} ${currentOrientation}` + (showGuides ? " show-guides" : "");
+  pageFrame.style.setProperty("--m-top", `${currentMargins.top}mm`);
+  pageFrame.style.setProperty("--m-right", `${currentMargins.right}mm`);
+  pageFrame.style.setProperty("--m-bottom", `${currentMargins.bottom}mm`);
+  pageFrame.style.setProperty("--m-left", `${currentMargins.left}mm`);
   pageFrame.style.border = currentBorder === "none" ? "none" : currentBorder;
 
-  pageHeaderEl.textContent = currentHeader;
-  footerTextSpan.textContent = currentFooter;
+  btnToggleGuides.classList.toggle("active", showGuides);
   footerPageNumSpan.textContent = showPageNum ? "Page 1" : "";
-  pageFooterEl.classList.toggle("hidden-hf", !currentFooter && !showPageNum);
+  updateFooterEmptyState();
 
   const sizeMap = { a4: "A4", legal: "215.9mm 355.6mm", letter: "215.9mm 279.4mm" };
   document.getElementById("dynamicPrintStyle").textContent = `
     @media print { @page { size: ${sizeMap[currentPageSize]} ${currentOrientation}; margin: 0; } }
   `;
 
-  document.getElementById("pageInfo").textContent = `${currentPageSize.toUpperCase()} (${currentOrientation === "portrait" ? "L" : "W"})`;
+  document.getElementById("pageInfo").textContent = `${currentPageSize.toUpperCase()} (${currentOrientation === "portrait" ? "L" : "W"}) | বাম: ${currentMargins.left}mm`;
   fitToScreen();
   saveDoc();
 }
+
+btnToggleGuides.addEventListener("click", () => {
+  showGuides = !showGuides;
+  applyPageSetup();
+});
 
 const setupModal = document.getElementById("pageSetupModal");
 const mSize = document.getElementById("modalPageSize");
@@ -335,8 +332,7 @@ const mTop = document.getElementById("marginTop");
 const mBottom = document.getElementById("marginBottom");
 const mLeft = document.getElementById("marginLeft");
 const mRight = document.getElementById("marginRight");
-const mHeader = document.getElementById("modalHeaderText");
-const mFooter = document.getElementById("modalFooterText");
+const mGuides = document.getElementById("modalShowGuides");
 const mShowNum = document.getElementById("modalShowPageNum");
 const mColor = document.getElementById("modalPageColor");
 const mBorder = document.getElementById("modalPageBorder");
@@ -345,19 +341,17 @@ document.getElementById("btnPageSetup").addEventListener("click", () => {
   mSize.value = currentPageSize; mOrient.value = currentOrientation;
   mTop.value = currentMargins.top; mBottom.value = currentMargins.bottom;
   mLeft.value = currentMargins.left; mRight.value = currentMargins.right;
-  mHeader.value = currentHeader; mFooter.value = currentFooter;
-  mShowNum.checked = showPageNum;
+  mGuides.checked = showGuides; mShowNum.checked = showPageNum;
   mColor.value = document.getElementById("pageColor").value;
   mBorder.value = currentBorder;
   setupModal.classList.add("open");
 });
 
 mPreset.addEventListener("change", () => {
-  const valMap = { normal: 25.4, narrow: 12.7, moderate: 19 };
-  if (valMap[mPreset.value] !== undefined) {
-    const v = valMap[mPreset.value];
-    mTop.value = v; mBottom.value = v; mLeft.value = v; mRight.value = v;
-  }
+  if (mPreset.value === "normal") { mTop.value = 25.4; mBottom.value = 25.4; mLeft.value = 25.4; mRight.value = 25.4; }
+  else if (mPreset.value === "legal") { mTop.value = 25.4; mBottom.value = 25.4; mLeft.value = 38; mRight.value = 19; }
+  else if (mPreset.value === "narrow") { mTop.value = 12.7; mBottom.value = 12.7; mLeft.value = 12.7; mRight.value = 12.7; }
+  else if (mPreset.value === "moderate") { mTop.value = 19; mBottom.value = 19; mLeft.value = 19; mRight.value = 19; }
 });
 [mTop, mBottom, mLeft, mRight].forEach(inp => inp.addEventListener("input", () => { mPreset.value = "custom"; }));
 document.querySelectorAll(".swatch").forEach(btn => btn.addEventListener("click", () => { mColor.value = btn.dataset.color; }));
@@ -372,14 +366,150 @@ document.getElementById("btnApplySetup").addEventListener("click", () => {
     top: parseFloat(mTop.value) || 0, bottom: parseFloat(mBottom.value) || 0,
     left: parseFloat(mLeft.value) || 0, right: parseFloat(mRight.value) || 0
   };
-  currentHeader = mHeader.value.trim(); currentFooter = mFooter.value.trim();
-  showPageNum = mShowNum.checked; currentBorder = mBorder.value;
+  showGuides = mGuides.checked;
+  showPageNum = mShowNum.checked;
+  currentBorder = mBorder.value;
   pageFrame.style.backgroundColor = mColor.value;
   document.getElementById("pageColor").value = mColor.value;
   applyPageSetup(); closeSetupModal();
 });
 
-// ৪. Find & Replace
+// ৬. সহজ টেবিল (Visual 6x6 Grid + Table Edit Toolbar)
+const tableModal = document.getElementById("tableModal");
+const visualGrid = document.getElementById("visualTableGrid");
+const gridDimLabel = document.getElementById("gridDimLabel");
+
+for (let r = 1; r <= 6; r++) {
+  for (let c = 1; c <= 6; c++) {
+    const cell = document.createElement("div");
+    cell.className = "vt-cell";
+    cell.dataset.r = r;
+    cell.dataset.c = c;
+    cell.addEventListener("mouseenter", () => highlightGrid(r, c));
+    cell.addEventListener("click", () => {
+      insertTable(r, c);
+      tableModal.classList.remove("open");
+    });
+    visualGrid.appendChild(cell);
+  }
+}
+
+function highlightGrid(rows, cols) {
+  gridDimLabel.textContent = `${rows} × ${cols}`;
+  visualGrid.querySelectorAll(".vt-cell").forEach(el => {
+    const r = parseInt(el.dataset.r, 10), c = parseInt(el.dataset.c, 10);
+    el.classList.toggle("active", r <= rows && c <= cols);
+  });
+}
+
+function insertTable(rows, cols) {
+  let html = "<table><tbody>";
+  for (let r = 0; r < rows; r++) {
+    html += "<tr>";
+    for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>";
+    html += "</tr>";
+  }
+  html += "</tbody></table><p><br></p>";
+  insertHtmlAtCursor(html);
+}
+
+document.getElementById("btnQuickTable").addEventListener("click", () => {
+  captureCursor();
+  highlightGrid(0, 0);
+  tableModal.classList.add("open");
+});
+document.getElementById("btnCloseTableModal").addEventListener("click", () => tableModal.classList.remove("open"));
+document.getElementById("btnDoInsertTable").addEventListener("click", () => {
+  const r = parseInt(document.getElementById("tblRows").value, 10) || 3;
+  const c = parseInt(document.getElementById("tblCols").value, 10) || 3;
+  tableModal.classList.remove("open");
+  insertTable(r, c);
+});
+
+// টেবিল ও ছবি ক্লিক করলে এডিট বার
+page.addEventListener("click", (e) => {
+  if (e.target.tagName === "IMG") {
+    selectedImg = e.target; imgToolbar.classList.add("show");
+  } else {
+    selectedImg = null; imgToolbar.classList.remove("show");
+  }
+
+  const cell = e.target.closest("td, th");
+  if (cell && page.contains(cell)) {
+    selectedCell = cell;
+    tableToolbar.classList.add("show");
+  } else {
+    selectedCell = null;
+    tableToolbar.classList.remove("show");
+  }
+});
+
+document.getElementById("btnTblAddRow").addEventListener("click", () => {
+  if (!selectedCell) return;
+  const row = selectedCell.closest("tr");
+  const newRow = row.cloneNode(true);
+  newRow.querySelectorAll("td, th").forEach(td => td.innerHTML = "&nbsp;");
+  row.after(newRow);
+  saveDoc();
+});
+
+document.getElementById("btnTblAddCol").addEventListener("click", () => {
+  if (!selectedCell) return;
+  const table = selectedCell.closest("table");
+  const colIdx = selectedCell.cellIndex;
+  table.querySelectorAll("tr").forEach(tr => {
+    const newCell = tr.insertCell(colIdx + 1);
+    newCell.innerHTML = "&nbsp;";
+  });
+  saveDoc();
+});
+
+document.getElementById("btnTblDelRow").addEventListener("click", () => {
+  if (!selectedCell) return;
+  const row = selectedCell.closest("tr");
+  const table = row.closest("table");
+  if (table.rows.length <= 1) table.remove();
+  else row.remove();
+  tableToolbar.classList.remove("show");
+  saveDoc();
+});
+
+document.getElementById("btnTblDelCol").addEventListener("click", () => {
+  if (!selectedCell) return;
+  const table = selectedCell.closest("table");
+  const colIdx = selectedCell.cellIndex;
+  if (table.rows[0].cells.length <= 1) table.remove();
+  else table.querySelectorAll("tr").forEach(tr => tr.deleteCell(colIdx));
+  tableToolbar.classList.remove("show");
+  saveDoc();
+});
+
+document.getElementById("btnTblDel").addEventListener("click", () => {
+  if (!selectedCell) return;
+  selectedCell.closest("table").remove();
+  selectedCell = null;
+  tableToolbar.classList.remove("show");
+  saveDoc();
+});
+
+imgToolbar.querySelectorAll("button[data-img-size]").forEach(btn => {
+  btn.addEventListener("click", () => { if (!selectedImg) return; selectedImg.style.width = btn.dataset.imgSize; saveDoc(); });
+});
+imgToolbar.querySelectorAll("button[data-img-align]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (!selectedImg) return;
+    const align = btn.dataset.imgAlign;
+    selectedImg.style.display = "block";
+    selectedImg.style.marginLeft = align === "left" ? "0" : "auto";
+    selectedImg.style.marginRight = align === "right" ? "0" : "auto";
+    saveDoc();
+  });
+});
+document.getElementById("btnImgDelete").addEventListener("click", () => {
+  if (!selectedImg) return; selectedImg.remove(); selectedImg = null; imgToolbar.classList.remove("show"); saveDoc();
+});
+
+// ৭. Find & Replace
 const findModal = document.getElementById("findModal");
 const findInput = document.getElementById("findInput");
 const replaceInput = document.getElementById("replaceInput");
@@ -397,8 +527,7 @@ function countMatches() {
 }
 
 function replaceInPage(replaceAll = false) {
-  const q = findInput.value;
-  const r = replaceInput.value;
+  const q = findInput.value, r = replaceInput.value;
   if (!q) return;
   const flags = (findMatchCase.checked ? "" : "i") + (replaceAll ? "g" : "");
   const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -425,12 +554,102 @@ findMatchCase.addEventListener("change", countMatches);
 document.getElementById("btnReplaceOne").addEventListener("click", () => replaceInPage(false));
 document.getElementById("btnReplaceAll").addEventListener("click", () => replaceInPage(true));
 
-// ৫. ইনসার্ট মেনু
+// ৮. 🎨 আর্ট বোর্ড (কলম, লাইন, বক্স, বৃত্ত, তীর) ও ইনসার্ট মেনু
 const insertModal = document.getElementById("insertModal");
 const closeInsertModal = () => insertModal.classList.remove("open");
-
 document.getElementById("btnInsertMenu").addEventListener("click", () => { captureCursor(); insertModal.classList.add("open"); });
 document.getElementById("btnCloseInsert").addEventListener("click", closeInsertModal);
+
+const sigCanvas = document.getElementById("sigCanvas");
+const sigCtx = sigCanvas.getContext("2d");
+const artToolMode = document.getElementById("artToolMode");
+const artBrushSize = document.getElementById("artBrushSize");
+const artColor = document.getElementById("artColor");
+
+let isDrawing = false, hasDrawn = false, startX = 0, startY = 0, snapshot = null;
+
+function getSigPos(e) {
+  const rect = sigCanvas.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - rect.left) * (sigCanvas.width / rect.width), y: (cy - rect.top) * (sigCanvas.height / rect.height) };
+}
+
+function drawArrow(ctx, x1, y1, x2, y2) {
+  const head = 12;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+  ctx.stroke();
+}
+
+function startArt(e) {
+  e.preventDefault();
+  isDrawing = true;
+  hasDrawn = true;
+  const p = getSigPos(e);
+  startX = p.x; startY = p.y;
+  sigCtx.lineWidth = parseInt(artBrushSize.value, 10) || 4;
+  sigCtx.lineCap = "round";
+  sigCtx.lineJoin = "round";
+  sigCtx.strokeStyle = artColor.value;
+
+  if (artToolMode.value === "pen") {
+    sigCtx.beginPath();
+    sigCtx.moveTo(p.x, p.y);
+  } else {
+    snapshot = sigCtx.getImageData(0, 0, sigCanvas.width, sigCanvas.height);
+  }
+}
+
+function moveArt(e) {
+  if (!isDrawing) return;
+  e.preventDefault();
+  const p = getSigPos(e);
+  const mode = artToolMode.value;
+  if (mode === "pen") {
+    sigCtx.lineTo(p.x, p.y);
+    sigCtx.stroke();
+  } else {
+    sigCtx.putImageData(snapshot, 0, 0);
+    if (mode === "line") {
+      sigCtx.beginPath(); sigCtx.moveTo(startX, startY); sigCtx.lineTo(p.x, p.y); sigCtx.stroke();
+    } else if (mode === "rect") {
+      sigCtx.strokeRect(startX, startY, p.x - startX, p.y - startY);
+    } else if (mode === "circle") {
+      const r = Math.hypot(p.x - startX, p.y - startY);
+      sigCtx.beginPath(); sigCtx.arc(startX, startY, r, 0, Math.PI * 2); sigCtx.stroke();
+    } else if (mode === "arrow") {
+      drawArrow(sigCtx, startX, startY, p.x, p.y);
+    }
+  }
+}
+
+function endArt() { isDrawing = false; }
+
+sigCanvas.addEventListener("mousedown", startArt);
+sigCanvas.addEventListener("mousemove", moveArt);
+window.addEventListener("mouseup", endArt);
+sigCanvas.addEventListener("touchstart", startArt, { passive: false });
+sigCanvas.addEventListener("touchmove", moveArt, { passive: false });
+sigCanvas.addEventListener("touchend", endArt);
+
+document.getElementById("btnSigClear").addEventListener("click", () => {
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  hasDrawn = false;
+});
+document.getElementById("btnSigInsert").addEventListener("click", () => {
+  if (!hasDrawn) { alert("আগে বোর্ডের ভেতরে কিছু আঁকুন!"); return; }
+  const dataUrl = sigCanvas.toDataURL("image/png");
+  closeInsertModal();
+  insertHtmlAtCursor(`<p><img src="${dataUrl}" style="width:200px; display:inline-block;" /></p>`);
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  hasDrawn = false;
+});
 
 document.getElementById("insertImgInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -442,81 +661,11 @@ document.getElementById("insertImgInput").addEventListener("change", (e) => {
   e.target.value = "";
 });
 
-page.addEventListener("click", (e) => {
-  if (e.target.tagName === "IMG") { selectedImg = e.target; imgToolbar.classList.add("show"); }
-  else { selectedImg = null; imgToolbar.classList.remove("show"); }
-});
-
-imgToolbar.querySelectorAll("button[data-img-size]").forEach(btn => {
-  btn.addEventListener("click", () => { if (!selectedImg) return; selectedImg.style.width = btn.dataset.imgSize; saveDoc(); });
-});
-
-imgToolbar.querySelectorAll("button[data-img-align]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    if (!selectedImg) return;
-    const align = btn.dataset.imgAlign;
-    selectedImg.style.display = "block";
-    selectedImg.style.marginLeft = align === "left" ? "0" : "auto";
-    selectedImg.style.marginRight = align === "right" ? "0" : "auto";
-    saveDoc();
-  });
-});
-
-document.getElementById("btnImgDelete").addEventListener("click", () => {
-  if (!selectedImg) return; selectedImg.remove(); selectedImg = null; imgToolbar.classList.remove("show"); saveDoc();
-});
-
-const sigCanvas = document.getElementById("sigCanvas");
-const sigCtx = sigCanvas.getContext("2d");
-sigCtx.lineWidth = 2.5; sigCtx.lineCap = "round"; sigCtx.strokeStyle = "#0f172a";
-let isDrawing = false, hasDrawn = false;
-
-function getSigPos(e) {
-  const rect = sigCanvas.getBoundingClientRect();
-  const cx = e.touches ? e.touches[0].clientX : e.clientX;
-  const cy = e.touches ? e.touches[0].clientY : e.clientY;
-  return { x: (cx - rect.left) * (sigCanvas.width / rect.width), y: (cy - rect.top) * (sigCanvas.height / rect.height) };
-}
-function startSig(e) { e.preventDefault(); isDrawing = true; hasDrawn = true; const p = getSigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); }
-function moveSig(e) { if (!isDrawing) return; e.preventDefault(); const p = getSigPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
-function endSig() { isDrawing = false; }
-
-sigCanvas.addEventListener("mousedown", startSig);
-sigCanvas.addEventListener("mousemove", moveSig);
-window.addEventListener("mouseup", endSig);
-sigCanvas.addEventListener("touchstart", startSig, { passive: false });
-sigCanvas.addEventListener("touchmove", moveSig, { passive: false });
-sigCanvas.addEventListener("touchend", endSig);
-
-document.getElementById("btnSigClear").addEventListener("click", () => { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); hasDrawn = false; });
-document.getElementById("btnSigInsert").addEventListener("click", () => {
-  if (!hasDrawn) { alert("আগে স্বাক্ষর আঁকুন!"); return; }
-  const dataUrl = sigCanvas.toDataURL("image/png");
-  closeInsertModal();
-  insertHtmlAtCursor(`<p><img src="${dataUrl}" style="width:160px; display:inline-block;" /></p>`);
-  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); hasDrawn = false;
-});
-
-document.getElementById("btnDoInsertTable").addEventListener("click", () => {
-  const rows = parseInt(document.getElementById("tblRows").value, 10) || 3;
-  const cols = parseInt(document.getElementById("tblCols").value, 10) || 3;
-  let html = "<table><tbody>";
-  for (let r = 0; r < rows; r++) { html += "<tr>"; for (let c = 0; c < cols; c++) html += "<td>&nbsp;</td>"; html += "</tr>"; }
-  html += "</tbody></table><p><br></p>";
-  closeInsertModal(); insertHtmlAtCursor(html);
-});
-
-document.getElementById("btnInsPageBreak").addEventListener("click", () => {
-  closeInsertModal(); insertHtmlAtCursor(`<div class="page-break" contenteditable="false">--- পেজ ব্রেক (নতুন পেজ) ---</div><p><br></p>`);
-});
+document.getElementById("btnInsPageBreak").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<div class="page-break" contenteditable="false">--- পেজ ব্রেক ---</div><p><br></p>`); });
 document.getElementById("btnInsHr").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<hr class="doc-hr" /><p><br></p>`); });
-document.getElementById("btnInsBox").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<div class="callout-box"><p>এখানে গুরুত্বপূর্ণ তথ্য বা নোটিশ লিখুন...</p></div><p><br></p>`); });
-document.getElementById("btnInsBnDate").addEventListener("click", () => {
-  closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) + " ");
-});
-document.getElementById("btnInsEnDate").addEventListener("click", () => {
-  closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) + " ");
-});
+document.getElementById("btnInsBox").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<div class="callout-box"><p>এখানে গুরুত্বপূর্ণ তথ্য লিখুন...</p></div><p><br></p>`); });
+document.getElementById("btnInsBnDate").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) + " "); });
+document.getElementById("btnInsEnDate").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) + " "); });
 document.getElementById("btnInsLink").addEventListener("click", () => {
   const text = prompt("লিংকের লেখা:", "ওয়েবসাইট লিংক"); if (!text) return;
   const url = prompt("URL লিখুন:", "https://"); if (!url) return;
@@ -527,24 +676,18 @@ document.getElementById("symbolGrid").addEventListener("click", (e) => {
   closeInsertModal(); insertHtmlAtCursor(e.target.textContent);
 });
 
-// ৬. Heading, Line Spacing, Checklist, Voice
+// ৯. ফরম্যাটিং, স্টাইল, চেকলিস্ট, ভয়েস
 document.getElementById("headingStyle").addEventListener("change", (e) => {
   const val = e.target.value;
-  page.focus();
+  (lastActiveEditor || page).focus();
   if (val === "title") {
     document.execCommand("formatBlock", false, "h1");
     const sel = window.getSelection();
-    if (sel.anchorNode) {
-      const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-      const h = el.closest("h1"); if (h) h.className = "doc-title-block";
-    }
+    if (sel.anchorNode) { const h = (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest("h1"); if (h) h.className = "doc-title-block"; }
   } else if (val === "subtitle") {
     document.execCommand("formatBlock", false, "p");
     const sel = window.getSelection();
-    if (sel.anchorNode) {
-      const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-      const p = el.closest("p"); if (p) p.className = "doc-subtitle-block";
-    }
+    if (sel.anchorNode) { const p = (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest("p"); if (p) p.className = "doc-subtitle-block"; }
   } else {
     document.execCommand("formatBlock", false, val);
   }
@@ -553,16 +696,14 @@ document.getElementById("headingStyle").addEventListener("change", (e) => {
 
 document.getElementById("lineSpacing").addEventListener("change", (e) => {
   const val = e.target.value;
-  page.focus();
+  (lastActiveEditor || page).focus();
   const sel = window.getSelection();
   if (sel.rangeCount && sel.anchorNode) {
     const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
     const block = el.closest("p, h1, h2, h3, li, div.callout-box");
     if (block && block !== page) block.style.lineHeight = val;
     else page.style.lineHeight = val;
-  } else {
-    page.style.lineHeight = val;
-  }
+  } else page.style.lineHeight = val;
   saveDoc();
 });
 
@@ -582,17 +723,12 @@ page.addEventListener("change", (e) => {
 });
 
 const btnVoice = document.getElementById("btnVoice");
-window.onNativeVoiceResult = function (spokenText) {
-  if (!spokenText) return;
-  insertHtmlAtCursor(spokenText + " ");
-};
-
+window.onNativeVoiceResult = function (spokenText) { if (spokenText) insertHtmlAtCursor(spokenText + " "); };
 btnVoice.addEventListener("click", () => {
   captureCursor();
   const lang = avroEnabled ? "bn-BD" : "en-US";
   if (window.AndroidOffice && typeof window.AndroidOffice.startVoiceTyping === "function") {
-    window.AndroidOffice.startVoiceTyping(lang);
-    return;
+    window.AndroidOffice.startVoiceTyping(lang); return;
   }
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) { alert("এই ব্রাউজারে Voice Typing সাপোর্ট নেই।"); return; }
@@ -605,28 +741,30 @@ btnVoice.addEventListener("click", () => {
   rec.start();
 });
 
-// ৭. ফরম্যাটিং বাটন ও কালার
 document.querySelectorAll(".tool-btn[data-cmd]").forEach(btn => {
-  btn.addEventListener("click", () => { page.focus(); document.execCommand(btn.dataset.cmd, false, null); saveDoc(); });
+  btn.addEventListener("click", () => { (lastActiveEditor || page).focus(); document.execCommand(btn.dataset.cmd, false, null); saveDoc(); });
 });
-document.getElementById("fontFamily").addEventListener("change", (e) => { page.focus(); document.execCommand("fontName", false, e.target.value); saveDoc(); });
+document.getElementById("fontFamily").addEventListener("change", (e) => { (lastActiveEditor || page).focus(); document.execCommand("fontName", false, e.target.value); saveDoc(); });
 document.getElementById("fontSize").addEventListener("change", (e) => {
-  const pt = e.target.value; page.focus(); document.execCommand("fontSize", false, "7");
-  page.querySelectorAll('font[size="7"]').forEach(el => { el.removeAttribute("size"); el.style.fontSize = `${pt}pt`; });
+  const pt = e.target.value;
+  const target = lastActiveEditor || page;
+  target.focus();
+  document.execCommand("fontSize", false, "7");
+  target.querySelectorAll('font[size="7"]').forEach(el => { el.removeAttribute("size"); el.style.fontSize = `${pt}pt`; });
   saveDoc();
 });
-document.getElementById("textColor").addEventListener("input", (e) => { page.focus(); document.execCommand("foreColor", false, e.target.value); saveDoc(); });
-document.getElementById("highlightColor").addEventListener("input", (e) => { page.focus(); document.execCommand("hiliteColor", false, e.target.value); saveDoc(); });
+document.getElementById("textColor").addEventListener("input", (e) => { (lastActiveEditor || page).focus(); document.execCommand("foreColor", false, e.target.value); saveDoc(); });
+document.getElementById("highlightColor").addEventListener("input", (e) => { (lastActiveEditor || page).focus(); document.execCommand("hiliteColor", false, e.target.value); saveDoc(); });
 document.getElementById("pageColor").addEventListener("input", (e) => { pageFrame.style.backgroundColor = e.target.value; saveDoc(); });
 
-// ৮. অভ্র ফোনেটিক
+// ১০. পেজ, বাম মার্জিন, হেডার ও ফুটার—সব জায়গায় অভ্র বাংলা টাইপিং
 function toggleAvro() {
   avroEnabled = !avroEnabled;
   btnAvroToggle.classList.toggle("active", avroEnabled);
   avroStateText.textContent = avroEnabled ? "বাংলা" : "English";
   if (!avroEnabled) avroPreview.style.display = "none";
 }
-btnAvroToggle.addEventListener("click", () => { toggleAvro(); page.focus(); });
+btnAvroToggle.addEventListener("click", () => { toggleAvro(); (lastActiveEditor || page).focus(); });
 
 function getTrailingLatinWord() {
   const sel = window.getSelection();
@@ -671,56 +809,62 @@ function convertCurrentWordWithDelimiter(delimiter = "") {
   return true;
 }
 
-page.addEventListener("input", (e) => {
-  updateStats(); saveDoc();
-  if (!avroEnabled) return;
-  const data = e.data || "";
-  const triggers = [" ", "\u00A0", ",", "!", "?", ";", ":", "-", ")", "("];
-  if (triggers.includes(data)) { convertCurrentWordWithDelimiter(data); return; }
-  if (data === ".") {
-    const sel = window.getSelection();
-    if (sel.rangeCount) {
-      const node = sel.getRangeAt(0).startContainer;
-      if (node.nodeType === Node.TEXT_NODE) {
-        const before = node.textContent.slice(0, sel.getRangeAt(0).startOffset);
-        if (!before.endsWith(".`")) {
-          if (!convertCurrentWordWithDelimiter(".")) {
-            const pos = sel.getRangeAt(0).startOffset;
-            node.textContent = node.textContent.slice(0, pos - 1) + "।" + node.textContent.slice(pos);
-            const r = document.createRange();
-            r.setStart(node, pos); r.collapse(true);
-            sel.removeAllRanges(); sel.addRange(r);
+function attachAvroHandlers(editorEl) {
+  editorEl.addEventListener("focus", () => { lastActiveEditor = editorEl; });
+
+  editorEl.addEventListener("input", (e) => {
+    updateStats();
+    saveDoc();
+    if (!avroEnabled) return;
+    const data = e.data || "";
+    const triggers = [" ", "\u00A0", ",", "!", "?", ";", ":", "-", ")", "("];
+    if (triggers.includes(data)) { convertCurrentWordWithDelimiter(data); return; }
+    if (data === ".") {
+      const sel = window.getSelection();
+      if (sel.rangeCount) {
+        const node = sel.getRangeAt(0).startContainer;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const before = node.textContent.slice(0, sel.getRangeAt(0).startOffset);
+          if (!before.endsWith(".`")) {
+            if (!convertCurrentWordWithDelimiter(".")) {
+              const pos = sel.getRangeAt(0).startOffset;
+              node.textContent = node.textContent.slice(0, pos - 1) + "।" + node.textContent.slice(pos);
+              const r = document.createRange();
+              r.setStart(node, pos); r.collapse(true);
+              sel.removeAllRanges(); sel.addRange(r);
+            }
           }
         }
       }
+      return;
     }
-    return;
-  }
-  const info = getTrailingLatinWord();
-  if (info && /[a-zA-Z]/.test(info.word)) {
-    avroPreview.textContent = `${info.word} → ${window.AvroPhonetic.parse(info.word)}`;
-    avroPreview.style.display = "inline-block";
-  } else { avroPreview.style.display = "none"; }
-});
-
-page.addEventListener("keydown", (e) => {
-  if (avroEnabled && (e.key === "Enter" || e.key === "Tab")) {
     const info = getTrailingLatinWord();
     if (info && /[a-zA-Z]/.test(info.word)) {
-      convertCurrentWordWithDelimiter("");
-      if (e.key === "Tab") e.preventDefault();
-    }
-  }
-  if (e.ctrlKey || e.metaKey) {
-    const key = e.key.toLowerCase();
-    if (key === "m") { e.preventDefault(); toggleAvro(); }
-    else if (key === "s") { e.preventDefault(); saveDoc(); }
-    else if (key === "p") { e.preventDefault(); triggerPrint(); }
-    else if (key === "f") { e.preventDefault(); findModal.classList.add("open"); findInput.focus(); }
-  }
-});
+      avroPreview.textContent = `${info.word} → ${window.AvroPhonetic.parse(info.word)}`;
+      avroPreview.style.display = "inline-block";
+    } else { avroPreview.style.display = "none"; }
+  });
 
-avroPreview.addEventListener("click", () => { page.focus(); convertCurrentWordWithDelimiter(""); });
+  editorEl.addEventListener("keydown", (e) => {
+    if (avroEnabled && (e.key === "Enter" || e.key === "Tab")) {
+      const info = getTrailingLatinWord();
+      if (info && /[a-zA-Z]/.test(info.word)) {
+        convertCurrentWordWithDelimiter("");
+        if (e.key === "Tab") e.preventDefault();
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const key = e.key.toLowerCase();
+      if (key === "m") { e.preventDefault(); toggleAvro(); }
+      else if (key === "s") { e.preventDefault(); saveDoc(); }
+      else if (key === "p") { e.preventDefault(); triggerPrint(); }
+      else if (key === "f") { e.preventDefault(); findModal.classList.add("open"); findInput.focus(); }
+    }
+  });
+}
+
+[page, leftMarginNote, pageHeaderEl, footerTextSpan].forEach(attachAvroHandlers);
+avroPreview.addEventListener("click", () => { (lastActiveEditor || page).focus(); convertCurrentWordWithDelimiter(""); });
 
 function updateStats() {
   const text = (page.innerText || "").trim();
@@ -728,7 +872,7 @@ function updateStats() {
   document.getElementById("wordCount").textContent = `শব্দ: ${words} | অক্ষর: ${text.length}`;
 }
 
-// ৯. PDF, Word (.docx) ও প্রিন্ট
+// ১১. PDF, Word (.docx) ও প্রিন্ট
 async function saveBlobFile(blob, fileName, mimeType) {
   if (window.AndroidOffice && typeof window.AndroidOffice.saveToDownloads === "function") {
     const base64 = await new Promise((resolve, reject) => {
@@ -798,8 +942,21 @@ document.getElementById("btnDocx").addEventListener("click", async () => {
   const bgColor = document.getElementById("pageColor").value || "#ffffff";
   const pageSizeCss = currentPageSize === "legal" ? "215.9mm 355.6mm" : (currentPageSize === "letter" ? "215.9mm 279.4mm" : "210mm 297mm");
 
-  const headerHtml = currentHeader ? `<p style="font-size:9.5pt;color:#555;border-bottom:1px solid #ddd;padding-bottom:4px;">${currentHeader}</p>` : "";
-  const footerHtml = currentFooter ? `<p style="font-size:9.5pt;color:#555;border-top:1px solid #ddd;padding-top:4px;">${currentFooter}</p>` : "";
+  const headerTxt = pageHeaderEl.innerHTML.trim();
+  const footerTxt = footerTextSpan.innerHTML.trim();
+  const leftNoteTxt = leftMarginNote.innerText.trim() ? leftMarginNote.innerHTML : "";
+
+  const headerHtml = headerTxt ? `<p style="font-size:9.5pt;color:#555;border-bottom:1px solid #ddd;padding-bottom:4px;">${headerTxt}</p>` : "";
+  const footerHtml = footerTxt ? `<p style="font-size:9.5pt;color:#555;border-top:1px solid #ddd;padding-top:4px;">${footerTxt}</p>` : "";
+
+  const bodyContent = leftNoteTxt
+    ? `<table style="width:100%;border:none;border-collapse:collapse;">
+         <tr>
+           <td style="width:24%;vertical-align:top;border:none;font-size:9.5pt;padding-right:10px;">${leftNoteTxt}</td>
+           <td style="width:76%;vertical-align:top;border:none;">${page.innerHTML}</td>
+         </tr>
+       </table>`
+    : page.innerHTML;
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -813,7 +970,7 @@ document.getElementById("btnDocx").addEventListener("click", async () => {
           td, th { border: 1px solid #555; padding: 6px; }
         </style>
       </head>
-      <body bgcolor="${bgColor}">${headerHtml}${page.innerHTML}${footerHtml}</body>
+      <body bgcolor="${bgColor}">${headerHtml}${bodyContent}${footerHtml}</body>
     </html>
   `;
 
@@ -823,7 +980,7 @@ document.getElementById("btnDocx").addEventListener("click", async () => {
       top: Math.round(currentMargins.top * 56.7),
       right: Math.round(currentMargins.right * 56.7),
       bottom: Math.round(currentMargins.bottom * 56.7),
-      left: Math.round(currentMargins.left * 56.7)
+      left: leftNoteTxt ? 720 : Math.round(currentMargins.left * 56.7)
     }
   });
 
