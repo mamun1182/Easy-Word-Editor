@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>EASY WORD EDITOR</title>
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23185abd'/%3E%3Cpath d='M16 12h20l10 10v30a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z' fill='%23fff'/%3E%3Cpath d='M36 12v8a2 2 0 0 0 2 2h8z' fill='%23bfd7ff'/%3E%3Cpath d='M21 25h12v4H25v4h7v4h-7v4h9v4H21z' fill='%23185abd'/%3E%3Cpath d='M42 36l10-10 4 4-10 10-6 2z' fill='%23f59e0b'/%3E%3C/svg%3E" />
@@ -13,7 +13,6 @@
 
   <link rel="stylesheet" href="style.css" />
 
-  <!-- অফলাইনে APK-তে বান্ডেল হওয়ার জন্য লাইব্রেরি -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js"></script>
@@ -43,15 +42,15 @@
     </div>
 
     <div class="export-actions">
-      <button id="btnDocsMenu" class="btn btn-ghost" title="সব ফাইল ও .docx ওপেন করুন">📂 ফাইল</button>
-      <button id="btnDarkUi" class="btn btn-ghost" title="ডার্ক মোড">🌙</button>
+      <button id="btnDocsMenu" class="btn btn-ghost">📂 ফাইল</button>
+      <button id="btnDarkUi" class="btn btn-ghost">🌙</button>
       <button id="btnPrint" class="btn btn-ghost">প্রিন্ট</button>
       <button id="btnPdf" class="btn btn-pdf">PDF সেভ</button>
       <button id="btnDocx" class="btn btn-word">Word (.docx)</button>
     </div>
   </header>
 
-  <!-- Google Docs + Word রিবন টুলবার -->
+  <!-- রিবন টুলবার -->
   <section class="ribbon" aria-label="এডিটিং টুলবার">
     <div class="tool-group">
       <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English পরিবর্তন (Ctrl+M)">
@@ -62,23 +61,21 @@
     </div>
 
     <div class="tool-group">
-      <button id="btnVoice" class="btn-voice" title="মুখে বললেই লেখা হবে">🎤 ভয়েস</button>
-      <button id="btnInsertMenu" class="btn-insert" title="ছবি, টেবিল, স্বাক্ষর, পেজ ব্রেক">➕ ইনসার্ট</button>
-      <button id="btnPageSetup" class="btn-setup" title="A4, Legal, মার্জিন, হেডার/ফুটার">📐 পেজ সেটআপ</button>
+      <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
+      <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট</button>
+      <button id="btnPageSetup" class="btn-setup">📐 পেজ সেটআপ</button>
     </div>
 
     <div class="divider"></div>
 
-    <!-- Undo / Redo / Find -->
     <div class="tool-group">
-      <button class="tool-btn" data-cmd="undo" title="Undo (Ctrl+Z)">↩️</button>
-      <button class="tool-btn" data-cmd="redo" title="Redo (Ctrl+Y)">↪️</button>
-      <button id="btnFindReplace" class="tool-btn" title="খুঁজুন ও বদলান (Ctrl+F)">🔍</button>
+      <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
+      <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
+      <button id="btnFindReplace" class="tool-btn" title="খুঁজুন ও বদলান">🔍</button>
     </div>
 
     <div class="divider"></div>
 
-    <!-- Heading, Font, Size, Line Spacing -->
     <div class="tool-group">
       <select id="headingStyle" title="টেক্সট স্টাইল">
         <option value="p" selected>Normal text</option>
@@ -112,7 +109,7 @@
         <option value="48">48 pt</option>
       </select>
 
-      <select id="lineSpacing" title="লাইনের দূরত্ব (Line Spacing)">
+      <select id="lineSpacing" title="লাইনের দূরত্ব">
         <option value="1.15">লাইন: 1.15</option>
         <option value="1.0">লাইন: 1.0</option>
         <option value="1.5">লাইন: 1.5</option>
@@ -123,62 +120,40 @@
 
     <div class="divider"></div>
 
-    <!-- টেক্সট স্টাইল -->
     <div class="tool-group">
-      <button class="tool-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-      <button class="tool-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-      <button class="tool-btn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
-      <button class="tool-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
-      <button class="tool-btn" data-cmd="subscript" title="Subscript (H₂O)">X₂</button>
-      <button class="tool-btn" data-cmd="superscript" title="Superscript (a²)">X²</button>
-      <button class="tool-btn" data-cmd="removeFormat" title="Clear Formatting">Tx</button>
+      <button class="tool-btn" data-cmd="bold"><b>B</b></button>
+      <button class="tool-btn" data-cmd="italic"><i>I</i></button>
+      <button class="tool-btn" data-cmd="underline"><u>U</u></button>
+      <button class="tool-btn" data-cmd="strikeThrough"><s>S</s></button>
+      <button class="tool-btn" data-cmd="subscript">X₂</button>
+      <button class="tool-btn" data-cmd="superscript">X²</button>
+      <button class="tool-btn" data-cmd="removeFormat">Tx</button>
     </div>
 
     <div class="divider"></div>
 
-    <!-- কালার -->
     <div class="tool-group">
-      <label class="color-label" title="লেখার কালার">
-        <span>A</span>
-        <input type="color" id="textColor" value="#000000" />
-      </label>
-      <label class="color-label" title="হাইলাইট কালার">
-        <span class="hl-badge">H</span>
-        <input type="color" id="highlightColor" value="#ffff00" />
-      </label>
-      <label class="color-label" title="পেজের কালার">
-        <span>পেজ</span>
-        <input type="color" id="pageColor" value="#ffffff" />
-      </label>
+      <label class="color-label"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
+      <label class="color-label"><span class="hl-badge">H</span><input type="color" id="highlightColor" value="#ffff00" /></label>
+      <label class="color-label"><span>পেজ</span><input type="color" id="pageColor" value="#ffffff" /></label>
     </div>
 
     <div class="divider"></div>
 
-    <!-- এলাইনমেন্ট, লিস্ট, চেকলিস্ট, ইন্ডেন্ট -->
     <div class="tool-group">
-      <button class="tool-btn" data-cmd="justifyLeft" title="বাম">⫷</button>
-      <button class="tool-btn" data-cmd="justifyCenter" title="মাঝে">≣</button>
-      <button class="tool-btn" data-cmd="justifyRight" title="ডান">⫸</button>
-      <button class="tool-btn" data-cmd="justifyFull" title="সমান">☰</button>
-      <button id="btnChecklist" class="tool-btn" title="চেকলিস্ট">☑️</button>
-      <button class="tool-btn" data-cmd="insertUnorderedList" title="বুলেট লিস্ট">•</button>
-      <button class="tool-btn" data-cmd="insertOrderedList" title="নম্বর লিস্ট">1.</button>
-      <button class="tool-btn" data-cmd="outdent" title="বামে সরান">⇤</button>
-      <button class="tool-btn" data-cmd="indent" title="ডানে সরান">⇥</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <!-- জুম -->
-    <div class="tool-group">
-      <button id="btnZoomOut" class="tool-btn">−</button>
-      <span id="zoomLabel" class="zoom-label">100%</span>
-      <button id="btnZoomIn" class="tool-btn">+</button>
-      <button id="btnZoomFit" class="tool-btn">ফিট</button>
+      <button class="tool-btn" data-cmd="justifyLeft">⫷</button>
+      <button class="tool-btn" data-cmd="justifyCenter">≣</button>
+      <button class="tool-btn" data-cmd="justifyRight">⫸</button>
+      <button class="tool-btn" data-cmd="justifyFull">☰</button>
+      <button id="btnChecklist" class="tool-btn">☑️</button>
+      <button class="tool-btn" data-cmd="insertUnorderedList">•</button>
+      <button class="tool-btn" data-cmd="insertOrderedList">1.</button>
+      <button class="tool-btn" data-cmd="outdent">⇤</button>
+      <button class="tool-btn" data-cmd="indent">⇥</button>
     </div>
   </section>
 
-  <!-- ছবি এডিট করার মিনি বার -->
+  <!-- ছবি এডিট বার -->
   <div id="imgToolbar" class="img-toolbar">
     <span>ছবি:</span>
     <button type="button" data-img-size="25%">25%</button>
@@ -191,25 +166,36 @@
     <button type="button" id="btnImgDelete" class="img-del">মুছুন</button>
   </div>
 
-  <!-- ডকুমেন্ট কাজের জায়গা (Header + Body + Footer) -->
+  <!-- ডকুমেন্ট কাজের জায়গা -->
   <main id="workspace" class="workspace">
-    <div id="pageScaler" class="page-scaler">
-      <div id="pageFrame" class="page size-a4 portrait">
-        <div id="pageHeader" class="page-hf page-header"></div>
-        <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
-          <p>এখানে লেখা শুরু করুন...</p>
-        </div>
-        <div id="pageFooter" class="page-hf page-footer">
-          <span id="footerTextSpan"></span>
-          <span id="footerPageNumSpan"></span>
+    <div id="pageZoomBox" class="page-zoom-box">
+      <div id="pageScaler" class="page-scaler">
+        <div id="pageFrame" class="page size-a4 portrait">
+          <div id="pageHeader" class="page-hf page-header"></div>
+          <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
+            <p>এখানে লেখা শুরু করুন...</p>
+          </div>
+          <div id="pageFooter" class="page-hf page-footer">
+            <span id="footerTextSpan"></span>
+            <span id="footerPageNumSpan"></span>
+          </div>
         </div>
       </div>
     </div>
   </main>
 
+  <!-- নিচের স্ট্যাটাস বার + সবসময় দৃশ্যমান জুম কন্ট্রোল -->
   <footer class="status-bar">
-    <span id="wordCount">শব্দ: ০ | অক্ষর: ০</span>
-    <span id="pageInfo">পেজ: A4 (Portrait)</span>
+    <div class="status-info">
+      <span id="wordCount">শব্দ: ০</span>
+      <span id="pageInfo">A4</span>
+    </div>
+    <div class="zoom-bar">
+      <button id="btnZoomOut" class="zoom-btn" title="ছোট করুন">−</button>
+      <span id="zoomLabel" class="zoom-label">100%</span>
+      <button id="btnZoomIn" class="zoom-btn" title="বড় করুন">+</button>
+      <button id="btnZoomFit" class="zoom-btn" title="স্ক্রিনে ফিট করুন">ফিট</button>
+    </div>
   </footer>
 
   <!-- 📂 ফাইল ম্যানেজার মোডাল -->
@@ -233,7 +219,7 @@
     </div>
   </div>
 
-  <!-- 🔍 খুঁজুন ও বদলান (Find & Replace) মোডাল -->
+  <!-- 🔍 খুঁজুন ও বদলান মোডাল -->
   <div id="findModal" class="modal-overlay">
     <div class="modal-card">
       <div class="modal-header">
@@ -242,11 +228,11 @@
       </div>
       <div class="modal-body">
         <div class="form-row">
-          <label>কী খুঁজতে চান? (Find)</label>
+          <label>কী খুঁজতে চান?</label>
           <input type="text" id="findInput" class="full-input" placeholder="শব্দ লিখুন..." />
         </div>
         <div class="form-row">
-          <label>কী দিয়ে বদলাবেন? (Replace with)</label>
+          <label>কী দিয়ে বদলাবেন?</label>
           <input type="text" id="replaceInput" class="full-input" placeholder="নতুন শব্দ..." />
         </div>
         <div class="inline-controls">
@@ -268,7 +254,6 @@
         <h3>➕ ডকুমেন্টে ইনসার্ট করুন</h3>
         <button id="btnCloseInsert" class="modal-close">&times;</button>
       </div>
-
       <div class="modal-body">
         <div class="insert-section">
           <div class="insert-title">🖼️ ছবি (Image)</div>
@@ -339,7 +324,6 @@
         <h3>📐 পেজ সেটআপ (Page Setup)</h3>
         <button id="btnCloseModal" class="modal-close">&times;</button>
       </div>
-
       <div class="modal-body">
         <div class="form-row">
           <label>পেজ সাইজ (Paper Size)</label>
@@ -349,7 +333,6 @@
             <option value="letter">Letter (8.5 × 11 inch)</option>
           </select>
         </div>
-
         <div class="form-row">
           <label>ওরিয়েন্টেশন (Orientation)</label>
           <select id="modalOrientation">
@@ -357,7 +340,6 @@
             <option value="landscape">আড়াআড়ি (Landscape)</option>
           </select>
         </div>
-
         <div class="form-row">
           <label>মার্জিন প্রিসেট (Margins)</label>
           <select id="modalMarginPreset">
@@ -367,28 +349,23 @@
             <option value="custom">কাস্টম</option>
           </select>
         </div>
-
         <div class="margin-grid">
           <div><label>উপরে (Top mm)</label><input type="number" id="marginTop" min="0" max="80" step="0.5" value="25.4" /></div>
           <div><label>নিচে (Bottom mm)</label><input type="number" id="marginBottom" min="0" max="80" step="0.5" value="25.4" /></div>
           <div><label>বামে (Left mm)</label><input type="number" id="marginLeft" min="0" max="80" step="0.5" value="25.4" /></div>
           <div><label>ডানে (Right mm)</label><input type="number" id="marginRight" min="0" max="80" step="0.5" value="25.4" /></div>
         </div>
-
         <div class="form-row">
           <label>হেডার লেখা (Header - ঐচ্ছিক)</label>
           <input type="text" id="modalHeaderText" class="full-input" placeholder="যেমন: প্রতিষ্ঠানের নাম" />
         </div>
-
         <div class="form-row">
           <label>ফুটার লেখা (Footer - ঐচ্ছিক)</label>
           <input type="text" id="modalFooterText" class="full-input" placeholder="যেমন: গোপনীয় / ঠিকানা" />
         </div>
-
         <label class="chk-label">
           <input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান (Page 1 of N)
         </label>
-
         <div class="form-row">
           <label>পেজের কালার (Page Color)</label>
           <div class="color-presets">
@@ -400,7 +377,6 @@
             <button type="button" class="swatch" data-color="#fff0f3" style="background:#fff0f3"></button>
           </div>
         </div>
-
         <div class="form-row">
           <label>পেজ বর্ডার (Page Border)</label>
           <select id="modalPageBorder">
@@ -411,7 +387,6 @@
           </select>
         </div>
       </div>
-
       <div class="modal-footer">
         <button id="btnCancelSetup" class="btn btn-cancel">বাতিল</button>
         <button id="btnApplySetup" class="btn btn-apply">সেট করুন (Apply)</button>
