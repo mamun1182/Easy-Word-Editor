@@ -27,8 +27,19 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Prepare Offline Web Bundle (www)
+      - name: Force App Name & Prepare Offline Web Bundle (www)
         run: |
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.easyword.editor",
+            "appName": "EASY WORD EDITOR",
+            "webDir": "www",
+            "android": {
+              "allowMixedContent": true
+            }
+          }
+          EOF
+
           mkdir -p www/libs
           cp index.html style.css avro.js app.js www/
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js -o www/libs/html2pdf.bundle.min.js
@@ -52,8 +63,17 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Set Custom App Logo & Native Android Bridge
+      - name: Set Custom App Logo, App Name & Native Bridge
         run: |
+          node -e '
+            const fs = require("fs");
+            const sp = "android/app/src/main/res/values/strings.xml";
+            let s = fs.readFileSync(sp, "utf8");
+            s = s.replace(/<string name="app_name">.*?<\/string>/, "<string name=\"app_name\">EASY WORD EDITOR</string>");
+            s = s.replace(/<string name="title_activity_main">.*?<\/string>/, "<string name=\"title_activity_main\">EASY WORD EDITOR</string>");
+            fs.writeFileSync(sp, s);
+          '
+
           rm -f android/app/src/main/res/drawable*/ic_launcher_foreground*
           rm -f android/app/src/main/res/mipmap*/ic_launcher_foreground*
           mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
