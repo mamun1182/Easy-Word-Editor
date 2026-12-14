@@ -63,7 +63,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Set Custom App Logo, App Name & Native Bridge
+      - name: Set Custom App Logo, App Name & Native Folder Bridge
         run: |
           node -e '
             const fs = require("fs");
@@ -72,6 +72,15 @@ jobs:
             s = s.replace(/<string name="app_name">.*?<\/string>/, "<string name=\"app_name\">EASY WORD EDITOR</string>");
             s = s.replace(/<string name="title_activity_main">.*?<\/string>/, "<string name=\"title_activity_main\">EASY WORD EDITOR</string>");
             fs.writeFileSync(sp, s);
+
+            const fpp = "android/app/src/main/res/xml/file_paths.xml";
+            if (fs.existsSync(fpp)) {
+              let fp = fs.readFileSync(fpp, "utf8");
+              if (!fp.includes("exports")) {
+                fp = fp.replace("</paths>", "    <files-path name=\"exports\" path=\"exports/\" />\n</paths>");
+                fs.writeFileSync(fpp, fp);
+              }
+            }
           '
 
           rm -f android/app/src/main/res/drawable*/ic_launcher_foreground*
@@ -144,12 +153,16 @@ jobs:
           import android.widget.Toast;
           import androidx.activity.result.ActivityResultLauncher;
           import androidx.activity.result.contract.ActivityResultContracts;
+          import androidx.core.content.FileProvider;
           import com.getcapacitor.BridgeActivity;
+          import org.json.JSONArray;
           import org.json.JSONObject;
           import java.io.File;
+          import java.io.FileInputStream;
           import java.io.FileOutputStream;
           import java.io.OutputStream;
           import java.util.ArrayList;
+          import java.util.Arrays;
 
           public class MainActivity extends BridgeActivity {
               private boolean bridgeInjected = false;
@@ -207,45 +220,148 @@ jobs:
                       this.webView = webView;
                   }
 
+                  private String safeFolder(String subFolder) {
+                      if ("PDF".equals(subFolder)) return "PDF";
+                      if ("Word".equals(subFolder)) return "Word";
+                      return "Other";
+                  }
+
+                  private File getPrivateDir(String subFolder) {
+                      File dir = new File(activity.getFilesDir(), "exports/" + safeFolder(subFolder));
+                      if (!dir.exists()) dir.mkdirs();
+                      return dir;
+                  }
+
                   @JavascriptInterface
                   public void startVoiceTyping(String lang) {
                       activity.launchVoice(lang);
                   }
 
                   @JavascriptInterface
-                  public String saveToDownloads(String base64Data, String fileName, String mimeType) {
+                  public String saveToDownloads(String base64Data, String fileName, String mimeType, String subFolder) {
                       try {
+                          String folder = safeFolder(subFolder);
                           byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+
+                          File privateFile = new File(getPrivateDir(folder), fileName);
+                          try (FileOutputStream pfos = new FileOutputStream(privateFile)) {
+                              pfos.write(bytes);
+                              pfos.flush();
+                          }
+
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                               ContentValues values = new ContentValues();
                               values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
                               values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor");
+                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + folder);
 
                               ContentResolver resolver = activity.getContentResolver();
                               Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                              if (uri == null) return "ERR:Cannot create file";
-                              try (OutputStream os = resolver.openOutputStream(uri)) {
-                                  os.write(bytes);
-                                  os.flush();
+                              if (uri != null) {
+                                  try (OutputStream os = resolver.openOutputStream(uri)) {
+                                      os.write(bytes);
+                                      os.flush();
+                                  }
                               }
                           } else {
-                              File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "EasyWordEditor");
+                              File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "EasyWordEditor/" + folder);
                               if (!dir.exists()) dir.mkdirs();
-                              File file = new File(dir, fileName);
-                              try (FileOutputStream fos = new FileOutputStream(file)) {
+                              File pubFile = new File(dir, fileName);
+                              try (FileOutputStream fos = new FileOutputStream(pubFile)) {
                                   fos.write(bytes);
                                   fos.flush();
                               }
                           }
 
                           activity.runOnUiThread(() ->
-                              Toast.makeText(activity, "Downloads/EasyWordEditor ফোল্ডারে সেভ হয়েছে: " + fileName, Toast.LENGTH_LONG).show()
+                              Toast.makeText(activity, "My Files > Downloads/EasyWordEditor/" + folder + " ফোল্ডারে সেভ হয়েছে!", Toast.LENGTH_LONG).show()
                           );
                           return "OK";
                       } catch (Exception e) {
                           return "ERR:" + e.getMessage();
                       }
+                  }
+
+                  @JavascriptInterface
+                  public String listExports(String subFolder) {
+                      try {
+                          File dir = getPrivateDir(subFolder);
+                          File[] files = dir.listFiles();
+                          JSONArray arr = new JSONArray();
+                          if (files != null) {
+                              Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                              for (File f : files) {
+                                  if (f.isFile()) {
+                                      JSONObject obj = new JSONObject();
+                                      obj.put("name", f.getName());
+                                      obj.put("size", f.length());
+                                      obj.put("modified", f.lastModified());
+                                      arr.put(obj);
+                                  }
+                              }
+                          }
+                          return arr.toString();
+                      } catch (Exception e) {
+                          return "[]";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void openExport(String subFolder, String fileName, String mimeType) {
+                      activity.runOnUiThread(() -> {
+                          try {
+                              File f = new File(getPrivateDir(subFolder), fileName);
+                              if (!f.exists()) return;
+                              Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", f);
+                              Intent intent = new Intent(Intent.ACTION_VIEW);
+                              intent.setDataAndType(uri, mimeType);
+                              intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              activity.startActivity(Intent.createChooser(intent, "ফাইল খুলুন"));
+                          } catch (Exception e) {
+                              Toast.makeText(activity, "এই ফাইল খোলার অ্যাপ ফোনে নেই", Toast.LENGTH_SHORT).show();
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void shareExport(String subFolder, String fileName, String mimeType) {
+                      activity.runOnUiThread(() -> {
+                          try {
+                              File f = new File(getPrivateDir(subFolder), fileName);
+                              if (!f.exists()) return;
+                              Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", f);
+                              Intent intent = new Intent(Intent.ACTION_SEND);
+                              intent.setType(mimeType);
+                              intent.putExtra(Intent.EXTRA_STREAM, uri);
+                              intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              activity.startActivity(Intent.createChooser(intent, "শেয়ার করুন"));
+                          } catch (Exception e) {
+                              Toast.makeText(activity, "শেয়ার করা যায়নি", Toast.LENGTH_SHORT).show();
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public String readExportBase64(String subFolder, String fileName) {
+                      try {
+                          File f = new File(getPrivateDir(subFolder), fileName);
+                          if (!f.exists()) return "";
+                          byte[] buf = new byte[(int) f.length()];
+                          try (FileInputStream fis = new FileInputStream(f)) {
+                              fis.read(buf);
+                          }
+                          return Base64.encodeToString(buf, Base64.NO_WRAP);
+                      } catch (Exception e) {
+                          return "";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void deleteExport(String subFolder, String fileName) {
+                      try {
+                          File f = new File(getPrivateDir(subFolder), fileName);
+                          if (f.exists()) f.delete();
+                      } catch (Exception ignored) {}
                   }
 
                   @JavascriptInterface
