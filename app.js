@@ -1,3 +1,7 @@
+const ribbonEl = document.getElementById("ribbon");
+const btnToggleTools = document.getElementById("btnToggleTools");
+const btnAutoHide = document.getElementById("btnAutoHide");
+
 const pageFrame = document.getElementById("pageFrame");
 const page = document.getElementById("page");
 const leftMarginNote = document.getElementById("leftMarginNote");
@@ -25,6 +29,9 @@ let selectedImg = null;
 let selectedCell = null;
 let lastActiveEditor = page;
 
+let toolsCollapsed = localStorage.getItem("easyword_tools_collapsed") === "1";
+let autoHideTools = localStorage.getItem("easyword_autohide") === "1";
+
 let docsStore = [];
 let activeDocId = null;
 let currentPageSize = "a4";
@@ -37,12 +44,32 @@ let showGuides = true;
 workspace.style.touchAction = "pan-x pan-y";
 document.execCommand("defaultParagraphSeparator", false, "p");
 
-// ১. থিম সিস্টেম (৬টি থিম)
+// ০. টুলবার ম্যানুয়াল হাইড ও অটো-হাইড
+function syncRibbonCollapseUI() {
+  ribbonEl.classList.toggle("tools-collapsed", toolsCollapsed);
+  btnToggleTools.textContent = toolsCollapsed ? "🔽 টুলস" : "🔼 টুলস";
+  btnAutoHide.classList.toggle("active", autoHideTools);
+  localStorage.setItem("easyword_tools_collapsed", toolsCollapsed ? "1" : "0");
+  localStorage.setItem("easyword_autohide", autoHideTools ? "1" : "0");
+}
+
+btnToggleTools.addEventListener("click", () => {
+  toolsCollapsed = !toolsCollapsed;
+  syncRibbonCollapseUI();
+});
+
+btnAutoHide.addEventListener("click", () => {
+  autoHideTools = !autoHideTools;
+  if (autoHideTools) toolsCollapsed = true;
+  syncRibbonCollapseUI();
+});
+
+syncRibbonCollapseUI();
+
+// ১. থিম সিস্টেম
 function applyTheme(themeName) {
   document.body.classList.remove("theme-blue", "theme-green", "theme-purple", "theme-crimson", "theme-sepia", "theme-dark");
-  if (themeName && themeName !== "blue") {
-    document.body.classList.add(`theme-${themeName}`);
-  }
+  if (themeName && themeName !== "blue") document.body.classList.add(`theme-${themeName}`);
   localStorage.setItem("easyword_theme", themeName || "blue");
 }
 applyTheme(localStorage.getItem("easyword_theme") || "blue");
@@ -319,10 +346,7 @@ function applyPageSetup() {
   saveDoc();
 }
 
-btnToggleGuides.addEventListener("click", () => {
-  showGuides = !showGuides;
-  applyPageSetup();
-});
+btnToggleGuides.addEventListener("click", () => { showGuides = !showGuides; applyPageSetup(); });
 
 const setupModal = document.getElementById("pageSetupModal");
 const mSize = document.getElementById("modalPageSize");
@@ -374,7 +398,7 @@ document.getElementById("btnApplySetup").addEventListener("click", () => {
   applyPageSetup(); closeSetupModal();
 });
 
-// ৬. সহজ টেবিল (Visual 6x6 Grid + Table Edit Toolbar)
+// ৬. সহজ টেবিল
 const tableModal = document.getElementById("tableModal");
 const visualGrid = document.getElementById("visualTableGrid");
 const gridDimLabel = document.getElementById("gridDimLabel");
@@ -383,13 +407,9 @@ for (let r = 1; r <= 6; r++) {
   for (let c = 1; c <= 6; c++) {
     const cell = document.createElement("div");
     cell.className = "vt-cell";
-    cell.dataset.r = r;
-    cell.dataset.c = c;
+    cell.dataset.r = r; cell.dataset.c = c;
     cell.addEventListener("mouseenter", () => highlightGrid(r, c));
-    cell.addEventListener("click", () => {
-      insertTable(r, c);
-      tableModal.classList.remove("open");
-    });
+    cell.addEventListener("click", () => { insertTable(r, c); tableModal.classList.remove("open"); });
     visualGrid.appendChild(cell);
   }
 }
@@ -413,11 +433,7 @@ function insertTable(rows, cols) {
   insertHtmlAtCursor(html);
 }
 
-document.getElementById("btnQuickTable").addEventListener("click", () => {
-  captureCursor();
-  highlightGrid(0, 0);
-  tableModal.classList.add("open");
-});
+document.getElementById("btnQuickTable").addEventListener("click", () => { captureCursor(); highlightGrid(0, 0); tableModal.classList.add("open"); });
 document.getElementById("btnCloseTableModal").addEventListener("click", () => tableModal.classList.remove("open"));
 document.getElementById("btnDoInsertTable").addEventListener("click", () => {
   const r = parseInt(document.getElementById("tblRows").value, 10) || 3;
@@ -426,22 +442,13 @@ document.getElementById("btnDoInsertTable").addEventListener("click", () => {
   insertTable(r, c);
 });
 
-// টেবিল ও ছবি ক্লিক করলে এডিট বার
 page.addEventListener("click", (e) => {
-  if (e.target.tagName === "IMG") {
-    selectedImg = e.target; imgToolbar.classList.add("show");
-  } else {
-    selectedImg = null; imgToolbar.classList.remove("show");
-  }
+  if (e.target.tagName === "IMG") { selectedImg = e.target; imgToolbar.classList.add("show"); }
+  else { selectedImg = null; imgToolbar.classList.remove("show"); }
 
   const cell = e.target.closest("td, th");
-  if (cell && page.contains(cell)) {
-    selectedCell = cell;
-    tableToolbar.classList.add("show");
-  } else {
-    selectedCell = null;
-    tableToolbar.classList.remove("show");
-  }
+  if (cell && page.contains(cell)) { selectedCell = cell; tableToolbar.classList.add("show"); }
+  else { selectedCell = null; tableToolbar.classList.remove("show"); }
 });
 
 document.getElementById("btnTblAddRow").addEventListener("click", () => {
@@ -449,47 +456,30 @@ document.getElementById("btnTblAddRow").addEventListener("click", () => {
   const row = selectedCell.closest("tr");
   const newRow = row.cloneNode(true);
   newRow.querySelectorAll("td, th").forEach(td => td.innerHTML = "&nbsp;");
-  row.after(newRow);
-  saveDoc();
+  row.after(newRow); saveDoc();
 });
-
 document.getElementById("btnTblAddCol").addEventListener("click", () => {
   if (!selectedCell) return;
-  const table = selectedCell.closest("table");
-  const colIdx = selectedCell.cellIndex;
-  table.querySelectorAll("tr").forEach(tr => {
-    const newCell = tr.insertCell(colIdx + 1);
-    newCell.innerHTML = "&nbsp;";
-  });
+  const table = selectedCell.closest("table"), colIdx = selectedCell.cellIndex;
+  table.querySelectorAll("tr").forEach(tr => { tr.insertCell(colIdx + 1).innerHTML = "&nbsp;"; });
   saveDoc();
 });
-
 document.getElementById("btnTblDelRow").addEventListener("click", () => {
   if (!selectedCell) return;
-  const row = selectedCell.closest("tr");
-  const table = row.closest("table");
-  if (table.rows.length <= 1) table.remove();
-  else row.remove();
-  tableToolbar.classList.remove("show");
-  saveDoc();
+  const row = selectedCell.closest("tr"), table = row.closest("table");
+  if (table.rows.length <= 1) table.remove(); else row.remove();
+  tableToolbar.classList.remove("show"); saveDoc();
 });
-
 document.getElementById("btnTblDelCol").addEventListener("click", () => {
   if (!selectedCell) return;
-  const table = selectedCell.closest("table");
-  const colIdx = selectedCell.cellIndex;
+  const table = selectedCell.closest("table"), colIdx = selectedCell.cellIndex;
   if (table.rows[0].cells.length <= 1) table.remove();
   else table.querySelectorAll("tr").forEach(tr => tr.deleteCell(colIdx));
-  tableToolbar.classList.remove("show");
-  saveDoc();
+  tableToolbar.classList.remove("show"); saveDoc();
 });
-
 document.getElementById("btnTblDel").addEventListener("click", () => {
   if (!selectedCell) return;
-  selectedCell.closest("table").remove();
-  selectedCell = null;
-  tableToolbar.classList.remove("show");
-  saveDoc();
+  selectedCell.closest("table").remove(); selectedCell = null; tableToolbar.classList.remove("show"); saveDoc();
 });
 
 imgToolbar.querySelectorAll("button[data-img-size]").forEach(btn => {
@@ -554,7 +544,7 @@ findMatchCase.addEventListener("change", countMatches);
 document.getElementById("btnReplaceOne").addEventListener("click", () => replaceInPage(false));
 document.getElementById("btnReplaceAll").addEventListener("click", () => replaceInPage(true));
 
-// ৮. 🎨 আর্ট বোর্ড (কলম, লাইন, বক্স, বৃত্ত, তীর) ও ইনসার্ট মেনু
+// ৮. 🎨 আর্ট বোর্ড ও ইনসার্ট মেনু
 const insertModal = document.getElementById("insertModal");
 const closeInsertModal = () => insertModal.classList.remove("open");
 document.getElementById("btnInsertMenu").addEventListener("click", () => { captureCursor(); insertModal.classList.add("open"); });
@@ -576,11 +566,8 @@ function getSigPos(e) {
 }
 
 function drawArrow(ctx, x1, y1, x2, y2) {
-  const head = 12;
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  const head = 12, angle = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
   ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
   ctx.moveTo(x2, y2);
   ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
@@ -588,47 +575,26 @@ function drawArrow(ctx, x1, y1, x2, y2) {
 }
 
 function startArt(e) {
-  e.preventDefault();
-  isDrawing = true;
-  hasDrawn = true;
-  const p = getSigPos(e);
-  startX = p.x; startY = p.y;
+  e.preventDefault(); isDrawing = true; hasDrawn = true;
+  const p = getSigPos(e); startX = p.x; startY = p.y;
   sigCtx.lineWidth = parseInt(artBrushSize.value, 10) || 4;
-  sigCtx.lineCap = "round";
-  sigCtx.lineJoin = "round";
-  sigCtx.strokeStyle = artColor.value;
-
-  if (artToolMode.value === "pen") {
-    sigCtx.beginPath();
-    sigCtx.moveTo(p.x, p.y);
-  } else {
-    snapshot = sigCtx.getImageData(0, 0, sigCanvas.width, sigCanvas.height);
-  }
+  sigCtx.lineCap = "round"; sigCtx.lineJoin = "round"; sigCtx.strokeStyle = artColor.value;
+  if (artToolMode.value === "pen") { sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); }
+  else snapshot = sigCtx.getImageData(0, 0, sigCanvas.width, sigCanvas.height);
 }
 
 function moveArt(e) {
-  if (!isDrawing) return;
-  e.preventDefault();
-  const p = getSigPos(e);
-  const mode = artToolMode.value;
-  if (mode === "pen") {
-    sigCtx.lineTo(p.x, p.y);
-    sigCtx.stroke();
-  } else {
+  if (!isDrawing) return; e.preventDefault();
+  const p = getSigPos(e), mode = artToolMode.value;
+  if (mode === "pen") { sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
+  else {
     sigCtx.putImageData(snapshot, 0, 0);
-    if (mode === "line") {
-      sigCtx.beginPath(); sigCtx.moveTo(startX, startY); sigCtx.lineTo(p.x, p.y); sigCtx.stroke();
-    } else if (mode === "rect") {
-      sigCtx.strokeRect(startX, startY, p.x - startX, p.y - startY);
-    } else if (mode === "circle") {
-      const r = Math.hypot(p.x - startX, p.y - startY);
-      sigCtx.beginPath(); sigCtx.arc(startX, startY, r, 0, Math.PI * 2); sigCtx.stroke();
-    } else if (mode === "arrow") {
-      drawArrow(sigCtx, startX, startY, p.x, p.y);
-    }
+    if (mode === "line") { sigCtx.beginPath(); sigCtx.moveTo(startX, startY); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
+    else if (mode === "rect") sigCtx.strokeRect(startX, startY, p.x - startX, p.y - startY);
+    else if (mode === "circle") { const r = Math.hypot(p.x - startX, p.y - startY); sigCtx.beginPath(); sigCtx.arc(startX, startY, r, 0, Math.PI * 2); sigCtx.stroke(); }
+    else if (mode === "arrow") drawArrow(sigCtx, startX, startY, p.x, p.y);
   }
 }
-
 function endArt() { isDrawing = false; }
 
 sigCanvas.addEventListener("mousedown", startArt);
@@ -638,27 +604,21 @@ sigCanvas.addEventListener("touchstart", startArt, { passive: false });
 sigCanvas.addEventListener("touchmove", moveArt, { passive: false });
 sigCanvas.addEventListener("touchend", endArt);
 
-document.getElementById("btnSigClear").addEventListener("click", () => {
-  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
-  hasDrawn = false;
-});
+document.getElementById("btnSigClear").addEventListener("click", () => { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); hasDrawn = false; });
 document.getElementById("btnSigInsert").addEventListener("click", () => {
   if (!hasDrawn) { alert("আগে বোর্ডের ভেতরে কিছু আঁকুন!"); return; }
   const dataUrl = sigCanvas.toDataURL("image/png");
   closeInsertModal();
   insertHtmlAtCursor(`<p><img src="${dataUrl}" style="width:200px; display:inline-block;" /></p>`);
-  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
-  hasDrawn = false;
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); hasDrawn = false;
 });
 
 document.getElementById("insertImgInput").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const file = e.target.files[0]; if (!file) return;
   const widthVal = document.getElementById("insertImgWidth").value;
   const reader = new FileReader();
   reader.onload = (ev) => { closeInsertModal(); insertHtmlAtCursor(`<p><img src="${ev.target.result}" style="width:${widthVal}; display:inline-block;" /></p>`); };
-  reader.readAsDataURL(file);
-  e.target.value = "";
+  reader.readAsDataURL(file); e.target.value = "";
 });
 
 document.getElementById("btnInsPageBreak").addEventListener("click", () => { closeInsertModal(); insertHtmlAtCursor(`<div class="page-break" contenteditable="false">--- পেজ ব্রেক ---</div><p><br></p>`); });
@@ -688,9 +648,7 @@ document.getElementById("headingStyle").addEventListener("change", (e) => {
     document.execCommand("formatBlock", false, "p");
     const sel = window.getSelection();
     if (sel.anchorNode) { const p = (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest("p"); if (p) p.className = "doc-subtitle-block"; }
-  } else {
-    document.execCommand("formatBlock", false, val);
-  }
+  } else document.execCommand("formatBlock", false, val);
   saveDoc();
 });
 
@@ -746,10 +704,8 @@ document.querySelectorAll(".tool-btn[data-cmd]").forEach(btn => {
 });
 document.getElementById("fontFamily").addEventListener("change", (e) => { (lastActiveEditor || page).focus(); document.execCommand("fontName", false, e.target.value); saveDoc(); });
 document.getElementById("fontSize").addEventListener("change", (e) => {
-  const pt = e.target.value;
-  const target = lastActiveEditor || page;
-  target.focus();
-  document.execCommand("fontSize", false, "7");
+  const pt = e.target.value, target = lastActiveEditor || page;
+  target.focus(); document.execCommand("fontSize", false, "7");
   target.querySelectorAll('font[size="7"]').forEach(el => { el.removeAttribute("size"); el.style.fontSize = `${pt}pt`; });
   saveDoc();
 });
@@ -757,7 +713,7 @@ document.getElementById("textColor").addEventListener("input", (e) => { (lastAct
 document.getElementById("highlightColor").addEventListener("input", (e) => { (lastActiveEditor || page).focus(); document.execCommand("hiliteColor", false, e.target.value); saveDoc(); });
 document.getElementById("pageColor").addEventListener("input", (e) => { pageFrame.style.backgroundColor = e.target.value; saveDoc(); });
 
-// ১০. পেজ, বাম মার্জিন, হেডার ও ফুটার—সব জায়গায় অভ্র বাংলা টাইপিং
+// ১০. অভ্র বাংলা টাইপিং + অটো-হাইড ট্রিগার
 function toggleAvro() {
   avroEnabled = !avroEnabled;
   btnAvroToggle.classList.toggle("active", avroEnabled);
@@ -769,8 +725,7 @@ btnAvroToggle.addEventListener("click", () => { toggleAvro(); (lastActiveEditor 
 function getTrailingLatinWord() {
   const sel = window.getSelection();
   if (!sel.rangeCount || !sel.isCollapsed) return null;
-  const range = sel.getRangeAt(0);
-  const node = range.startContainer;
+  const range = sel.getRangeAt(0), node = range.startContainer;
   if (node.nodeType !== Node.TEXT_NODE) return null;
   const beforeCursor = node.textContent.slice(0, range.startOffset);
   const match = beforeCursor.match(/([a-zA-Z0-9^`:.]+)$/);
@@ -781,8 +736,7 @@ function getTrailingLatinWord() {
 function convertCurrentWordWithDelimiter(delimiter = "") {
   const sel = window.getSelection();
   if (!sel.rangeCount || !sel.isCollapsed) return false;
-  const range = sel.getRangeAt(0);
-  const node = range.startContainer;
+  const range = sel.getRangeAt(0), node = range.startContainer;
   if (node.nodeType !== Node.TEXT_NODE) return false;
   const beforeCursor = node.textContent.slice(0, range.startOffset);
   const escapedDelim = delimiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -813,6 +767,12 @@ function attachAvroHandlers(editorEl) {
   editorEl.addEventListener("focus", () => { lastActiveEditor = editorEl; });
 
   editorEl.addEventListener("input", (e) => {
+    // অটো-হাইড চালু থাকলে টাইপ করার সাথে সাথেই নিচের ২টি সারি লুকিয়ে যাবে
+    if (autoHideTools && !toolsCollapsed) {
+      toolsCollapsed = true;
+      syncRibbonCollapseUI();
+    }
+
     updateStats();
     saveDoc();
     if (!avroEnabled) return;
