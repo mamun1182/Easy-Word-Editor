@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BanglaOffice Word - ডকুমেন্ট এডিটর</title>
+
+  <!-- বাংলা ও ইংরেজি ওয়েব ফন্ট -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- PDF ও Word (.docx) এক্সপোর্ট লাইব্রেরি -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js"></script>
+</head>
+<body>
+
+  <!-- উপরের টাইটেল ও ফাইল বার -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="logo-badge">W</span>
+      <input type="text" id="docTitle" value="নতুন ডকুমেন্ট" aria-label="ডকুমেন্টের নাম" />
+      <span id="saveStatus" class="save-status">অটো-সেভড</span>
+    </div>
+    <div class="export-actions">
+      <button id="btnClear" class="btn btn-ghost" title="নতুন পেজ">নতুন</button>
+      <button id="btnPrint" class="btn btn-ghost" title="প্রিন্ট বা ভেক্টর PDF">প্রিন্ট / PDF</button>
+      <button id="btnPdf" class="btn btn-pdf">PDF সেভ</button>
+      <button id="btnDocx" class="btn btn-word">Word (.docx) সেভ</button>
+    </div>
+  </header>
+
+  <!-- ওয়ার্ড রিবন টুলবার -->
+  <section class="ribbon" aria-label="এডিটিং টুলবার">
+    <!-- অভ্র কীবোর্ড সুইচ -->
+    <div class="tool-group">
+      <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English পরিবর্তন করুন (Ctrl+M)">
+        <span class="avro-dot"></span>
+        অভ্র: <strong id="avroStateText">বাংলা</strong>
+      </button>
+      <span id="avroPreview" class="avro-preview" title="চলমান শব্দের প্রিভিউ"></span>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ফন্ট ও সাইজ -->
+    <div class="tool-group">
+      <select id="fontFamily" title="ফন্ট নির্বাচন করুন">
+        <option value="'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', sans-serif">অভ্র / বাংলা (Noto Sans)</option>
+        <option value="'Tiro Bangla', 'Noto Serif Bengali', serif">অভ্র / বাংলা (Tiro Bangla)</option>
+        <option value="'Hind Siliguri', sans-serif">অভ্র / বাংলা (Hind Siliguri)</option>
+        <option value="'Times New Roman', 'Liberation Serif', Times, serif">Times New Roman</option>
+        <option value="Arial, Helvetica, sans-serif">Arial</option>
+        <option value="'Courier New', monospace">Courier New</option>
+      </select>
+
+      <select id="fontSize" title="ফন্ট সাইজ (pt)">
+        <option value="10">10 pt</option>
+        <option value="11">11 pt</option>
+        <option value="12" selected>12 pt</option>
+        <option value="14">14 pt</option>
+        <option value="16">16 pt</option>
+        <option value="18">18 pt</option>
+        <option value="20">20 pt</option>
+        <option value="24">24 pt</option>
+        <option value="28">28 pt</option>
+        <option value="36">36 pt</option>
+        <option value="48">48 pt</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- টেক্সট স্টাইল -->
+    <div class="tool-group">
+      <button class="tool-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button class="tool-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button class="tool-btn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+      <button class="tool-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- লেখা ও পেজের কালার -->
+    <div class="tool-group">
+      <label class="color-label" title="লেখার কালার">
+        <span>A</span>
+        <input type="color" id="textColor" value="#000000" />
+      </label>
+      <label class="color-label" title="লেখা হাইলাইট কালার">
+        <span class="hl-badge">H</span>
+        <input type="color" id="highlightColor" value="#ffff00" />
+      </label>
+      <label class="color-label page-color-label" title="পুরো পেজের কালার">
+        <span>পেজ</span>
+        <input type="color" id="pageColor" value="#ffffff" />
+      </label>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- এলাইনমেন্ট ও লিস্ট -->
+    <div class="tool-group">
+      <button class="tool-btn" data-cmd="justifyLeft" title="বাম দিকে">⫷</button>
+      <button class="tool-btn" data-cmd="justifyCenter" title="মাঝখানে">≣</button>
+      <button class="tool-btn" data-cmd="justifyRight" title="ডান দিকে">⫸</button>
+      <button class="tool-btn" data-cmd="justifyFull" title="সমান (Justify)">☰</button>
+      <button class="tool-btn" data-cmd="insertUnorderedList" title="বুলেট লিস্ট">• লিস্ট</button>
+      <button class="tool-btn" data-cmd="insertOrderedList" title="নম্বর লিস্ট">1. লিস্ট</button>
+      <button id="btnTable" class="tool-btn" title="টেবিল যোগ করুন">⊞ টেবিল</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- পেজ সেটআপ (A4 / Legal) -->
+    <div class="tool-group">
+      <select id="pageSize" title="পেজ সাইজ">
+        <option value="a4" selected>পেজ: A4</option>
+        <option value="legal">পেজ: Legal</option>
+      </select>
+
+      <select id="pageOrientation" title="পেজ ওরিয়েন্টেশন">
+        <option value="portrait" selected>লম্বা (Portrait)</option>
+        <option value="landscape">আড়াআড়ি (Landscape)</option>
+      </select>
+
+      <select id="pageMargin" title="পেজ মার্জিন">
+        <option value="25.4" selected>মার্জিন: Normal (1")</option>
+        <option value="12.7">মার্জিন: Narrow (0.5")</option>
+        <option value="19">মার্জিন: Moderate</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- জুম -->
+    <div class="tool-group">
+      <button id="btnZoomOut" class="tool-btn" title="ছোট করুন">−</button>
+      <span id="zoomLabel" class="zoom-label">100%</span>
+      <button id="btnZoomIn" class="tool-btn" title="বড় করুন">+</button>
+      <button id="btnZoomFit" class="tool-btn" title="স্ক্রিনে ফিট করুন">ফিট</button>
+    </div>
+  </section>
+
+  <!-- ডকুমেন্ট কাজের জায়গা -->
+  <main id="workspace" class="workspace">
+    <div id="pageScaler" class="page-scaler">
+      <div id="page" class="page size-a4 portrait" contenteditable="true" spellcheck="false">
+        <p>এখানে লেখা শুরু করুন...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- নিচের স্ট্যাটাস বার -->
+  <footer class="status-bar">
+    <span id="wordCount">শব্দ: ০ | অক্ষর: ০</span>
+    <span id="pageInfo">পেজ: A4 (Portrait) | শর্টকাট: Ctrl+M (বাংলা/Eng), Ctrl+B, Ctrl+S</span>
+  </footer>
+
+  <!-- প্রিন্ট করার জন্য ডাইনামিক CSS -->
+  <style id="dynamicPrintStyle"></style>
+
+  <script src="avro.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
