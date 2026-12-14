@@ -13,10 +13,9 @@ let currentPageSize = "a4";
 let currentOrientation = "portrait";
 let currentMargin = "25.4";
 
-// <p> ট্যাগ ডিফল্ট প্যারাগ্রাফ হিসেবে সেট করা
 document.execCommand("defaultParagraphSeparator", false, "p");
 
-// ১. লোকাল স্টোরেজ থেকে পূর্বের লেখা লোড করা
+// ১. লোকাল স্টোরেজ থেকে পূর্বের লেখা লোড ও সেভ
 function loadSavedDoc() {
   const saved = localStorage.getItem("banglaoffice_doc");
   if (!saved) return;
@@ -57,7 +56,6 @@ function updatePageSetup() {
   page.className = `page size-${currentPageSize} ${currentOrientation}`;
   page.style.padding = `${currentMargin}mm`;
 
-  // প্রিন্টের জন্য ডাইনামিক @page CSS
   const sizeCss = currentPageSize === "legal" ? "215.9mm 355.6mm" : "A4";
   document.getElementById("dynamicPrintStyle").textContent = `
     @media print {
@@ -106,14 +104,12 @@ document.querySelectorAll(".tool-btn[data-cmd]").forEach(btn => {
   });
 });
 
-// ফন্ট পরিবর্তন
 document.getElementById("fontFamily").addEventListener("change", (e) => {
   page.focus();
   document.execCommand("fontName", false, e.target.value);
   saveDoc();
 });
 
-// ফন্ট সাইজ পরিবর্তন (pt তে নিখুঁতভাবে)
 document.getElementById("fontSize").addEventListener("change", (e) => {
   const pt = e.target.value;
   page.focus();
@@ -125,7 +121,6 @@ document.getElementById("fontSize").addEventListener("change", (e) => {
   saveDoc();
 });
 
-// লেখার কালার ও হাইলাইট কালার
 document.getElementById("textColor").addEventListener("input", (e) => {
   page.focus();
   document.execCommand("foreColor", false, e.target.value);
@@ -138,13 +133,11 @@ document.getElementById("highlightColor").addEventListener("input", (e) => {
   saveDoc();
 });
 
-// পেজের কালার পরিবর্তন
 document.getElementById("pageColor").addEventListener("input", (e) => {
   page.style.backgroundColor = e.target.value;
   saveDoc();
 });
 
-// টেবিল যোগ করা
 document.getElementById("btnTable").addEventListener("click", () => {
   const rows = parseInt(prompt("কতটি সারি (Rows)?", "3"), 10);
   const cols = parseInt(prompt("কতটি কলাম (Columns)?", "3"), 10);
@@ -164,7 +157,6 @@ document.getElementById("btnTable").addEventListener("click", () => {
   saveDoc();
 });
 
-// নতুন ডকুমেন্ট
 document.getElementById("btnClear").addEventListener("click", () => {
   if (confirm("বর্তমান লেখা মুছে নতুন পেজ শুরু করতে চান?")) {
     page.innerHTML = "<p><br></p>";
@@ -176,7 +168,7 @@ document.getElementById("btnClear").addEventListener("click", () => {
   }
 });
 
-// ৫. অভ্র ফোনেটিক টাইপিং ইঞ্জিন (মোবাইল + পিসি সাপোর্টেড)
+// ৫. অভ্র ফোনেটিক টাইপিং ইঞ্জিন
 function toggleAvro() {
   avroEnabled = !avroEnabled;
   btnAvroToggle.classList.toggle("active", avroEnabled);
@@ -210,7 +202,6 @@ function convertCurrentWordWithDelimiter(delimiter = "") {
   if (node.nodeType !== Node.TEXT_NODE) return false;
 
   const beforeCursor = node.textContent.slice(0, range.startOffset);
-  // ডেলিমিটারের ঠিক আগে থাকা ইংরেজি শব্দ খোঁজা
   const escapedDelim = delimiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(`([a-zA-Z0-9^:\`]+)${escapedDelim}$`);
   const match = beforeCursor.match(regex);
@@ -228,7 +219,6 @@ function convertCurrentWordWithDelimiter(delimiter = "") {
 
   node.textContent = prefixText + banglaWord + finalDelim + afterText;
 
-  // কার্সার ঠিক জায়গায় বসানো
   const newOffset = prefixText.length + banglaWord.length + finalDelim.length;
   const newRange = document.createRange();
   newRange.setStart(node, newOffset);
@@ -254,7 +244,6 @@ page.addEventListener("input", (e) => {
     return;
   }
 
-  // দাড়ি (.) এর জন্য আলাদা চেক (যদি ` ছাড়া . চাপে)
   if (data === ".") {
     const sel = window.getSelection();
     if (sel.rangeCount) {
@@ -263,7 +252,6 @@ page.addEventListener("input", (e) => {
         const before = node.textContent.slice(0, sel.getRangeAt(0).startOffset);
         if (!before.endsWith(".`")) {
           if (!convertCurrentWordWithDelimiter(".")) {
-            // শুধু দাড়ি
             const pos = sel.getRangeAt(0).startOffset;
             node.textContent = node.textContent.slice(0, pos - 1) + "।" + node.textContent.slice(pos);
             const r = document.createRange();
@@ -278,7 +266,6 @@ page.addEventListener("input", (e) => {
     return;
   }
 
-  // লাইভ প্রিভিউ দেখানো
   const info = getTrailingLatinWord();
   if (info && /[a-zA-Z]/.test(info.word)) {
     avroPreview.textContent = `${info.word} → ${window.AvroPhonetic.parse(info.word)}`;
@@ -288,19 +275,15 @@ page.addEventListener("input", (e) => {
   }
 });
 
-// Enter বা Tab চাপলে শব্দ কনভার্ট
 page.addEventListener("keydown", (e) => {
   if (avroEnabled && (e.key === "Enter" || e.key === "Tab")) {
     const info = getTrailingLatinWord();
     if (info && /[a-zA-Z]/.test(info.word)) {
       convertCurrentWordWithDelimiter("");
-      if (e.key === "Tab") {
-        e.preventDefault();
-      }
+      if (e.key === "Tab") e.preventDefault();
     }
   }
 
-  // কম্পিউটারের শর্টকাট
   if (e.ctrlKey || e.metaKey) {
     const key = e.key.toLowerCase();
     if (key === "m") {
@@ -311,12 +294,11 @@ page.addEventListener("keydown", (e) => {
       saveDoc();
     } else if (key === "p") {
       e.preventDefault();
-      window.print();
+      triggerPrint();
     }
   }
 });
 
-// প্রিভিউ ব্যাজে ক্লিক করলে সাথে সাথে বাংলা হবে
 avroPreview.addEventListener("click", () => {
   page.focus();
   convertCurrentWordWithDelimiter("");
@@ -330,7 +312,37 @@ function updateStats() {
   document.getElementById("wordCount").textContent = `শব্দ: ${words} | অক্ষর: ${chars}`;
 }
 
-// ৭. PDF এক্সপোর্ট (html2pdf)
+// ৭. ফাইল সেভ হেল্পার (Android APK + Browser দুই জায়গার জন্য)
+async function saveBlobFile(blob, fileName, mimeType) {
+  if (window.AndroidOffice && typeof window.AndroidOffice.saveToDownloads === "function") {
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = reader.result || "";
+        resolve(res.split(",")[1] || "");
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    const status = window.AndroidOffice.saveToDownloads(base64, fileName, mimeType);
+    if (status !== "OK") {
+      alert("ফাইল সেভ করতে সমস্যা হয়েছে: " + status);
+    }
+    return;
+  }
+  saveAs(blob, fileName);
+}
+
+function triggerPrint() {
+  if (window.AndroidOffice && typeof window.AndroidOffice.printDocument === "function") {
+    const title = docTitle.value.trim() || "BanglaOffice_Document";
+    window.AndroidOffice.printDocument(title);
+  } else {
+    window.print();
+  }
+}
+
+// ৮. PDF এক্সপোর্ট
 document.getElementById("btnPdf").addEventListener("click", async () => {
   const fileName = (docTitle.value.trim() || "document") + ".pdf";
   const prevTransform = pageScaler.style.transform;
@@ -346,19 +358,18 @@ document.getElementById("btnPdf").addEventListener("click", async () => {
   };
 
   try {
-    await html2pdf().set(opt).from(page).save();
+    const pdfBlob = await html2pdf().set(opt).from(page).outputPdf("blob");
+    await saveBlobFile(pdfBlob, fileName, "application/pdf");
   } finally {
     pageScaler.style.transform = prevTransform;
   }
 });
 
 // প্রিন্ট / নেটিভ ভেক্টর PDF
-document.getElementById("btnPrint").addEventListener("click", () => {
-  window.print();
-});
+document.getElementById("btnPrint").addEventListener("click", triggerPrint);
 
-// ৮. Word (.docx) এক্সপোর্ট
-document.getElementById("btnDocx").addEventListener("click", () => {
+// ৯. Word (.docx) এক্সপোর্ট
+document.getElementById("btnDocx").addEventListener("click", async () => {
   const fileName = (docTitle.value.trim() || "document") + ".docx";
   const bgColor = document.getElementById("pageColor").value || "#ffffff";
   const pageSizeCss = currentPageSize === "legal" ? "215.9mm 355.6mm" : "210mm 297mm";
@@ -400,16 +411,18 @@ document.getElementById("btnDocx").addEventListener("click", () => {
     }
   });
 
-  saveAs(converted, fileName);
+  await saveBlobFile(
+    converted,
+    fileName,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  );
 });
 
-// ইভেন্ট লিসেনার সেটআপ
 ["pageSize", "pageOrientation", "pageMargin"].forEach(id => {
   document.getElementById(id).addEventListener("change", updatePageSetup);
 });
 docTitle.addEventListener("input", saveDoc);
 
-// শুরুতে লোড
 loadSavedDoc();
 updatePageSetup();
 updateStats();
