@@ -1,4 +1,4 @@
-name: Build Official Android APK
+name: Build EASY WORD EDITOR APK
 
 on:
   workflow_dispatch:
@@ -34,6 +34,7 @@ jobs:
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js -o www/libs/html2pdf.bundle.min.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js -o www/libs/FileSaver.min.js
           curl -fsSL https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js -o www/libs/html-docx.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.1/mammoth.browser.min.js -o www/libs/mammoth.browser.min.js
 
           node -e '
             const fs = require("fs");
@@ -41,6 +42,7 @@ jobs:
             html = html.replace("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js", "libs/html2pdf.bundle.min.js");
             html = html.replace("https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js", "libs/FileSaver.min.js");
             html = html.replace("https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js", "libs/html-docx.js");
+            html = html.replace("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.1/mammoth.browser.min.js", "libs/mammoth.browser.min.js");
             fs.writeFileSync("www/index.html", html);
           '
 
@@ -50,32 +52,107 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Native Downloads Saver & Print Bridge
+      - name: Set Custom App Logo & Native Android Bridge
         run: |
-          cat << 'EOF' > android/app/src/main/java/com/banglaoffice/word/MainActivity.java
-          package com.banglaoffice.word;
+          rm -f android/app/src/main/res/drawable*/ic_launcher_foreground*
+          rm -f android/app/src/main/res/mipmap*/ic_launcher_foreground*
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
 
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_background.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#185ABD" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#104291" android:pathData="M0,62 L108,28 L108,108 L0,108 Z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_foreground.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M34,24 L60,24 L72,36 L72,78 C72,80.2 70.2,82 68,82 L34,82 C31.8,82 30,80.2 30,78 L30,28 C30,25.8 31.8,24 34,24 Z"/>
+              <path android:fillColor="#BFD7FF"
+                  android:pathData="M60,24 L60,34 C60,35.1 60.9,36 62,36 L72,36 Z"/>
+              <path android:fillColor="#185ABD"
+                  android:pathData="M38,38 H53 V43 H43 V49 H51 V54 H43 V60 H54 V65 H38 Z"/>
+              <path android:fillColor="#185ABD"
+                  android:pathData="M38,70 H64 V73 H38 Z"/>
+              <path android:fillColor="#185ABD"
+                  android:pathData="M38,75.5 H57 V78 H38 Z"/>
+              <path android:fillColor="#F59E0B"
+                  android:pathData="M66,54 L79,41 C80.5,39.5 82.5,39.5 84,41 C85.5,42.5 85.5,44.5 84,46 L71,59 L63,62 Z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+          mkdir -p android/app/src/main/java/com/easyword/editor
+          cat << 'EOF' > android/app/src/main/java/com/easyword/editor/MainActivity.java
+          package com.easyword.editor;
+
+          import android.app.Activity;
           import android.content.ContentResolver;
           import android.content.ContentValues;
           import android.content.Context;
+          import android.content.Intent;
           import android.net.Uri;
           import android.os.Build;
+          import android.os.Bundle;
           import android.os.Environment;
           import android.print.PrintAttributes;
           import android.print.PrintDocumentAdapter;
           import android.print.PrintManager;
           import android.provider.MediaStore;
+          import android.speech.RecognizerIntent;
           import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.widget.Toast;
+          import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
           import com.getcapacitor.BridgeActivity;
+          import org.json.JSONObject;
           import java.io.File;
           import java.io.FileOutputStream;
           import java.io.OutputStream;
+          import java.util.ArrayList;
 
           public class MainActivity extends BridgeActivity {
               private boolean bridgeInjected = false;
+              private ActivityResultLauncher<Intent> voiceLauncher;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  voiceLauncher = registerForActivityResult(
+                      new ActivityResultContracts.StartActivityForResult(),
+                      result -> {
+                          if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                              ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                              if (matches != null && !matches.isEmpty() && getBridge() != null && getBridge().getWebView() != null) {
+                                  String text = matches.get(0);
+                                  String js = "window.onNativeVoiceResult && window.onNativeVoiceResult(" + JSONObject.quote(text) + ");";
+                                  WebView wv = getBridge().getWebView();
+                                  wv.post(() -> wv.evaluateJavascript(js, null));
+                              }
+                          }
+                      }
+                  );
+              }
 
               @Override
               public void onStart() {
@@ -87,13 +164,32 @@ jobs:
                   }
               }
 
+              public void launchVoice(String lang) {
+                  runOnUiThread(() -> {
+                      try {
+                          Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang != null ? lang : "bn-BD");
+                          intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "কথা বলুন...");
+                          voiceLauncher.launch(intent);
+                      } catch (Exception e) {
+                          Toast.makeText(this, "এই ডিভাইসে Voice Typing সাপোর্ট নেই", Toast.LENGTH_SHORT).show();
+                      }
+                  });
+              }
+
               public static class AndroidOfficeBridge {
-                  private final Context context;
+                  private final MainActivity activity;
                   private final WebView webView;
 
-                  public AndroidOfficeBridge(Context context, WebView webView) {
-                      this.context = context;
+                  public AndroidOfficeBridge(MainActivity activity, WebView webView) {
+                      this.activity = activity;
                       this.webView = webView;
+                  }
+
+                  @JavascriptInterface
+                  public void startVoiceTyping(String lang) {
+                      activity.launchVoice(lang);
                   }
 
                   @JavascriptInterface
@@ -104,9 +200,9 @@ jobs:
                               ContentValues values = new ContentValues();
                               values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
                               values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BanglaOffice");
+                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor");
 
-                              ContentResolver resolver = context.getContentResolver();
+                              ContentResolver resolver = activity.getContentResolver();
                               Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                               if (uri == null) return "ERR:Cannot create file";
                               try (OutputStream os = resolver.openOutputStream(uri)) {
@@ -114,7 +210,7 @@ jobs:
                                   os.flush();
                               }
                           } else {
-                              File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BanglaOffice");
+                              File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "EasyWordEditor");
                               if (!dir.exists()) dir.mkdirs();
                               File file = new File(dir, fileName);
                               try (FileOutputStream fos = new FileOutputStream(file)) {
@@ -123,8 +219,8 @@ jobs:
                               }
                           }
 
-                          ((BridgeActivity) context).runOnUiThread(() ->
-                              Toast.makeText(context, "Downloads/BanglaOffice ফোল্ডারে সেভ হয়েছে: " + fileName, Toast.LENGTH_LONG).show()
+                          activity.runOnUiThread(() ->
+                              Toast.makeText(activity, "Downloads/EasyWordEditor ফোল্ডারে সেভ হয়েছে: " + fileName, Toast.LENGTH_LONG).show()
                           );
                           return "OK";
                       } catch (Exception e) {
@@ -134,8 +230,8 @@ jobs:
 
                   @JavascriptInterface
                   public void printDocument(String jobName) {
-                      ((BridgeActivity) context).runOnUiThread(() -> {
-                          PrintManager printManager = (PrintManager) context.getSystemService(Context.PRINT_SERVICE);
+                      activity.runOnUiThread(() -> {
+                          PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
                           if (printManager != null) {
                               PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(jobName);
                               printManager.print(jobName, adapter, new PrintAttributes.Builder().build());
@@ -208,28 +304,28 @@ jobs:
             ALIAS="$KEY_ALIAS"
             K_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
           else
-            KS_PASS="BanglaOffice@2026"
-            ALIAS="banglaoffice"
-            K_PASS="BanglaOffice@2026"
+            KS_PASS="EasyWord@2026"
+            ALIAS="easyword"
+            K_PASS="EasyWord@2026"
             keytool -genkeypair -v -keystore release.keystore -alias "$ALIAS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$KS_PASS" -keypass "$K_PASS" \
-              -dname "CN=BanglaOffice Word, OU=Office, O=BanglaOffice, L=Dhaka, C=BD"
+              -dname "CN=EASY WORD EDITOR, OU=Office, O=EasyWord, L=Dhaka, C=BD"
           fi
 
-          "$BUILD_TOOLS/zipalign" -f -v 4 "$APK_IN" BanglaOffice-aligned.apk
+          "$BUILD_TOOLS/zipalign" -f -v 4 "$APK_IN" EasyWord-aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore \
             --ks-pass "pass:$KS_PASS" \
             --ks-key-alias "$ALIAS" \
             --key-pass "pass:$K_PASS" \
-            --out BanglaOffice-Word-Release.apk \
-            BanglaOffice-aligned.apk
+            --out Easy-Word-Editor-Release.apk \
+            EasyWord-aligned.apk
 
-          "$BUILD_TOOLS/apksigner" verify BanglaOffice-Word-Release.apk
+          "$BUILD_TOOLS/apksigner" verify Easy-Word-Editor-Release.apk
 
       - name: Upload Official APK Artifact
         uses: actions/upload-artifact@v6
         with:
-          name: BanglaOffice-Word-APK
-          path: BanglaOffice-Word-Release.apk
+          name: Easy-Word-Editor-APK
+          path: Easy-Word-Editor-Release.apk
           retention-days: 30
