@@ -10,23 +10,22 @@ on:
 jobs:
   build-apk:
     name: Build Signed Release APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "21"
-          cache: "gradle"
 
       - name: Prepare Offline Web Bundle (www)
         run: |
@@ -61,7 +60,6 @@ jobs:
           import android.content.Context;
           import android.net.Uri;
           import android.os.Build;
-          import android.os.Bundle;
           import android.os.Environment;
           import android.print.PrintAttributes;
           import android.print.PrintDocumentAdapter;
@@ -206,7 +204,7 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify BanglaOffice-Word-Release.apk
 
       - name: Upload Official APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BanglaOffice-Word-APK
           path: BanglaOffice-Word-Release.apk
