@@ -24,7 +24,7 @@
   <header class="top-bar">
     <div class="brand">
       <div class="app-logo" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="32" height="32">
+        <svg viewBox="0 0 64 64" width="30" height="30">
           <rect width="64" height="64" rx="14" fill="#ffffff" fill-opacity="0.16"/>
           <path d="M16 12h20l10 10v30a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#ffffff"/>
           <path d="M36 12v8a2 2 0 0 0 2 2h8z" fill="#bfd7ff"/>
@@ -36,66 +36,60 @@
         <span class="app-title">EASY WORD EDITOR</span>
         <div class="doc-meta">
           <input type="text" id="docTitle" value="নতুন ডকুমেন্ট" aria-label="ডকুমেন্টের নাম" />
-          <span id="saveStatus" class="save-status">অটো-সেভড</span>
+          <span id="saveStatus" class="save-status">সেভড</span>
         </div>
       </div>
     </div>
 
     <div class="export-actions">
       <button id="btnDocsMenu" class="btn btn-ghost">📂 ফাইল</button>
-      <button id="btnDarkUi" class="btn btn-ghost">🌙</button>
+      <button id="btnThemeMenu" class="btn btn-ghost">🎨 থিম</button>
       <button id="btnPrint" class="btn btn-ghost">প্রিন্ট</button>
-      <button id="btnPdf" class="btn btn-pdf">PDF সেভ</button>
-      <button id="btnDocx" class="btn btn-word">Word (.docx)</button>
+      <button id="btnPdf" class="btn btn-pdf">PDF</button>
+      <button id="btnDocx" class="btn btn-word">Word</button>
     </div>
   </header>
 
-  <!-- রিবন টুলবার -->
+  <!-- ৩ লাইনের গুছানো টুলবার (কোনো স্ক্রল লাগবে না) -->
   <section class="ribbon" aria-label="এডিটিং টুলবার">
-    <div class="tool-group">
-      <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English পরিবর্তন (Ctrl+M)">
-        <span class="avro-dot"></span>
-        অভ্র: <strong id="avroStateText">বাংলা</strong>
+    <!-- সারি ১: কাজের মূল বাটন -->
+    <div class="ribbon-row">
+      <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English (Ctrl+M)">
+        <span class="avro-dot"></span><strong id="avroStateText">বাংলা</strong>
       </button>
+      <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
+      <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট / আর্ট</button>
+      <button id="btnQuickTable" class="btn-table">⊞ টেবিল</button>
+      <button id="btnPageSetup" class="btn-setup">📐 পেজ সেটআপ</button>
+      <button id="btnToggleGuides" class="btn-guide active" title="মার্জিন লাইন দেখুন/লুকান">📏 মার্জিন</button>
+      <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
+      <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
+      <button id="btnFindReplace" class="tool-btn" title="খুঁজুন">🔍</button>
       <span id="avroPreview" class="avro-preview"></span>
     </div>
 
-    <div class="tool-group">
-      <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
-      <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট</button>
-      <button id="btnPageSetup" class="btn-setup">📐 পেজ সেটআপ</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="tool-group">
-      <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
-      <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
-      <button id="btnFindReplace" class="tool-btn" title="খুঁজুন ও বদলান">🔍</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="tool-group">
-      <select id="headingStyle" title="টেক্সট স্টাইল">
-        <option value="p" selected>Normal text</option>
+    <!-- সারি ২: ফন্ট, সাইজ ও কালার -->
+    <div class="ribbon-row">
+      <select id="headingStyle" title="স্টাইল">
+        <option value="p" selected>Normal</option>
         <option value="title">Title</option>
         <option value="subtitle">Subtitle</option>
-        <option value="h1">Heading 1</option>
-        <option value="h2">Heading 2</option>
-        <option value="h3">Heading 3</option>
+        <option value="h1">H1</option>
+        <option value="h2">H2</option>
+        <option value="h3">H3</option>
       </select>
 
       <select id="fontFamily" title="ফন্ট">
-        <option value="'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', sans-serif">অভ্র / বাংলা (Noto Sans)</option>
-        <option value="'Tiro Bangla', 'Noto Serif Bengali', serif">অভ্র / বাংলা (Tiro Bangla)</option>
-        <option value="'Hind Siliguri', sans-serif">অভ্র / বাংলা (Hind Siliguri)</option>
+        <option value="'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', sans-serif">অভ্র (Noto Sans)</option>
+        <option value="'Tiro Bangla', 'Noto Serif Bengali', serif">অভ্র (Tiro Bangla)</option>
+        <option value="'Hind Siliguri', sans-serif">অভ্র (Hind Siliguri)</option>
         <option value="'Times New Roman', 'Liberation Serif', Times, serif">Times New Roman</option>
         <option value="Arial, Helvetica, sans-serif">Arial</option>
         <option value="'Courier New', monospace">Courier New</option>
       </select>
 
-      <select id="fontSize" title="ফন্ট সাইজ">
+      <select id="fontSize" title="সাইজ">
+        <option value="9">9 pt</option>
         <option value="10">10 pt</option>
         <option value="11">11 pt</option>
         <option value="12" selected>12 pt</option>
@@ -106,55 +100,46 @@
         <option value="24">24 pt</option>
         <option value="28">28 pt</option>
         <option value="36">36 pt</option>
-        <option value="48">48 pt</option>
       </select>
 
       <select id="lineSpacing" title="লাইনের দূরত্ব">
-        <option value="1.15">লাইন: 1.15</option>
-        <option value="1.0">লাইন: 1.0</option>
-        <option value="1.5">লাইন: 1.5</option>
-        <option value="1.6" selected>লাইন: 1.6</option>
-        <option value="2.0">লাইন: 2.0</option>
+        <option value="1.0">1.0</option>
+        <option value="1.15">1.15</option>
+        <option value="1.5">1.5</option>
+        <option value="1.6" selected>1.6</option>
+        <option value="2.0">2.0</option>
       </select>
+
+      <label class="color-label" title="লেখার কালার"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
+      <label class="color-label" title="হাইলাইট"><span class="hl-badge">H</span><input type="color" id="highlightColor" value="#ffff00" /></label>
+      <label class="color-label" title="পেজ কালার"><span>পেজ</span><input type="color" id="pageColor" value="#ffffff" /></label>
     </div>
 
-    <div class="divider"></div>
-
-    <div class="tool-group">
+    <!-- সারি ৩: ফরম্যাট, এলাইনমেন্ট ও লিস্ট -->
+    <div class="ribbon-row">
       <button class="tool-btn" data-cmd="bold"><b>B</b></button>
       <button class="tool-btn" data-cmd="italic"><i>I</i></button>
       <button class="tool-btn" data-cmd="underline"><u>U</u></button>
       <button class="tool-btn" data-cmd="strikeThrough"><s>S</s></button>
       <button class="tool-btn" data-cmd="subscript">X₂</button>
       <button class="tool-btn" data-cmd="superscript">X²</button>
-      <button class="tool-btn" data-cmd="removeFormat">Tx</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="tool-group">
-      <label class="color-label"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
-      <label class="color-label"><span class="hl-badge">H</span><input type="color" id="highlightColor" value="#ffff00" /></label>
-      <label class="color-label"><span>পেজ</span><input type="color" id="pageColor" value="#ffffff" /></label>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="tool-group">
-      <button class="tool-btn" data-cmd="justifyLeft">⫷</button>
-      <button class="tool-btn" data-cmd="justifyCenter">≣</button>
-      <button class="tool-btn" data-cmd="justifyRight">⫸</button>
-      <button class="tool-btn" data-cmd="justifyFull">☰</button>
-      <button id="btnChecklist" class="tool-btn">☑️</button>
-      <button class="tool-btn" data-cmd="insertUnorderedList">•</button>
-      <button class="tool-btn" data-cmd="insertOrderedList">1.</button>
-      <button class="tool-btn" data-cmd="outdent">⇤</button>
-      <button class="tool-btn" data-cmd="indent">⇥</button>
+      <button class="tool-btn" data-cmd="removeFormat" title="Clear Format">Tx</button>
+      <span class="mini-sep"></span>
+      <button class="tool-btn" data-cmd="justifyLeft" title="বাম">⫷</button>
+      <button class="tool-btn" data-cmd="justifyCenter" title="মাঝে">≣</button>
+      <button class="tool-btn" data-cmd="justifyRight" title="ডান">⫸</button>
+      <button class="tool-btn" data-cmd="justifyFull" title="সমান">☰</button>
+      <span class="mini-sep"></span>
+      <button id="btnChecklist" class="tool-btn" title="চেকলিস্ট">☑️</button>
+      <button class="tool-btn" data-cmd="insertUnorderedList" title="বুলেট">•</button>
+      <button class="tool-btn" data-cmd="insertOrderedList" title="নম্বর">1.</button>
+      <button class="tool-btn" data-cmd="outdent" title="বামে সরান">⇤</button>
+      <button class="tool-btn" data-cmd="indent" title="ডানে সরান">⇥</button>
     </div>
   </section>
 
-  <!-- ছবি এডিট বার -->
-  <div id="imgToolbar" class="img-toolbar">
+  <!-- ছবি ও টেবিল এডিট করার ফ্লোটিং বার -->
+  <div id="imgToolbar" class="ctx-toolbar">
     <span>ছবি:</span>
     <button type="button" data-img-size="25%">25%</button>
     <button type="button" data-img-size="50%">50%</button>
@@ -163,40 +148,111 @@
     <button type="button" data-img-align="left">বাম</button>
     <button type="button" data-img-align="center">মাঝে</button>
     <button type="button" data-img-align="right">ডান</button>
-    <button type="button" id="btnImgDelete" class="img-del">মুছুন</button>
+    <button type="button" id="btnImgDelete" class="ctx-del">মুছুন</button>
   </div>
 
-  <!-- ডকুমেন্ট কাজের জায়গা -->
+  <div id="tableToolbar" class="ctx-toolbar">
+    <span>টেবিল:</span>
+    <button type="button" id="btnTblAddRow">+ সারি</button>
+    <button type="button" id="btnTblAddCol">+ কলাম</button>
+    <button type="button" id="btnTblDelRow">− সারি</button>
+    <button type="button" id="btnTblDelCol">− কলাম</button>
+    <button type="button" id="btnTblDel" class="ctx-del">টেবিল মুছুন</button>
+  </div>
+
+  <!-- কাজের জায়গা (বাম মার্জিন নোট + হেডার + মূল লেখা + ফুটার) -->
   <main id="workspace" class="workspace">
     <div id="pageZoomBox" class="page-zoom-box">
       <div id="pageScaler" class="page-scaler">
-        <div id="pageFrame" class="page size-a4 portrait">
-          <div id="pageHeader" class="page-hf page-header"></div>
+        <div id="pageFrame" class="page size-a4 portrait show-guides">
+          <!-- বাম মার্জিনের লেখা (মামলা নং / ধার্য্য তারিখ) -->
+          <div id="leftMarginNote" class="left-margin-note" contenteditable="true" spellcheck="false"></div>
+
+          <!-- সরাসরি এডিটযোগ্য হেডার -->
+          <div id="pageHeader" class="page-hf page-header" contenteditable="true" spellcheck="false"></div>
+
+          <!-- মূল লেখার অংশ -->
           <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
             <p>এখানে লেখা শুরু করুন...</p>
           </div>
+
+          <!-- সরাসরি এডিটযোগ্য ফুটার -->
           <div id="pageFooter" class="page-hf page-footer">
-            <span id="footerTextSpan"></span>
-            <span id="footerPageNumSpan"></span>
+            <span id="footerTextSpan" class="footer-editable" contenteditable="true" spellcheck="false"></span>
+            <span id="footerPageNumSpan" class="footer-pagenum"></span>
           </div>
         </div>
       </div>
     </div>
   </main>
 
-  <!-- নিচের স্ট্যাটাস বার + সবসময় দৃশ্যমান জুম কন্ট্রোল -->
+  <!-- নিচের স্ট্যাটাস বার + জুম কন্ট্রোল -->
   <footer class="status-bar">
     <div class="status-info">
       <span id="wordCount">শব্দ: ০</span>
       <span id="pageInfo">A4</span>
     </div>
     <div class="zoom-bar">
-      <button id="btnZoomOut" class="zoom-btn" title="ছোট করুন">−</button>
+      <button id="btnZoomOut" class="zoom-btn">−</button>
       <span id="zoomLabel" class="zoom-label">100%</span>
-      <button id="btnZoomIn" class="zoom-btn" title="বড় করুন">+</button>
-      <button id="btnZoomFit" class="zoom-btn" title="স্ক্রিনে ফিট করুন">ফিট</button>
+      <button id="btnZoomIn" class="zoom-btn">+</button>
+      <button id="btnZoomFit" class="zoom-btn">ফিট</button>
     </div>
   </footer>
+
+  <!-- 🎨 থিম মোডাল -->
+  <div id="themeModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🎨 অ্যাপের থিম পরিবর্তন</h3>
+        <button id="btnCloseTheme" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="theme-grid" id="themeGrid">
+          <button type="button" class="theme-card" data-theme="blue">
+            <span class="theme-dot" style="background:#185abd"></span>Classic Blue (নীল)
+          </button>
+          <button type="button" class="theme-card" data-theme="green">
+            <span class="theme-dot" style="background:#107c41"></span>Office Green (সবুজ)
+          </button>
+          <button type="button" class="theme-card" data-theme="purple">
+            <span class="theme-dot" style="background:#6d28d9"></span>Royal Purple (বেগুনি)
+          </button>
+          <button type="button" class="theme-card" data-theme="crimson">
+            <span class="theme-dot" style="background:#b91c1c"></span>Legal Crimson (লাল)
+          </button>
+          <button type="button" class="theme-card" data-theme="sepia">
+            <span class="theme-dot" style="background:#92400e"></span>Warm Sepia (ক্লাসিক)
+          </button>
+          <button type="button" class="theme-card" data-theme="dark">
+            <span class="theme-dot" style="background:#111827"></span>Dark Mode (ডার্ক)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⊞ সহজ টেবিল মোডাল (Visual Grid + Custom) -->
+  <div id="tableModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⊞ টেবিল যোগ করুন</h3>
+        <button id="btnCloseTableModal" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="insert-title">ছকে ট্যাপ করেই টেবিল বানান (<span id="gridDimLabel">0 × 0</span>):</div>
+        <div id="visualTableGrid" class="visual-table-grid"></div>
+        <div class="divider-h"></div>
+        <div class="insert-title">অথবা সংখ্যা লিখে দিন:</div>
+        <div class="inline-controls">
+          <input type="number" id="tblRows" min="1" max="30" value="3" />
+          <span>×</span>
+          <input type="number" id="tblCols" min="1" max="15" value="3" />
+          <button type="button" id="btnDoInsertTable" class="btn btn-apply">যোগ করুন</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 📂 ফাইল ম্যানেজার মোডাল -->
   <div id="docsModal" class="modal-overlay">
@@ -209,7 +265,7 @@
         <div class="inline-controls">
           <button type="button" id="btnNewDoc" class="btn btn-apply">+ নতুন ডকুমেন্ট</button>
           <label class="btn btn-insert file-btn">
-            📄 .docx / .txt ফাইল খুলুন
+            📄 .docx / .txt খুলুন
             <input type="file" id="importDocInput" accept=".docx,.txt,.html" hidden />
           </label>
         </div>
@@ -227,14 +283,8 @@
         <button id="btnCloseFind" class="modal-close">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="form-row">
-          <label>কী খুঁজতে চান?</label>
-          <input type="text" id="findInput" class="full-input" placeholder="শব্দ লিখুন..." />
-        </div>
-        <div class="form-row">
-          <label>কী দিয়ে বদলাবেন?</label>
-          <input type="text" id="replaceInput" class="full-input" placeholder="নতুন শব্দ..." />
-        </div>
+        <div class="form-row"><label>কী খুঁজতে চান?</label><input type="text" id="findInput" class="full-input" placeholder="শব্দ লিখুন..." /></div>
+        <div class="form-row"><label>কী দিয়ে বদলাবেন?</label><input type="text" id="replaceInput" class="full-input" placeholder="নতুন শব্দ..." /></div>
         <div class="inline-controls">
           <label class="chk-label"><input type="checkbox" id="findMatchCase" /> বড়/ছোট হাতের অক্ষর মিলান</label>
           <span id="findCountText" class="find-count"></span>
@@ -247,16 +297,42 @@
     </div>
   </div>
 
-  <!-- ➕ ইনসার্ট মোডাল -->
+  <!-- ➕ ইনসার্ট ও আর্ট মোডাল -->
   <div id="insertModal" class="modal-overlay">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3>➕ ডকুমেন্টে ইনসার্ট করুন</h3>
+        <h3>➕ ইনসার্ট ও ড্রয়িং / আর্ট</h3>
         <button id="btnCloseInsert" class="modal-close">&times;</button>
       </div>
       <div class="modal-body">
+        <!-- আর্ট ও স্বাক্ষর বোর্ড -->
         <div class="insert-section">
-          <div class="insert-title">🖼️ ছবি (Image)</div>
+          <div class="insert-title">🎨 আর্ট / স্বাক্ষর আঁকুন (Draw & Insert)</div>
+          <div class="art-tools">
+            <select id="artToolMode">
+              <option value="pen">✏️ কলম</option>
+              <option value="line">╱ লাইন</option>
+              <option value="rect">▭ বক্স</option>
+              <option value="circle">◯ বৃত্ত</option>
+              <option value="arrow">➔ তীর</option>
+            </select>
+            <select id="artBrushSize">
+              <option value="2">চিকন</option>
+              <option value="4" selected>মাঝারি</option>
+              <option value="8">মোটা</option>
+            </select>
+            <input type="color" id="artColor" value="#0f172a" title="আর্টের কালার" />
+          </div>
+          <canvas id="sigCanvas" class="sig-canvas" width="340" height="150"></canvas>
+          <div class="inline-controls">
+            <button type="button" id="btnSigClear" class="btn btn-cancel">মুছুন</button>
+            <button type="button" id="btnSigInsert" class="btn btn-apply">ডকুমেন্টে ইনসার্ট করুন</button>
+          </div>
+        </div>
+
+        <!-- ছবি -->
+        <div class="insert-section">
+          <div class="insert-title">🖼️ গ্যালারি থেকে ছবি</div>
           <div class="inline-controls">
             <select id="insertImgWidth">
               <option value="40%">ছোট (40%)</option>
@@ -264,31 +340,13 @@
               <option value="100%">পুরো পেজ (100%)</option>
             </select>
             <label class="btn btn-apply file-btn">
-              গ্যালারি / পিসি থেকে ছবি নিন
+              ছবি নির্বাচন করুন
               <input type="file" id="insertImgInput" accept="image/*" hidden />
             </label>
           </div>
         </div>
 
-        <div class="insert-section">
-          <div class="insert-title">✍️ ডিজিটাল স্বাক্ষর (Signature)</div>
-          <canvas id="sigCanvas" class="sig-canvas" width="320" height="110"></canvas>
-          <div class="inline-controls">
-            <button type="button" id="btnSigClear" class="btn btn-cancel">মুছুন</button>
-            <button type="button" id="btnSigInsert" class="btn btn-apply">স্বাক্ষর ইনসার্ট করুন</button>
-          </div>
-        </div>
-
-        <div class="insert-section">
-          <div class="insert-title">⊞ টেবিল (Table)</div>
-          <div class="inline-controls">
-            <input type="number" id="tblRows" min="1" max="30" value="3" />
-            <span>×</span>
-            <input type="number" id="tblCols" min="1" max="15" value="3" />
-            <button type="button" id="btnDoInsertTable" class="btn btn-apply">টেবিল যোগ করুন</button>
-          </div>
-        </div>
-
+        <!-- দ্রুত ইনসার্ট -->
         <div class="insert-section">
           <div class="insert-title">📄 পেজ ও অন্যান্য</div>
           <div class="quick-grid">
@@ -301,6 +359,7 @@
           </div>
         </div>
 
+        <!-- প্রতীক -->
         <div class="insert-section">
           <div class="insert-title">★ প্রতীক (Symbols)</div>
           <div class="symbol-grid" id="symbolGrid">
@@ -343,8 +402,9 @@
         <div class="form-row">
           <label>মার্জিন প্রিসেট (Margins)</label>
           <select id="modalMarginPreset">
-            <option value="normal">Normal (1 inch / 25.4 mm)</option>
-            <option value="narrow">Narrow (0.5 inch / 12.7 mm)</option>
+            <option value="normal">Normal (সবদিকে 25.4 mm / 1")</option>
+            <option value="legal">কোর্ট / মামলা মার্জিন (বাম 38 mm)</option>
+            <option value="narrow">Narrow (12.7 mm / 0.5")</option>
             <option value="moderate">Moderate (19 mm)</option>
             <option value="custom">কাস্টম</option>
           </select>
@@ -355,17 +415,14 @@
           <div><label>বামে (Left mm)</label><input type="number" id="marginLeft" min="0" max="80" step="0.5" value="25.4" /></div>
           <div><label>ডানে (Right mm)</label><input type="number" id="marginRight" min="0" max="80" step="0.5" value="25.4" /></div>
         </div>
-        <div class="form-row">
-          <label>হেডার লেখা (Header - ঐচ্ছিক)</label>
-          <input type="text" id="modalHeaderText" class="full-input" placeholder="যেমন: প্রতিষ্ঠানের নাম" />
-        </div>
-        <div class="form-row">
-          <label>ফুটার লেখা (Footer - ঐচ্ছিক)</label>
-          <input type="text" id="modalFooterText" class="full-input" placeholder="যেমন: গোপনীয় / ঠিকানা" />
-        </div>
+
+        <label class="chk-label">
+          <input type="checkbox" id="modalShowGuides" checked /> লেখার সময় মার্জিন লাইন দেখান (Show Margins)
+        </label>
         <label class="chk-label">
           <input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান (Page 1 of N)
         </label>
+
         <div class="form-row">
           <label>পেজের কালার (Page Color)</label>
           <div class="color-presets">
