@@ -1,6 +1,6 @@
 {
-  "appId": "com.banglaoffice.word",
-  "appName": "BanglaOffice Word",
+  "appId": "com.easyword.editor",
+  "appName": "EASY WORD EDITOR",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
