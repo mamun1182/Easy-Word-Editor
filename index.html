@@ -58,7 +58,7 @@
       <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
       <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট</button>
       <button id="btnQuickTable" class="btn-table">⊞ টেবিল</button>
-      <button id="btnStampMenu" class="btn-stamp" title="স্ট্যাম্প পেপারে লেখার জন্য ওপরের খালি জায়গা সেট করুন">📜 স্ট্যাম্প</button>
+      <button id="btnStampMenu" class="btn-stamp">📜 স্ট্যাম্প</button>
       <button id="btnPageSetup" class="btn-setup">📐 পেজ</button>
       <button id="btnToggleGuides" class="btn-guide active">📏 মার্জিন</button>
       <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
@@ -141,6 +141,27 @@
     </div>
   </section>
 
+  <!-- দাগ (Line) এডিট করার ফ্লোটিং বার -->
+  <div id="lineToolbar" class="ctx-toolbar">
+    <span>দাগ:</span>
+    <button type="button" id="btnLineSmaller">− ছোট</button>
+    <button type="button" id="btnLineBigger">+ বড়</button>
+    <button type="button" data-line-w="100%">পুরো</button>
+    <span class="mini-sep-dark"></span>
+    <button type="button" data-line-t="1" data-line-s="solid">চিকন</button>
+    <button type="button" data-line-t="2" data-line-s="solid">মাঝারি</button>
+    <button type="button" data-line-t="4" data-line-s="solid">মোটা</button>
+    <button type="button" data-line-t="4" data-line-s="double">ডাবল</button>
+    <label class="line-color-wrap" title="দাগের কালার">
+      <span>রঙ</span>
+      <input type="color" id="lineColorPicker" value="#000000" />
+    </label>
+    <button type="button" data-line-align="left">বাম</button>
+    <button type="button" data-line-align="center">মাঝে</button>
+    <button type="button" data-line-align="right">ডান</button>
+    <button type="button" id="btnLineDelete" class="ctx-del">✕ মুছুন</button>
+  </div>
+
   <!-- ছবি ও টেবিল এডিট বার -->
   <div id="imgToolbar" class="ctx-toolbar">
     <span>ছবি:</span>
@@ -151,7 +172,7 @@
     <button type="button" data-img-align="left">বাম</button>
     <button type="button" data-img-align="center">মাঝে</button>
     <button type="button" data-img-align="right">ডান</button>
-    <button type="button" id="btnImgDelete" class="ctx-del">মুছুন</button>
+    <button type="button" id="btnImgDelete" class="ctx-del">✕ মুছুন</button>
   </div>
 
   <div id="tableToolbar" class="ctx-toolbar">
@@ -160,7 +181,7 @@
     <button type="button" id="btnTblAddCol">+ কলাম</button>
     <button type="button" id="btnTblDelRow">− সারি</button>
     <button type="button" id="btnTblDelCol">− কলাম</button>
-    <button type="button" id="btnTblDel" class="ctx-del">টেবিল মুছুন</button>
+    <button type="button" id="btnTblDel" class="ctx-del">✕ মুছুন</button>
   </div>
 
   <!-- কাজের জায়গা -->
@@ -168,12 +189,10 @@
     <div id="pageZoomBox" class="page-zoom-box">
       <div id="pageScaler" class="page-scaler">
         <div id="pageFrame" class="page size-a4 portrait show-guides">
-          <!-- টেনে বাম মার্জিন ছোট-বড় করার হ্যান্ডেল -->
           <div id="leftMarginHandle" class="left-margin-handle" contenteditable="false" title="ডানে-বামে টেনে বাম মার্জিন ছোট-বড় করুন">
             <span class="handle-grip">⋮</span>
           </div>
 
-          <!-- স্ট্যাম্প পেপারের ওপরের সংরক্ষিত খালি জায়গা -->
           <div id="stampSpacer" class="stamp-spacer" contenteditable="false">
             <div class="stamp-ui">
               <span>📜 স্ট্যাম্পের খালি জায়গা: <strong id="stampSpaceLabel">95 mm</strong></span>
@@ -185,18 +204,11 @@
             </div>
           </div>
 
-          <!-- বাম মার্জিনে লেখার অংশ -->
           <div id="leftMarginNote" class="left-margin-note" contenteditable="true" spellcheck="false"></div>
-
-          <!-- হেডার -->
           <div id="pageHeader" class="page-hf page-header" contenteditable="true" spellcheck="false"></div>
-
-          <!-- মূল লেখার অংশ -->
           <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
             <p>এখানে লেখা শুরু করুন...</p>
           </div>
-
-          <!-- ফুটার -->
           <div id="pageFooter" class="page-hf page-footer">
             <span id="footerTextSpan" class="footer-editable" contenteditable="true" spellcheck="false"></span>
             <span id="footerPageNumSpan" class="footer-pagenum"></span>
@@ -230,9 +242,8 @@
         <label class="chk-label">
           <input type="checkbox" id="chkStampMode" /> স্ট্যাম্প পেপার মোড চালু করুন (ওপরে খালি জায়গা থাকবে)
         </label>
-
         <div class="form-row">
-          <label>স্ট্যাম্পের ধরন অনুযায়ী মাপ (Presets)</label>
+          <label>স্ট্যাম্পের ধরন অনুযায়ী মাপ</label>
           <select id="stampPresetSelect">
             <option value="95">নন-জুডিশিয়াল স্ট্যাম্প (95 mm / ~৩.৭৫")</option>
             <option value="102">বড় স্ট্যাম্প / হলফনামা (102 mm / ৪")</option>
@@ -240,13 +251,11 @@
             <option value="custom">কাস্টম (নিজে ঠিক করুন)</option>
           </select>
         </div>
-
         <div class="form-row">
           <label>স্ট্যাম্পের খালি জায়গা: <strong id="stampRangeLabel">95 mm</strong></label>
           <input type="range" id="stampHeightRange" min="40" max="150" step="1" value="95" />
           <input type="number" id="stampHeightInput" class="full-input" min="20" max="170" step="1" value="95" />
         </div>
-
         <label class="chk-label">
           <input type="checkbox" id="chkStampLegal" checked /> স্ট্যাম্পের জন্য পেজ সাইজ স্বয়ংক্রিয়ভাবে Legal দিন
         </label>
@@ -352,7 +361,7 @@
       </div>
       <div class="modal-body">
         <div class="insert-section">
-          <div class="insert-title">➖ নিচে দাগ / লাইন যোগ করুন</div>
+          <div class="insert-title">➖ দাগ / লাইন যোগ করুন (চিকন/মোটা ও রঙ পরে বদলানো যাবে)</div>
           <div class="quick-grid">
             <button type="button" id="btnInsShortLine" class="quick-btn">─ ছোট দাগ (বাদী/স্বাক্ষর)</button>
             <button type="button" id="btnInsMedLine" class="quick-btn">── মাঝারি দাগ (৫০%)</button>
@@ -466,14 +475,8 @@
           <div><label>বামে (Left mm)</label><input type="number" id="marginLeft" min="0" max="90" step="0.5" value="25.4" /></div>
           <div><label>ডানে (Right mm)</label><input type="number" id="marginRight" min="0" max="80" step="0.5" value="25.4" /></div>
         </div>
-
-        <label class="chk-label">
-          <input type="checkbox" id="modalShowGuides" checked /> লেখার সময় মার্জিন লাইন দেখান (Show Margins)
-        </label>
-        <label class="chk-label">
-          <input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান (Page 1 of N)
-        </label>
-
+        <label class="chk-label"><input type="checkbox" id="modalShowGuides" checked /> লেখার সময় মার্জিন লাইন দেখান (Show Margins)</label>
+        <label class="chk-label"><input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান (Page 1 of N)</label>
         <div class="form-row">
           <label>পেজের কালার (Page Color)</label>
           <div class="color-presets">
