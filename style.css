@@ -252,51 +252,19 @@ body {
 .exporting-pdf .footer-editable:empty::before,
 .exporting-pdf .left-margin-note:empty::before { content: "" !important; }
 
-/* ইন্টারঅ্যাক্টিভ দাগ (Line) */
-.doc-line-row {
-  display: block;
-  margin: 2px 0;
-  padding: 0;
-  user-select: none;
-}
+.doc-line-row { display: block; margin: 2px 0; padding: 0; user-select: none; }
 .doc-line-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 2px;
-  cursor: pointer;
-  max-width: 100%;
-  vertical-align: middle;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px;
+  cursor: pointer; max-width: 100%; vertical-align: middle;
 }
-.doc-line-bar {
-  flex: 1;
-  height: 2px;
-  border-bottom: 2px solid #000000;
-}
+.doc-line-bar { flex: 1; height: 2px; border-bottom: 2px solid #000000; }
 .line-inline-del {
-  display: none;
-  background: #dc2626;
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  width: 20px;
-  height: 20px;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 20px;
-  text-align: center;
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
+  display: none; background: #dc2626; color: #fff; border: none; border-radius: 50%;
+  width: 20px; height: 20px; font-size: 12px; font-weight: 800; line-height: 20px;
+  text-align: center; cursor: pointer; padding: 0; flex-shrink: 0;
 }
-.doc-line-wrap.selected-line {
-  background: rgba(59, 130, 246, 0.14);
-  outline: 1.5px dashed #2563eb;
-  border-radius: 4px;
-}
-.doc-line-wrap.selected-line .line-inline-del {
-  display: inline-block;
-}
+.doc-line-wrap.selected-line { background: rgba(59, 130, 246, 0.14); outline: 1.5px dashed #2563eb; border-radius: 4px; }
+.doc-line-wrap.selected-line .line-inline-del { display: inline-block; }
 .exporting-pdf .doc-line-wrap.selected-line { background: transparent !important; outline: none !important; }
 .exporting-pdf .line-inline-del { display: none !important; }
 
@@ -359,7 +327,6 @@ body.theme-dark .modal-header h3 { color: #93c5fd; }
 .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text); line-height: 1; }
 .modal-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 
-/* সেভ অপশন ও ফোল্ডার ট্যাব */
 .save-opt-btn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px;
@@ -370,9 +337,7 @@ body.theme-dark .modal-header h3 { color: #93c5fd; }
 .save-opt-btn.word-opt { border-color: #2563eb; background: rgba(37, 99, 235, 0.06); }
 .save-opt-btn.pdf-opt { border-color: #dc2626; background: rgba(220, 38, 38, 0.06); }
 
-.folder-tabs {
-  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
-}
+.folder-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .ftab {
   padding: 8px 4px; border: 1px solid var(--border); border-radius: 6px;
   background: var(--bg-card); color: var(--text); font-size: 12px; font-weight: 700;
