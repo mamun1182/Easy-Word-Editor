@@ -60,7 +60,7 @@
       <button id="btnQuickTable" class="btn-table">⊞ টেবিল</button>
       <button id="btnStampMenu" class="btn-stamp">📜 স্ট্যাম্প</button>
       <button id="btnPageSetup" class="btn-setup">📐 পেজ</button>
-      <button id="btnToggleGuides" class="btn-guide active">📏 মার্জিন</button>
+      <button id="btnToggleGuides" class="btn-guide active" title="রুলার ও মার্জিন লাইন দেখান/লুকান">📏 রুলার</button>
       <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
       <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
       <button id="btnFindReplace" class="tool-btn" title="খুঁজুন">🔍</button>
@@ -103,13 +103,7 @@
           <option value="36">36 pt</option>
         </select>
 
-        <select id="lineSpacing" title="লাইনের দূরত্ব">
-          <option value="1.0">1.0</option>
-          <option value="1.15">1.15</option>
-          <option value="1.35" selected>1.35</option>
-          <option value="1.5">1.5</option>
-          <option value="2.0">2.0</option>
-        </select>
+        <button id="btnSpacingModal" class="btn-spacing" title="লাইন ও প্যারাগ্রাফ স্পেসিং">↕️ স্পেসিং</button>
 
         <label class="color-label" title="লেখার কালার"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
         <label class="color-label" title="হাইলাইট"><span class="hl-badge">H</span><input type="color" id="highlightColor" value="#ffff00" /></label>
@@ -124,6 +118,7 @@
         <button class="tool-btn" data-cmd="strikeThrough"><s>S</s></button>
         <button class="tool-btn" data-cmd="subscript">X₂</button>
         <button class="tool-btn" data-cmd="superscript">X²</button>
+        <button id="btnChangeCase" class="tool-btn" title="বড়/ছোট হাতের অক্ষর (Aa)">Aa</button>
         <button class="tool-btn" data-cmd="removeFormat" title="Clear">Tx</button>
         <span class="mini-sep"></span>
         <button class="tool-btn" data-cmd="justifyLeft">⫷</button>
@@ -131,16 +126,15 @@
         <button class="tool-btn" data-cmd="justifyRight">⫸</button>
         <button class="tool-btn" data-cmd="justifyFull">☰</button>
         <span class="mini-sep"></span>
-        <button id="btnChecklist" class="tool-btn">☑️</button>
-        <button class="tool-btn" data-cmd="insertUnorderedList">•</button>
-        <button class="tool-btn" data-cmd="insertOrderedList">1.</button>
-        <button class="tool-btn" data-cmd="outdent">⇤</button>
-        <button class="tool-btn" data-cmd="indent">⇥</button>
+        <button id="btnListMenu" class="btn-listmenu" title="ক্রমিক নং (১. ২. ৩., ক. খ., 1. 2.) ও বুলেট">১. ক্রমিক ▾</button>
+        <button id="btnChecklist" class="tool-btn" title="চেকলিস্ট">☑️</button>
+        <button class="tool-btn" data-cmd="outdent" title="বামে সরান">⇤</button>
+        <button class="tool-btn" data-cmd="indent" title="ডানে সরান">⇥</button>
       </div>
     </div>
   </section>
 
-  <!-- দাগ (Line) এডিট বার -->
+  <!-- দাগ, ছবি ও টেবিল এডিট বার -->
   <div id="lineToolbar" class="ctx-toolbar">
     <span>দাগ:</span>
     <button type="button" id="btnLineSmaller">− ছোট</button>
@@ -161,7 +155,6 @@
     <button type="button" id="btnLineDelete" class="ctx-del">✕ মুছুন</button>
   </div>
 
-  <!-- ছবি ও টেবিল এডিট বার -->
   <div id="imgToolbar" class="ctx-toolbar">
     <span>ছবি:</span>
     <button type="button" data-img-size="25%">25%</button>
@@ -183,33 +176,62 @@
     <button type="button" id="btnTblDel" class="ctx-del">✕ মুছুন</button>
   </div>
 
+  <!-- কাজের জায়গা + MS Word রুলার -->
   <main id="workspace" class="workspace">
+    <div id="marginDragToast" class="margin-drag-toast"></div>
+
     <div id="pageZoomBox" class="page-zoom-box">
       <div id="pageScaler" class="page-scaler">
-        <div id="pageFrame" class="page size-a4 portrait show-guides">
-          <div id="leftMarginHandle" class="left-margin-handle" contenteditable="false" title="ডানে-বামে টেনে বাম মার্জিন ছোট-বড় করুন">
-            <span class="handle-grip">⋮</span>
+        <div id="rulerGrid" class="ruler-grid show-guides">
+          <!-- কোণার বক্স -->
+          <div id="rulerCorner" class="ruler-corner" title="একক পরিবর্তন (cm/in)">cm</div>
+
+          <!-- উপরের অনুভূমিক রুলার -->
+          <div id="topRuler" class="top-ruler">
+            <div id="topRulerMarginL" class="ruler-shade-h left"></div>
+            <div id="topRulerMarginR" class="ruler-shade-h right"></div>
+            <div id="topRulerTicks" class="ruler-ticks-h"></div>
+            <div id="rulerMarkerL" class="ruler-marker-h" data-drag="left" title="বাম মার্জিন টানুন">▼</div>
+            <div id="rulerMarkerR" class="ruler-marker-h right" data-drag="right" title="ডান মার্জিন টানুন">▼</div>
           </div>
 
-          <div id="stampSpacer" class="stamp-spacer" contenteditable="false">
-            <div class="stamp-ui">
-              <span>📜 স্ট্যাম্পের খালি জায়গা: <strong id="stampSpaceLabel">95 mm</strong></span>
-              <div class="stamp-adj-btns">
-                <button type="button" id="btnStampMinus">−5mm</button>
-                <button type="button" id="btnStampPlus">+5mm</button>
-                <button type="button" id="btnStampOff">বন্ধ</button>
+          <!-- বামের উল্লম্ব রুলার -->
+          <div id="leftRuler" class="left-ruler">
+            <div id="leftRulerMarginT" class="ruler-shade-v top"></div>
+            <div id="leftRulerMarginB" class="ruler-shade-v bottom"></div>
+            <div id="leftRulerTicks" class="ruler-ticks-v"></div>
+            <div id="rulerMarkerT" class="ruler-marker-v" data-drag="top" title="উপরের মার্জিন টানুন">▶</div>
+            <div id="rulerMarkerB" class="ruler-marker-v bottom" data-drag="bottom" title="নিচের মার্জিন টানুন">▶</div>
+          </div>
+
+          <!-- আসল কাগজ (Paper) -->
+          <div id="pageFrame" class="page size-a4 portrait show-guides">
+            <!-- ৪ দিকের সরাসরি টানার মার্জিন হ্যান্ডেল -->
+            <div class="margin-handle handle-left" data-drag="left" contenteditable="false"><span class="grip-v">⋮</span></div>
+            <div class="margin-handle handle-right" data-drag="right" contenteditable="false"><span class="grip-v">⋮</span></div>
+            <div class="margin-handle handle-top" data-drag="top" contenteditable="false"><span class="grip-h">⋯</span></div>
+            <div class="margin-handle handle-bottom" data-drag="bottom" contenteditable="false"><span class="grip-h">⋯</span></div>
+
+            <div id="stampSpacer" class="stamp-spacer" contenteditable="false">
+              <div class="stamp-ui">
+                <span>📜 স্ট্যাম্পের খালি জায়গা: <strong id="stampSpaceLabel">95 mm</strong></span>
+                <div class="stamp-adj-btns">
+                  <button type="button" id="btnStampMinus">−5mm</button>
+                  <button type="button" id="btnStampPlus">+5mm</button>
+                  <button type="button" id="btnStampOff">বন্ধ</button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div id="leftMarginNote" class="left-margin-note" contenteditable="true" spellcheck="false"></div>
-          <div id="pageHeader" class="page-hf page-header" contenteditable="true" spellcheck="false"></div>
-          <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
-            <p>এখানে লেখা শুরু করুন...</p>
-          </div>
-          <div id="pageFooter" class="page-hf page-footer">
-            <span id="footerTextSpan" class="footer-editable" contenteditable="true" spellcheck="false"></span>
-            <span id="footerPageNumSpan" class="footer-pagenum"></span>
+            <div id="leftMarginNote" class="left-margin-note" contenteditable="true" spellcheck="false"></div>
+            <div id="pageHeader" class="page-hf page-header" contenteditable="true" spellcheck="false"></div>
+            <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
+              <p>এখানে লেখা শুরু করুন...</p>
+            </div>
+            <div id="pageFooter" class="page-hf page-footer">
+              <span id="footerTextSpan" class="footer-editable" contenteditable="true" spellcheck="false"></span>
+              <span id="footerPageNumSpan" class="footer-pagenum"></span>
+            </div>
           </div>
         </div>
       </div>
@@ -228,6 +250,88 @@
       <button id="btnZoomFit" class="zoom-btn">ফিট</button>
     </div>
   </footer>
+
+  <!-- 🔢 ক্রমিক নং ও বুলেট মোডাল -->
+  <div id="listModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🔢 ক্রমিক নং ও বুলেট (MS Word)</h3>
+        <button id="btnCloseListModal" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="insert-title">ক্রমিক নং (Numbering Library):</div>
+        <div class="list-style-grid" id="numStyleGrid">
+          <button type="button" class="list-opt" data-kind="ol" data-style="bengali">১. ২. ৩.<small>বাংলা সংখ্যা</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="bengali-paren">১) ২) ৩)<small>বাংলা ব্র্যাকেট</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="bengali-alpha">ক. খ. গ.<small>বাংলা বর্ণ</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="decimal">1. 2. 3.<small>English</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="upper-alpha">A. B. C.<small>বড় অক্ষর</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="lower-alpha">a. b. c.<small>ছোট অক্ষর</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="upper-roman">I. II. III.<small>রোমান বড়</small></button>
+          <button type="button" class="list-opt" data-kind="ol" data-style="lower-roman">i. ii. iii.<small>রোমান ছোট</small></button>
+        </div>
+
+        <div class="insert-title">বুলেট (Bullets Library):</div>
+        <div class="list-style-grid" id="bulletStyleGrid">
+          <button type="button" class="list-opt" data-kind="ul" data-style="disc">• বুলেট<small>গোল ভরাট</small></button>
+          <button type="button" class="list-opt" data-kind="ul" data-style="circle">◦ বৃত্ত<small>খালি গোল</small></button>
+          <button type="button" class="list-opt" data-kind="ul" data-style="square">▪ বক্স<small>চারকোণা</small></button>
+          <button type="button" class="list-opt" data-kind="ul" data-style="arrow-bullet">➢ তীর<small>অ্যারো</small></button>
+          <button type="button" class="list-opt" data-kind="ul" data-style="check-bullet">✓ টিক<small>চেক মার্ক</small></button>
+          <button type="button" class="list-opt" data-kind="none" data-style="none">✕ বাতিল<small>লিস্ট সরান</small></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ↕️ লাইন ও প্যারাগ্রাফ স্পেসিং মোডাল -->
+  <div id="spacingModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>↕️ লাইন ও প্যারাগ্রাফ স্পেসিং</h3>
+        <button id="btnCloseSpacing" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>লাইন স্পেসিং (Line Spacing)</label>
+          <select id="spLineHeight">
+            <option value="1.0">1.0 (Single)</option>
+            <option value="1.15">1.15 (MS Word Default)</option>
+            <option value="1.25">1.25</option>
+            <option value="1.35">1.35</option>
+            <option value="1.5">1.5 Lines</option>
+            <option value="1.75">1.75</option>
+            <option value="2.0">2.0 (Double)</option>
+            <option value="2.5">2.5</option>
+            <option value="3.0">3.0</option>
+          </select>
+        </div>
+        <div class="margin-grid">
+          <div>
+            <label>আগের ফাঁকা (Before pt)</label>
+            <input type="number" id="spBefore" min="0" max="40" step="1" value="0" />
+          </div>
+          <div>
+            <label>পরের ফাঁকা (After pt)</label>
+            <input type="number" id="spAfter" min="0" max="40" step="1" value="0" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label>প্রথম লাইন ইন্ডেন্ট (First Line Indent)</label>
+          <select id="spIndent">
+            <option value="0">নেই (0 mm)</option>
+            <option value="12.7">০.৫ ইঞ্চি (12.7 mm)</option>
+            <option value="19">০.৭৫ ইঞ্চি (19 mm)</option>
+            <option value="25.4">১ ইঞ্চি (25.4 mm)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelSpacing" class="btn btn-cancel">বাতিল</button>
+        <button id="btnApplySpacing" class="btn btn-apply">প্রয়োগ করুন</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 💾 সেভ অপশন মোডাল -->
   <div id="saveModal" class="modal-overlay">
@@ -280,7 +384,6 @@
         </div>
 
         <div id="folderHint" class="folder-hint" style="display:none;"></div>
-
         <input type="text" id="docSearchInput" class="full-input" placeholder="🔍 ফাইল খুঁজুন..." />
         <div id="docsList" class="docs-list"></div>
       </div>
@@ -467,47 +570,75 @@
     </div>
   </div>
 
-  <!-- 📐 পেজ সেটআপ মোডাল -->
+  <!-- 📐 কম্পিউটারের (MS Word) মতো পেজ ও মার্জিন সেটআপ মোডাল -->
   <div id="pageSetupModal" class="modal-overlay">
-    <div class="modal-card">
+    <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3>📐 পেজ সেটআপ (Page Setup)</h3>
+        <h3>📐 পেজ ও মার্জিন সেটআপ (MS Word)</h3>
         <button id="btnCloseModal" class="modal-close">&times;</button>
       </div>
       <div class="modal-body">
+        <div class="inline-controls">
+          <div class="form-row" style="flex:1;">
+            <label>মাপের একক (Unit)</label>
+            <select id="marginUnitSelect">
+              <option value="mm" selected>মিলিমিটার (mm)</option>
+              <option value="in">ইঞ্চি (Inch)</option>
+              <option value="cm">সেন্টিমিটার (cm)</option>
+            </select>
+          </div>
+          <div class="form-row" style="flex:1;">
+            <label>ওরিয়েন্টেশন</label>
+            <select id="modalOrientation">
+              <option value="portrait">লম্বা (Portrait)</option>
+              <option value="landscape">আড়াআড়ি (Landscape)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>মার্জিন প্রিসেট (MS Word Margins)</label>
+          <select id="modalMarginPreset">
+            <option value="normal">Normal (সবদিকে 1" / 25.4mm)</option>
+            <option value="narrow">Narrow (সবদিকে 0.5" / 12.7mm)</option>
+            <option value="moderate">Moderate (উপর-নিচ 1", বাম-ডান 0.75")</option>
+            <option value="wide">Wide (উপর-নিচ 1", বাম-ডান 2")</option>
+            <option value="legal">কোর্ট / আরজি (উপর-নিচ 1", বাম 1.5", ডান 0.75")</option>
+            <option value="custom">Custom (নিজের মাপ)</option>
+          </select>
+        </div>
+
+        <div class="margin-grid">
+          <div><label>উপরে (Top)</label><input type="number" id="marginTop" step="0.05" value="25.4" /></div>
+          <div><label>নিচে (Bottom)</label><input type="number" id="marginBottom" step="0.05" value="25.4" /></div>
+          <div><label>বামে (Left)</label><input type="number" id="marginLeft" step="0.05" value="25.4" /></div>
+          <div><label>ডানে (Right)</label><input type="number" id="marginRight" step="0.05" value="25.4" /></div>
+        </div>
+
+        <div class="form-row">
+          <label>বাঁধাইয়ের বাড়তি মার্জিন (Gutter - বাম দিকে)</label>
+          <input type="number" id="marginGutter" min="0" step="0.05" value="0" />
+        </div>
+
         <div class="form-row">
           <label>পেজ সাইজ (Paper Size)</label>
           <select id="modalPageSize">
             <option value="a4">A4 (210 × 297 mm)</option>
             <option value="legal">Legal (8.5 × 14 inch)</option>
             <option value="letter">Letter (8.5 × 11 inch)</option>
+            <option value="foolscap">Foolscap (8.5 × 13 inch)</option>
+            <option value="custom">Custom Size (নিজের মাপ)</option>
           </select>
         </div>
-        <div class="form-row">
-          <label>ওরিয়েন্টেশন (Orientation)</label>
-          <select id="modalOrientation">
-            <option value="portrait">লম্বা (Portrait)</option>
-            <option value="landscape">আড়াআড়ি (Landscape)</option>
-          </select>
+
+        <div id="customPaperRow" class="margin-grid" style="display:none;">
+          <div><label>প্রস্থ (Width mm)</label><input type="number" id="customPageW" min="80" max="500" value="210" /></div>
+          <div><label>উচ্চতা (Height mm)</label><input type="number" id="customPageH" min="80" max="600" value="297" /></div>
         </div>
-        <div class="form-row">
-          <label>মার্জিন প্রিসেট (Margins)</label>
-          <select id="modalMarginPreset">
-            <option value="normal">Normal (সবদিকে 25.4 mm / 1")</option>
-            <option value="legal">কোর্ট / মামলা মার্জিন (বাম 38 mm)</option>
-            <option value="narrow">Narrow (12.7 mm / 0.5")</option>
-            <option value="moderate">Moderate (19 mm)</option>
-            <option value="custom">কাস্টম</option>
-          </select>
-        </div>
-        <div class="margin-grid">
-          <div><label>উপরে (Top mm)</label><input type="number" id="marginTop" min="0" max="80" step="0.5" value="25.4" /></div>
-          <div><label>নিচে (Bottom mm)</label><input type="number" id="marginBottom" min="0" max="80" step="0.5" value="25.4" /></div>
-          <div><label>বামে (Left mm)</label><input type="number" id="marginLeft" min="0" max="90" step="0.5" value="25.4" /></div>
-          <div><label>ডানে (Right mm)</label><input type="number" id="marginRight" min="0" max="80" step="0.5" value="25.4" /></div>
-        </div>
-        <label class="chk-label"><input type="checkbox" id="modalShowGuides" checked /> লেখার সময় মার্জিন লাইন দেখান</label>
+
+        <label class="chk-label"><input type="checkbox" id="modalShowGuides" checked /> রুলার ও মার্জিন লাইন দেখান (View Ruler)</label>
         <label class="chk-label"><input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান</label>
+
         <div class="form-row">
           <label>পেজের কালার (Page Color)</label>
           <div class="color-presets">
