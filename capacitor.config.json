@@ -1,0 +1,8 @@
+{
+  "appId": "com.banglaoffice.word",
+  "appName": "BanglaOffice Word",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
