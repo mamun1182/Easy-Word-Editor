@@ -159,11 +159,35 @@ jobs:
             }
           '
 
-      - name: Build Release APK
+      - name: Configure Google Maven Mirror & Build Release APK
         run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def rewriteRepo = { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                  def u = repo.url.toString()
+                  if (u.contains("repo.maven.apache.org") || u.contains("repo1.maven.org")) {
+                      repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+
+          gradle.settingsEvaluated { settings ->
+              settings.pluginManagement.repositories.all(rewriteRepo)
+              settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+          }
+
+          gradle.beforeProject { proj ->
+              proj.buildscript.repositories.all(rewriteRepo)
+              proj.repositories.all(rewriteRepo)
+          }
+          EOF
+
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon --max-workers=2
 
       - name: Align & Sign Official Release APK
         env:
