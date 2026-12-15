@@ -119,14 +119,17 @@ body {
 }
 .ribbon select { max-width: 118px; }
 .tool-btn { min-width: 24px; }
+.btn-history { font-weight: 700; font-size: 11px; padding: 0 6px; }
+.btn-history:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.btn-voice, .btn-insert, .btn-table, .btn-stamp, .btn-setup, .btn-guide, .btn-avro, .btn-tools-toggle, .btn-autohide, .btn-shortline, .btn-spacing, .btn-listmenu, .btn-fontmgr, .btn-multicolor {
+.btn-voice, .btn-insert, .btn-newpage, .btn-table, .btn-stamp, .btn-setup, .btn-guide, .btn-avro, .btn-tools-toggle, .btn-autohide, .btn-shortline, .btn-spacing, .btn-listmenu, .btn-fontmgr, .btn-multicolor {
   height: 26px; border-radius: 4px; padding: 0 6px; font-size: 11px;
   font-weight: 600; cursor: pointer; font-family: inherit;
 }
 
 .btn-voice { border: 1px solid #0284c7; background: #e0f2fe; color: #0369a1; }
 .btn-voice.listening { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+.btn-newpage { border: 1px solid #16a34a; background: #dcfce7; color: #166534; }
 .btn-insert { border: 1px solid #d97706; background: #fffbeb; color: #b45309; }
 .btn-table { border: 1px solid #0d9488; background: #f0fdfa; color: #0f766e; }
 .btn-stamp { border: 1px solid #9333ea; background: #faf5ff; color: #7e22ce; }
@@ -298,7 +301,7 @@ body {
 .grip-h { font-size: 12px; padding: 2px 7px; }
 .margin-handle.dragging .grip-v, .margin-handle.dragging .grip-h { background: #d97706; transform: scale(1.15); }
 
-/* ছবি টেনে ছোট-বড় করার ফ্লোটিং বক্স */
+/* ছবি ও শেপ টেনে ছোট-বড় করার ফ্লোটিং বক্স */
 .img-resize-overlay {
   display: none;
   position: absolute;
@@ -355,6 +358,52 @@ body {
 .doc-img-overlay-text.pos-top { top: 8%; }
 .doc-img-overlay-text.pos-center { top: 50%; transform: translateY(-50%); }
 .doc-img-overlay-text.pos-bottom { bottom: 8%; }
+
+/* ইনসার্ট করা শেপ কনটেইনার */
+.doc-shape-wrap {
+  display: block;
+  margin: 6px 0;
+  line-height: 0;
+}
+.doc-shape-box {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  cursor: pointer;
+  user-select: none;
+  line-height: 0;
+}
+.doc-shape-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.shape-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.shape-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.shape-opt svg { width: 26px; height: 26px; }
+.shape-opt:hover { border-color: var(--primary); background: rgba(24, 90, 189, 0.08); }
 
 .stamp-spacer { display: none; width: 100%; height: var(--stamp-h); flex-shrink: 0; position: relative; }
 .page.stamp-active .stamp-spacer {
@@ -443,11 +492,42 @@ body {
 .doc-checklist input[type="checkbox"] { margin-top: 4px; transform: scale(1.15); cursor: pointer; }
 .doc-checklist li.checked-item { text-decoration: line-through; color: #6b7280; }
 
+/* ভিজ্যুয়াল নতুন ব্ল্যাংক পেজ বিভাজক */
 .page-break {
-  border-top: 2px dashed #9ca3af; text-align: center; color: #6b7280;
-  font-size: 11px; margin: 14px 0; padding-top: 3px; user-select: none; page-break-after: always; break-after: page;
+  margin: 14px calc(-1 * var(--m-right)) 14px calc(-1 * var(--m-left));
+  padding: 4px 12px;
+  background: var(--bg-workspace);
+  border-top: 1.5px solid #94a3b8;
+  border-bottom: 1.5px solid #94a3b8;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  user-select: none;
+  page-break-after: always;
+  break-after: page;
 }
-.exporting-pdf .page-break { border: none !important; color: transparent !important; height: 0 !important; margin: 0 !important; padding: 0 !important; font-size: 0 !important; }
+.pb-del {
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+}
+.exporting-pdf .page-break {
+  border: none !important; background: transparent !important; color: transparent !important;
+  height: 0 !important; margin: 0 !important; padding: 0 !important; font-size: 0 !important; overflow: hidden !important;
+}
+.exporting-pdf .pb-del { display: none !important; }
 
 .status-bar {
   background: var(--bg-toolbar); border-top: 1px solid var(--border); padding: 4px 10px;
@@ -616,7 +696,7 @@ body.theme-dark .modal-header h3 { color: #93c5fd; }
 
 @media print {
   body { background: none; height: auto; overflow: visible; }
-  .top-bar, .ribbon, .status-bar, .modal-overlay, .ctx-toolbar, .margin-handle, .stamp-ui, .line-inline-del, .ruler-corner, .top-ruler, .left-ruler, .margin-drag-toast, .img-resize-overlay { display: none !important; }
+  .top-bar, .ribbon, .status-bar, .modal-overlay, .ctx-toolbar, .margin-handle, .stamp-ui, .line-inline-del, .pb-del, .ruler-corner, .top-ruler, .left-ruler, .margin-drag-toast, .img-resize-overlay { display: none !important; }
   .workspace { padding: 0; overflow: visible; }
   .page-zoom-box { width: auto !important; height: auto !important; }
   .page-scaler { transform: none !important; }
@@ -632,5 +712,8 @@ body.theme-dark .modal-header h3 { color: #93c5fd; }
   .page-editor, .page-header, .page-footer, .left-margin-note { border: none !important; background: transparent !important; }
   .page-header:empty, .page-footer.empty-footer { display: none !important; }
   .page-header:empty::before, .footer-editable:empty::before, .left-margin-note:empty::before { content: "" !important; }
-  .page-break { border: none !important; color: transparent !important; height: 0 !important; margin: 0 !important; padding: 0 !important; font-size: 0 !important; }
+  .page-break {
+    border: none !important; background: transparent !important; color: transparent !important;
+    height: 0 !important; margin: 0 !important; padding: 0 !important; font-size: 0 !important; overflow: hidden !important;
+  }
 }
