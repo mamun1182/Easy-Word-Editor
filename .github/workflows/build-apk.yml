@@ -27,7 +27,7 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Force App Name & Prepare Offline Web Bundle (www)
+      - name: Bundle Offline Libs & Built-in Bangla Fonts
         run: |
           cat << 'EOF' > capacitor.config.json
           {
@@ -40,12 +40,18 @@ jobs:
           }
           EOF
 
-          mkdir -p www/libs
+          mkdir -p www/libs www/fonts
           cp index.html style.css avro.js app.js www/
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js -o www/libs/html2pdf.bundle.min.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js -o www/libs/FileSaver.min.js
           curl -fsSL https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js -o www/libs/html-docx.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.1/mammoth.browser.min.js -o www/libs/mammoth.browser.min.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js -o www/libs/tesseract.min.js
+
+          curl -fsSL "https://raw.githubusercontent.com/hmoazzem/bangla-fonts/master/kalpurush.ttf" -o www/fonts/Kalpurush.ttf || true
+          curl -fsSL "https://raw.githubusercontent.com/hmoazzem/bangla-fonts/master/Nikosh.ttf" -o www/fonts/Nikosh.ttf || true
+          curl -fsSL "https://raw.githubusercontent.com/hmoazzem/bangla-fonts/master/SolaimanLipi_20-04-07.ttf" -o www/fonts/SolaimanLipi.ttf || true
+          curl -fsSL "https://raw.githubusercontent.com/hmoazzem/bangla-fonts/master/Siyamrupali.ttf" -o www/fonts/Siyamrupali.ttf || true
 
           node -e '
             const fs = require("fs");
@@ -54,6 +60,16 @@ jobs:
             html = html.replace("https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js", "libs/FileSaver.min.js");
             html = html.replace("https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js", "libs/html-docx.js");
             html = html.replace("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.13.1/mammoth.browser.min.js", "libs/mammoth.browser.min.js");
+            html = html.replace("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", "libs/tesseract.min.js");
+
+            let fontCss = "<style>\n";
+            [["Kalpurush","fonts/Kalpurush.ttf"],["Nikosh","fonts/Nikosh.ttf"],["SolaimanLipi","fonts/SolaimanLipi.ttf"],["Siyamrupali","fonts/Siyamrupali.ttf"]].forEach(([name, file]) => {
+              if (fs.existsSync("www/" + file) && fs.statSync("www/" + file).size > 10000) {
+                fontCss += `@font-face{font-family:"${name}";src:url("${file}");font-display:swap;}\n`;
+              }
+            });
+            fontCss += "</style>\n</head>";
+            html = html.replace("</head>", fontCss);
             fs.writeFileSync("www/index.html", html);
           '
 
@@ -89,10 +105,8 @@ jobs:
 
           cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_background.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
               <path android:fillColor="#185ABD" android:pathData="M0,0h108v108h-108z"/>
               <path android:fillColor="#104291" android:pathData="M0,62 L108,28 L108,108 L0,108 Z"/>
           </vector>
@@ -100,22 +114,14 @@ jobs:
 
           cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_foreground.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M34,24 L60,24 L72,36 L72,78 C72,80.2 70.2,82 68,82 L34,82 C31.8,82 30,80.2 30,78 L30,28 C30,25.8 31.8,24 34,24 Z"/>
-              <path android:fillColor="#BFD7FF"
-                  android:pathData="M60,24 L60,34 C60,35.1 60.9,36 62,36 L72,36 Z"/>
-              <path android:fillColor="#185ABD"
-                  android:pathData="M38,38 H53 V43 H43 V49 H51 V54 H43 V60 H54 V65 H38 Z"/>
-              <path android:fillColor="#185ABD"
-                  android:pathData="M38,70 H64 V73 H38 Z"/>
-              <path android:fillColor="#185ABD"
-                  android:pathData="M38,75.5 H57 V78 H38 Z"/>
-              <path android:fillColor="#F59E0B"
-                  android:pathData="M66,54 L79,41 C80.5,39.5 82.5,39.5 84,41 C85.5,42.5 85.5,44.5 84,46 L71,59 L63,62 Z"/>
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M34,24 L60,24 L72,36 L72,78 C72,80.2 70.2,82 68,82 L34,82 C31.8,82 30,80.2 30,78 L30,28 C30,25.8 31.8,24 34,24 Z"/>
+              <path android:fillColor="#BFD7FF" android:pathData="M60,24 L60,34 C60,35.1 60.9,36 62,36 L72,36 Z"/>
+              <path android:fillColor="#185ABD" android:pathData="M38,38 H53 V43 H43 V49 H51 V54 H43 V60 H54 V65 H38 Z"/>
+              <path android:fillColor="#185ABD" android:pathData="M38,70 H64 V73 H38 Z"/>
+              <path android:fillColor="#185ABD" android:pathData="M38,75.5 H57 V78 H38 Z"/>
+              <path android:fillColor="#F59E0B" android:pathData="M66,54 L79,41 C80.5,39.5 82.5,39.5 84,41 C85.5,42.5 85.5,44.5 84,46 L71,59 L63,62 Z"/>
           </vector>
           EOF
 
@@ -126,7 +132,6 @@ jobs:
               <foreground android:drawable="@drawable/ic_launcher_foreground"/>
           </adaptive-icon>
           EOF
-
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
           mkdir -p android/app/src/main/java/com/easyword/editor
@@ -177,8 +182,7 @@ jobs:
                           if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
                               ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                               if (matches != null && !matches.isEmpty() && getBridge() != null && getBridge().getWebView() != null) {
-                                  String text = matches.get(0);
-                                  String js = "window.onNativeVoiceResult && window.onNativeVoiceResult(" + JSONObject.quote(text) + ");";
+                                  String js = "window.onNativeVoiceResult && window.onNativeVoiceResult(" + JSONObject.quote(matches.get(0)) + ");";
                                   WebView wv = getBridge().getWebView();
                                   wv.post(() -> wv.evaluateJavascript(js, null));
                               }
@@ -190,9 +194,9 @@ jobs:
               @Override
               public void onStart() {
                   super.onStart();
-                  if (!bridgeInjected && this.getBridge() != null && this.getBridge().getWebView() != null) {
-                      WebView webView = this.getBridge().getWebView();
-                      webView.addJavascriptInterface(new AndroidOfficeBridge(this, webView), "AndroidOffice");
+                  if (!bridgeInjected && getBridge() != null && getBridge().getWebView() != null) {
+                      WebView wv = getBridge().getWebView();
+                      wv.addJavascriptInterface(new AndroidOfficeBridge(this, wv), "AndroidOffice");
                       bridgeInjected = true;
                   }
               }
@@ -206,7 +210,7 @@ jobs:
                           intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "কথা বলুন...");
                           voiceLauncher.launch(intent);
                       } catch (Exception e) {
-                          Toast.makeText(this, "এই ডিভাইসে Voice Typing সাপোর্ট নেই", Toast.LENGTH_SHORT).show();
+                          Toast.makeText(this, "Voice Typing সাপোর্ট নেই", Toast.LENGTH_SHORT).show();
                       }
                   });
               }
@@ -216,162 +220,107 @@ jobs:
                   private final WebView webView;
 
                   public AndroidOfficeBridge(MainActivity activity, WebView webView) {
-                      this.activity = activity;
-                      this.webView = webView;
+                      this.activity = activity; this.webView = webView;
                   }
 
-                  private String safeFolder(String subFolder) {
-                      if ("PDF".equals(subFolder)) return "PDF";
-                      if ("Word".equals(subFolder)) return "Word";
-                      return "Other";
+                  private String safeFolder(String s) {
+                      return "PDF".equals(s) ? "PDF" : ("Word".equals(s) ? "Word" : "Other");
                   }
 
-                  private File getPrivateDir(String subFolder) {
-                      File dir = new File(activity.getFilesDir(), "exports/" + safeFolder(subFolder));
-                      if (!dir.exists()) dir.mkdirs();
-                      return dir;
+                  private File getPrivateDir(String sub) {
+                      File d = new File(activity.getFilesDir(), "exports/" + safeFolder(sub));
+                      if (!d.exists()) d.mkdirs();
+                      return d;
                   }
 
                   @JavascriptInterface
-                  public void startVoiceTyping(String lang) {
-                      activity.launchVoice(lang);
-                  }
+                  public void startVoiceTyping(String lang) { activity.launchVoice(lang); }
 
                   @JavascriptInterface
-                  public String saveToDownloads(String base64Data, String fileName, String mimeType, String subFolder) {
+                  public String saveToDownloads(String b64, String fileName, String mimeType, String subFolder) {
                       try {
                           String folder = safeFolder(subFolder);
-                          byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
-
-                          File privateFile = new File(getPrivateDir(folder), fileName);
-                          try (FileOutputStream pfos = new FileOutputStream(privateFile)) {
-                              pfos.write(bytes);
-                              pfos.flush();
+                          byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                          try (FileOutputStream pf = new FileOutputStream(new File(getPrivateDir(folder), fileName))) {
+                              pf.write(bytes); pf.flush();
                           }
-
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                              ContentValues values = new ContentValues();
-                              values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-                              values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + folder);
-
-                              ContentResolver resolver = activity.getContentResolver();
-                              Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                              if (uri != null) {
-                                  try (OutputStream os = resolver.openOutputStream(uri)) {
-                                      os.write(bytes);
-                                      os.flush();
-                                  }
-                              }
+                              ContentValues v = new ContentValues();
+                              v.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                              v.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                              v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + folder);
+                              ContentResolver r = activity.getContentResolver();
+                              Uri uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                              if (uri != null) try (OutputStream os = r.openOutputStream(uri)) { os.write(bytes); os.flush(); }
                           } else {
                               File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "EasyWordEditor/" + folder);
                               if (!dir.exists()) dir.mkdirs();
-                              File pubFile = new File(dir, fileName);
-                              try (FileOutputStream fos = new FileOutputStream(pubFile)) {
-                                  fos.write(bytes);
-                                  fos.flush();
-                              }
+                              try (FileOutputStream fos = new FileOutputStream(new File(dir, fileName))) { fos.write(bytes); fos.flush(); }
                           }
-
-                          activity.runOnUiThread(() ->
-                              Toast.makeText(activity, "My Files > Downloads/EasyWordEditor/" + folder + " ফোল্ডারে সেভ হয়েছে!", Toast.LENGTH_LONG).show()
-                          );
+                          activity.runOnUiThread(() -> Toast.makeText(activity, "My Files > Downloads/EasyWordEditor/" + folder + " ফোল্ডারে সেভ হয়েছে!", Toast.LENGTH_LONG).show());
                           return "OK";
-                      } catch (Exception e) {
-                          return "ERR:" + e.getMessage();
-                      }
+                      } catch (Exception e) { return "ERR:" + e.getMessage(); }
                   }
 
                   @JavascriptInterface
                   public String listExports(String subFolder) {
                       try {
-                          File dir = getPrivateDir(subFolder);
-                          File[] files = dir.listFiles();
+                          File[] files = getPrivateDir(subFolder).listFiles();
                           JSONArray arr = new JSONArray();
                           if (files != null) {
                               Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-                              for (File f : files) {
-                                  if (f.isFile()) {
-                                      JSONObject obj = new JSONObject();
-                                      obj.put("name", f.getName());
-                                      obj.put("size", f.length());
-                                      obj.put("modified", f.lastModified());
-                                      arr.put(obj);
-                                  }
+                              for (File f : files) if (f.isFile()) {
+                                  JSONObject o = new JSONObject(); o.put("name", f.getName()); o.put("size", f.length()); o.put("modified", f.lastModified()); arr.put(o);
                               }
                           }
                           return arr.toString();
-                      } catch (Exception e) {
-                          return "[]";
-                      }
+                      } catch (Exception e) { return "[]"; }
                   }
 
                   @JavascriptInterface
-                  public void openExport(String subFolder, String fileName, String mimeType) {
+                  public void openExport(String sub, String name, String mime) {
                       activity.runOnUiThread(() -> {
                           try {
-                              File f = new File(getPrivateDir(subFolder), fileName);
-                              if (!f.exists()) return;
+                              File f = new File(getPrivateDir(sub), name); if (!f.exists()) return;
                               Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", f);
-                              Intent intent = new Intent(Intent.ACTION_VIEW);
-                              intent.setDataAndType(uri, mimeType);
-                              intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                              activity.startActivity(Intent.createChooser(intent, "ফাইল খুলুন"));
-                          } catch (Exception e) {
-                              Toast.makeText(activity, "এই ফাইল খোলার অ্যাপ ফোনে নেই", Toast.LENGTH_SHORT).show();
-                          }
+                              Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              activity.startActivity(Intent.createChooser(i, "ফাইল খুলুন"));
+                          } catch (Exception e) { Toast.makeText(activity, "এই ফাইল খোলার অ্যাপ ফোনে নেই", Toast.LENGTH_SHORT).show(); }
                       });
                   }
 
                   @JavascriptInterface
-                  public void shareExport(String subFolder, String fileName, String mimeType) {
+                  public void shareExport(String sub, String name, String mime) {
                       activity.runOnUiThread(() -> {
                           try {
-                              File f = new File(getPrivateDir(subFolder), fileName);
-                              if (!f.exists()) return;
+                              File f = new File(getPrivateDir(sub), name); if (!f.exists()) return;
                               Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", f);
-                              Intent intent = new Intent(Intent.ACTION_SEND);
-                              intent.setType(mimeType);
-                              intent.putExtra(Intent.EXTRA_STREAM, uri);
-                              intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                              activity.startActivity(Intent.createChooser(intent, "শেয়ার করুন"));
-                          } catch (Exception e) {
-                              Toast.makeText(activity, "শেয়ার করা যায়নি", Toast.LENGTH_SHORT).show();
-                          }
+                              Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              activity.startActivity(Intent.createChooser(i, "শেয়ার করুন"));
+                          } catch (Exception e) { Toast.makeText(activity, "শেয়ার করা যায়নি", Toast.LENGTH_SHORT).show(); }
                       });
                   }
 
                   @JavascriptInterface
-                  public String readExportBase64(String subFolder, String fileName) {
+                  public String readExportBase64(String sub, String name) {
                       try {
-                          File f = new File(getPrivateDir(subFolder), fileName);
-                          if (!f.exists()) return "";
+                          File f = new File(getPrivateDir(sub), name); if (!f.exists()) return "";
                           byte[] buf = new byte[(int) f.length()];
-                          try (FileInputStream fis = new FileInputStream(f)) {
-                              fis.read(buf);
-                          }
+                          try (FileInputStream fis = new FileInputStream(f)) { fis.read(buf); }
                           return Base64.encodeToString(buf, Base64.NO_WRAP);
-                      } catch (Exception e) {
-                          return "";
-                      }
+                      } catch (Exception e) { return ""; }
                   }
 
                   @JavascriptInterface
-                  public void deleteExport(String subFolder, String fileName) {
-                      try {
-                          File f = new File(getPrivateDir(subFolder), fileName);
-                          if (f.exists()) f.delete();
-                      } catch (Exception ignored) {}
+                  public void deleteExport(String sub, String name) {
+                      try { File f = new File(getPrivateDir(sub), name); if (f.exists()) f.delete(); } catch (Exception ignored) {}
                   }
 
                   @JavascriptInterface
                   public void printDocument(String jobName) {
                       activity.runOnUiThread(() -> {
-                          PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
-                          if (printManager != null) {
-                              PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(jobName);
-                              printManager.print(jobName, adapter, new PrintAttributes.Builder().build());
-                          }
+                          PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                          if (pm != null) pm.print(jobName, webView.createPrintDocumentAdapter(jobName), new PrintAttributes.Builder().build());
                       });
                   }
               }
@@ -383,10 +332,7 @@ jobs:
             const p = "android/app/src/main/AndroidManifest.xml";
             let m = fs.readFileSync(p, "utf8");
             if (!m.includes("WRITE_EXTERNAL_STORAGE")) {
-              m = m.replace(
-                "<application",
-                "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"28\" />\n    <application"
-              );
+              m = m.replace("<application", "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"28\" />\n    <application");
               fs.writeFileSync(p, m);
             }
           '
@@ -396,7 +342,6 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
           import org.gradle.api.artifacts.repositories.MavenArtifactRepository
-
           def rewriteRepo = { repo ->
               if (repo instanceof MavenArtifactRepository) {
                   def u = repo.url.toString()
@@ -405,21 +350,11 @@ jobs:
                   }
               }
           }
-
-          gradle.settingsEvaluated { settings ->
-              settings.pluginManagement.repositories.all(rewriteRepo)
-              settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
-          }
-
-          gradle.beforeProject { proj ->
-              proj.buildscript.repositories.all(rewriteRepo)
-              proj.repositories.all(rewriteRepo)
-          }
+          gradle.settingsEvaluated { s -> s.pluginManagement.repositories.all(rewriteRepo); s.dependencyResolutionManagement.repositories.all(rewriteRepo) }
+          gradle.beforeProject { p -> p.buildscript.repositories.all(rewriteRepo); p.repositories.all(rewriteRepo) }
           EOF
 
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --max-workers=2
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --max-workers=2
 
       - name: Align & Sign Official Release APK
         env:
@@ -430,33 +365,16 @@ jobs:
         run: |
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           APK_IN="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          if [ ! -f "$APK_IN" ]; then
-            APK_IN="android/app/build/outputs/apk/release/app-release.apk"
-          fi
-
+          [ ! -f "$APK_IN" ] && APK_IN="android/app/build/outputs/apk/release/app-release.apk"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            KS_PASS="$KEYSTORE_PASS"
-            ALIAS="$KEY_ALIAS"
-            K_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
+            KS_PASS="$KEYSTORE_PASS"; ALIAS="$KEY_ALIAS"; K_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
           else
-            KS_PASS="EasyWord@2026"
-            ALIAS="easyword"
-            K_PASS="EasyWord@2026"
-            keytool -genkeypair -v -keystore release.keystore -alias "$ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KS_PASS" -keypass "$K_PASS" \
-              -dname "CN=EASY WORD EDITOR, OU=Office, O=EasyWord, L=Dhaka, C=BD"
+            KS_PASS="EasyWord@2026"; ALIAS="easyword"; K_PASS="EasyWord@2026"
+            keytool -genkeypair -v -keystore release.keystore -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$K_PASS" -dname "CN=EASY WORD EDITOR, OU=Office, O=EasyWord, L=Dhaka, C=BD"
           fi
-
           "$BUILD_TOOLS/zipalign" -f -v 4 "$APK_IN" EasyWord-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks release.keystore \
-            --ks-pass "pass:$KS_PASS" \
-            --ks-key-alias "$ALIAS" \
-            --key-pass "pass:$K_PASS" \
-            --out Easy-Word-Editor-Release.apk \
-            EasyWord-aligned.apk
-
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass "pass:$KS_PASS" --ks-key-alias "$ALIAS" --key-pass "pass:$K_PASS" --out Easy-Word-Editor-Release.apk EasyWord-aligned.apk
           "$BUILD_TOOLS/apksigner" verify Easy-Word-Editor-Release.apk
 
       - name: Upload Official APK Artifact
