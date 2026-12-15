@@ -58,13 +58,14 @@
         <span class="avro-dot"></span><strong id="avroStateText">বাংলা</strong>
       </button>
       <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
+      <button id="btnNewPageMenu" class="btn-newpage" title="নতুন পেজ বা ব্ল্যাংক ডকুমেন্ট">📄 +পেজ</button>
       <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট</button>
       <button id="btnQuickTable" class="btn-table">⊞ টেবিল</button>
       <button id="btnStampMenu" class="btn-stamp">📜 স্ট্যাম্প</button>
       <button id="btnPageSetup" class="btn-setup">📐 পেজ</button>
       <button id="btnToggleGuides" class="btn-guide active" title="রুলার ও মার্জিন লাইন">📏 রুলার</button>
-      <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
-      <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
+      <button id="btnUndo" class="tool-btn btn-history" title="আনডু (Undo)">↩️ আনডু</button>
+      <button id="btnRedo" class="tool-btn btn-history" title="রিডু (Redo)">↪️ রিডু</button>
       <button id="btnFindReplace" class="tool-btn" title="খুঁজুন">🔍</button>
       <button id="btnToggleTools" class="btn-tools-toggle">🔼 টুলস</button>
       <button id="btnAutoHide" class="btn-autohide">⚡ অটো</button>
@@ -155,7 +156,7 @@
     </div>
   </section>
 
-  <!-- দাগ, ছবি ও টেবিল এডিট বার -->
+  <!-- দাগ, ছবি, শেপ ও টেবিল এডিট বার -->
   <div id="lineToolbar" class="ctx-toolbar">
     <span>দাগ:</span>
     <button type="button" id="btnLineSmaller">− ছোট</button>
@@ -186,6 +187,23 @@
     <button type="button" data-img-align="center">মাঝে</button>
     <button type="button" data-img-align="right">ডান</button>
     <button type="button" id="btnImgDelete" class="ctx-del">✕ মুছুন</button>
+  </div>
+
+  <div id="shapeToolbar" class="ctx-toolbar">
+    <span>শেপ:</span>
+    <button type="button" id="btnShapeSmaller">− ছোট</button>
+    <button type="button" id="btnShapeBigger">+ বড়</button>
+    <label class="line-color-wrap" title="বর্ডার রঙ">
+      <span>বর্ডার</span><input type="color" id="shapeStrokePicker" value="#0f172a" />
+    </label>
+    <label class="line-color-wrap" title="ভেতরের রঙ">
+      <span>ভেতর</span><input type="color" id="shapeFillPicker" value="#dbeafe" />
+    </label>
+    <button type="button" id="btnShapeNoFill">খালি</button>
+    <button type="button" data-shape-align="left">বাম</button>
+    <button type="button" data-shape-align="center">মাঝে</button>
+    <button type="button" data-shape-align="right">ডান</button>
+    <button type="button" id="btnShapeDelete" class="ctx-del">✕ মুছুন</button>
   </div>
 
   <div id="tableToolbar" class="ctx-toolbar">
@@ -228,9 +246,9 @@
             <div class="margin-handle handle-top" data-drag="top" contenteditable="false"><span class="grip-h">⋯</span></div>
             <div class="margin-handle handle-bottom" data-drag="bottom" contenteditable="false"><span class="grip-h">⋯</span></div>
 
-            <!-- ছবি টেনে ছোট-বড় করার ফ্লোটিং বক্স -->
+            <!-- ছবি ও শেপ টেনে ছোট-বড় করার ফ্লোটিং বক্স -->
             <div id="imgResizeOverlay" class="img-resize-overlay" contenteditable="false">
-              <div id="imgResizeHandle" class="img-resize-handle" title="টেনে ছবি ছোট-বড় করুন">⤡</div>
+              <div id="imgResizeHandle" class="img-resize-handle" title="টেনে ছোট-বড় করুন">⤡</div>
             </div>
 
             <div id="stampSpacer" class="stamp-spacer" contenteditable="false">
@@ -271,6 +289,26 @@
       <button id="btnZoomFit" class="zoom-btn">ফিট</button>
     </div>
   </footer>
+
+  <!-- 📄 নতুন পেজ / ব্ল্যাংক পেজ মোডাল -->
+  <div id="newPageModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>📄 নতুন পেজ / ব্ল্যাংক ডকুমেন্ট</h3>
+        <button id="btnCloseNewPage" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <button type="button" id="btnAddBlankPageAfter" class="save-opt-btn word-opt">
+          <strong>➕ এই ফাইলেই পরের নতুন ব্ল্যাংক পেজ নিন</strong>
+          <small>বর্তমান পেজের নিচে নতুন পেজ (Page 2, 3...) খুলে সাথে সাথে টাইপ করুন</small>
+        </button>
+        <button type="button" id="btnOpenFreshBlankDoc" class="save-opt-btn">
+          <strong>📄 একদম নতুন ব্ল্যাংক ডকুমেন্ট খুলুন</strong>
+          <small>আগের লেখা অটো-সেভ রেখে নতুন খালি পেজ ওপেন হবে</small>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- 🌈 মাল্টি-কালার (সব রঙ) টাইপিং মোডাল -->
   <div id="multiColorModal" class="modal-overlay">
@@ -700,10 +738,85 @@
   <div id="insertModal" class="modal-overlay">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3>➕ ইনসার্ট ও ড্রয়িং / আর্ট</h3>
+        <h3>➕ ইনসার্ট, শেপ ও আর্ট</h3>
         <button id="btnCloseInsert" class="modal-close">&times;</button>
       </div>
       <div class="modal-body">
+        <div class="insert-section">
+          <div class="insert-title">🔷 শেপ ও জ্যামিতিক সিম্বল (টেনে ছোট-বড় করা যাবে)</div>
+          <div class="inline-controls">
+            <label class="color-label"><span>বর্ডার</span><input type="color" id="shapePresetStroke" value="#0f172a" /></label>
+            <label class="color-label"><span>ভেতর</span><input type="color" id="shapePresetFill" value="#dbeafe" /></label>
+            <label class="chk-label"><input type="checkbox" id="chkShapeTransparent" checked /> ভেতরে খালি রাখুন</label>
+          </div>
+          <div class="shape-grid" id="shapeGrid">
+            <button type="button" class="shape-opt" data-shape="circle">
+              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>বৃত্ত</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="oval">
+              <svg viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="17" ry="11" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>ডিম্বাকৃতি</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="triangle">
+              <svg viewBox="0 0 40 40"><polygon points="20,5 36,34 4,34" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>ত্রিভুজ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="right-triangle">
+              <svg viewBox="0 0 40 40"><polygon points="7,6 7,34 35,34" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>সমকোণী ত্রিভুজ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="rect">
+              <svg viewBox="0 0 40 40"><rect x="4" y="10" width="32" height="20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>চতুর্ভুজ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="square">
+              <svg viewBox="0 0 40 40"><rect x="7" y="7" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>বর্গ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="diamond">
+              <svg viewBox="0 0 40 40"><polygon points="20,4 36,20 20,36 4,20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>রম্বস</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="pentagon">
+              <svg viewBox="0 0 40 40"><polygon points="20,4 36,16 30,35 10,35 4,16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>পঞ্চভুজ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="hexagon">
+              <svg viewBox="0 0 40 40"><polygon points="11,6 29,6 37,20 29,34 11,34 3,20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+              <span>ষড়ভুজ</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="star">
+              <svg viewBox="0 0 40 40"><polygon points="20,4 24.5,14.5 36,15.5 27,23 30,35 20,28.5 10,35 13,23 4,15.5 15.5,14.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+              <span>তারা</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="arrow-right">
+              <svg viewBox="0 0 40 40"><polygon points="4,15 23,15 23,8 37,20 23,32 23,25 4,25" fill="none" stroke="currentColor" stroke-width="2.3"/></svg>
+              <span>ডান তীর</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="arrow-left">
+              <svg viewBox="0 0 40 40"><polygon points="36,15 17,15 17,8 3,20 17,32 17,25 36,25" fill="none" stroke="currentColor" stroke-width="2.3"/></svg>
+              <span>বাম তীর</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="arrow-both">
+              <svg viewBox="0 0 40 40"><polygon points="3,20 12,10 12,16 28,16 28,10 37,20 28,30 28,24 12,24 12,30" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+              <span>দুইমুখী তীর</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="heart">
+              <svg viewBox="0 0 40 40"><path d="M20 35 C20 35 5 24 5 14 C5 8.5 9.5 5 14 5 C17 5 19.2 6.8 20 9 C20.8 6.8 23 5 26 5 C30.5 5 35 8.5 35 14 C35 24 20 35 20 35 Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+              <span>হৃদয়</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="check-badge">
+              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2.3"/><polyline points="13,20 18,26 28,14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+              <span>টিক চিহ্ন</span>
+            </button>
+            <button type="button" class="shape-opt" data-shape="line">
+              <svg viewBox="0 0 40 40"><line x1="4" y1="20" x2="36" y2="20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
+              <span>সরলরেখা</span>
+            </button>
+          </div>
+        </div>
+
         <div class="insert-section">
           <div class="insert-title">🖼️ ছবি ও ছবির লেখা তোলা (OCR)</div>
           <div class="inline-controls">
@@ -754,7 +867,7 @@
         <div class="insert-section">
           <div class="insert-title">📄 পেজ ও অন্যান্য</div>
           <div class="quick-grid">
-            <button type="button" id="btnInsPageBreak" class="quick-btn">📄 পেজ ব্রেক</button>
+            <button type="button" id="btnInsPageBreak" class="quick-btn">📄 নতুন ব্ল্যাংক পেজ</button>
             <button type="button" id="btnInsBox" class="quick-btn">📦 নোটিশ বক্স</button>
             <button type="button" id="btnInsBnDate" class="quick-btn">📅 বাংলা তারিখ</button>
             <button type="button" id="btnInsEnDate" class="quick-btn">📅 English Date</button>
@@ -772,6 +885,8 @@
             <button type="button">™</button><button type="button">°</button>
             <button type="button">±</button><button type="button">×</button>
             <button type="button">÷</button><button type="button">—</button>
+            <button type="button">△</button><button type="button">□</button>
+            <button type="button">○</button><button type="button">◇</button>
           </div>
         </div>
       </div>
