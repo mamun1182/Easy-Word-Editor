@@ -25,7 +25,7 @@
   <header class="top-bar">
     <div class="brand">
       <div class="app-logo" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="28" height="28">
+        <svg viewBox="0 0 64 64" width="26" height="26">
           <rect width="64" height="64" rx="14" fill="#ffffff" fill-opacity="0.16"/>
           <path d="M16 12h20l10 10v30a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#ffffff"/>
           <path d="M36 12v8a2 2 0 0 0 2 2h8z" fill="#bfd7ff"/>
@@ -43,6 +43,7 @@
     </div>
 
     <div class="export-actions">
+      <button id="btnNewMenu" class="btn btn-new">📄 নিউ</button>
       <button id="btnSaveMenu" class="btn btn-save">💾 সেভ</button>
       <button id="btnDocsMenu" class="btn btn-ghost">📂 ফাইল</button>
       <button id="btnThemeMenu" class="btn btn-ghost">🎨 থিম</button>
@@ -53,25 +54,25 @@
   </header>
 
   <section id="ribbon" class="ribbon" aria-label="এডিটিং টুলবার">
+    <!-- সারি ১ -->
     <div class="ribbon-row">
-      <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English (Ctrl+M)">
-        <span class="avro-dot"></span><strong id="avroStateText">বাংলা</strong>
-      </button>
+      <button id="btnAvroToggle" class="btn-avro active" title="বাংলা / English (Ctrl+M)"><span class="avro-dot"></span><strong id="avroStateText">বাংলা</strong></button>
       <button id="btnVoice" class="btn-voice">🎤 ভয়েস</button>
-      <button id="btnNewPageMenu" class="btn-newpage" title="নতুন পেজ বা ব্ল্যাংক ডকুমেন্ট">📄 +পেজ</button>
+      <button id="btnViewMode" class="btn-viewmode" title="মোবাইল বড় লেখার ভিউ ও A4 পেজ ভিউ পরিবর্তন">📱 বড় ভিউ</button>
       <button id="btnInsertMenu" class="btn-insert">➕ ইনসার্ট</button>
       <button id="btnQuickTable" class="btn-table">⊞ টেবিল</button>
-      <button id="btnStampMenu" class="btn-stamp">📜 স্ট্যাম্প</button>
       <button id="btnPageSetup" class="btn-setup">📐 পেজ</button>
+      <button id="btnAddPage" class="btn-addpage" title="নতুন পেজ যোগ করুন">+ পেজ</button>
       <button id="btnToggleGuides" class="btn-guide active" title="রুলার ও মার্জিন লাইন">📏 রুলার</button>
-      <button id="btnUndo" class="tool-btn btn-history" title="আনডু (Undo)">↩️ আনডু</button>
-      <button id="btnRedo" class="tool-btn btn-history" title="রিডু (Redo)">↪️ রিডু</button>
+      <button class="tool-btn" data-cmd="undo" title="Undo">↩️</button>
+      <button class="tool-btn" data-cmd="redo" title="Redo">↪️</button>
       <button id="btnFindReplace" class="tool-btn" title="খুঁজুন">🔍</button>
       <button id="btnToggleTools" class="btn-tools-toggle">🔼 টুলস</button>
       <button id="btnAutoHide" class="btn-autohide">⚡ অটো</button>
       <span id="avroPreview" class="avro-preview"></span>
     </div>
 
+    <!-- সারি ২ ও ৩ -->
     <div id="extraRibbonRows" class="extra-ribbon-rows">
       <div class="ribbon-row">
         <select id="headingStyle" title="স্টাইল">
@@ -83,7 +84,7 @@
           <option value="h3">H3</option>
         </select>
 
-        <select id="fontFamily" title="বাংলা ও ইংরেজি ফন্ট">
+        <select id="fontFamily" title="ফন্ট">
           <optgroup label="বাংলা ফন্ট (অফিসিয়াল ও সুতন্নী স্টাইল)">
             <option value="'Kalpurush', 'Noto Sans Bengali', sans-serif">Kalpurush (সুতন্নী স্টাইল)</option>
             <option value="'Nikosh', 'Noto Sans Bengali', sans-serif">Nikosh (সরকারি/আদালত)</option>
@@ -96,8 +97,8 @@
           <optgroup label="ইংরেজি ফন্ট (Corsiva ও অফিসিয়াল)">
             <option value="'Times New Roman', 'Tinos', Times, serif">Times New Roman</option>
             <option value="'Courgette', 'Dancing Script', cursive">Monotype Corsiva (Courgette)</option>
-            <option value="'Dancing Script', cursive">Dancing Script (Cursive)</option>
-            <option value="'Great Vibes', cursive">Great Vibes (Calligraphy)</option>
+            <option value="'Dancing Script', cursive">Dancing Script</option>
+            <option value="'Great Vibes', cursive">Great Vibes</option>
             <option value="'Carlito', Calibri, sans-serif">Calibri (Carlito)</option>
             <option value="Arial, 'Arimo', Helvetica, sans-serif">Arial</option>
             <option value="'EB Garamond', Georgia, serif">Garamond / Georgia</option>
@@ -108,26 +109,18 @@
           </optgroup>
         </select>
 
-        <button id="btnFontManager" class="btn-fontmgr" title="নতুন বাংলা/ইংরেজি ফন্ট ডাউনলোড ও ইনস্টল">🔤 ফন্ট+</button>
+        <button id="btnFontManager" class="btn-fontmgr" title="ফন্ট ডাউনলোড ও ইনস্টল">🔤 ফন্ট+</button>
 
         <select id="fontSize" title="সাইজ">
-          <option value="9">9 pt</option>
-          <option value="10">10 pt</option>
-          <option value="11">11 pt</option>
-          <option value="12" selected>12 pt</option>
-          <option value="14">14 pt</option>
-          <option value="16">16 pt</option>
-          <option value="18">18 pt</option>
-          <option value="20">20 pt</option>
-          <option value="24">24 pt</option>
-          <option value="28">28 pt</option>
-          <option value="36">36 pt</option>
+          <option value="9">9 pt</option><option value="10">10 pt</option><option value="11">11 pt</option>
+          <option value="12" selected>12 pt</option><option value="14">14 pt</option><option value="16">16 pt</option>
+          <option value="18">18 pt</option><option value="20">20 pt</option><option value="24">24 pt</option>
+          <option value="28">28 pt</option><option value="36">36 pt</option>
         </select>
 
-        <button id="btnSpacingModal" class="btn-spacing" title="লাইন ও প্যারাগ্রাফ স্পেসিং">↕️ স্পেসিং</button>
-
-        <label class="color-label" title="লেখার কালার"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
-        <button id="btnMultiColor" class="btn-multicolor" title="মাল্টি-কালার (সব রঙ) টাইপিং">🌈 রঙিন</button>
+        <button id="btnSpacingModal" class="btn-spacing" title="লাইন ও প্যারাগ্রাফ স্পেসিং">↕️ স্পেস</button>
+        <label class="color-label" title="লেখার রঙ"><span>A</span><input type="color" id="textColor" value="#000000" /></label>
+        <button id="btnMultiColor" class="btn-multicolor" title="মাল্টি-কালার (সব রঙ)">🌈 রঙিন</button>
         <label class="color-label" title="হাইলাইট"><span class="hl-badge">H</span><input type="color" id="highlightColor" value="#ffff00" /></label>
         <label class="color-label" title="পেজ কালার"><span>পেজ</span><input type="color" id="pageColor" value="#ffffff" /></label>
       </div>
@@ -136,40 +129,43 @@
         <button class="tool-btn" data-cmd="bold"><b>B</b></button>
         <button class="tool-btn" data-cmd="italic"><i>I</i></button>
         <button class="tool-btn" data-cmd="underline"><u>U</u></button>
-        <button id="btnShortLine" class="btn-shortline" title="দাগ বসান ও এডিট করুন">▁ দাগ</button>
+        <button id="btnShortLine" class="btn-shortline" title="নিচে দাগ বসান">▁ দাগ</button>
         <button class="tool-btn" data-cmd="strikeThrough"><s>S</s></button>
         <button class="tool-btn" data-cmd="subscript">X₂</button>
         <button class="tool-btn" data-cmd="superscript">X²</button>
-        <button id="btnChangeCase" class="tool-btn" title="বড়/ছোট হাতের অক্ষর">Aa</button>
-        <button class="tool-btn" data-cmd="removeFormat" title="Clear">Tx</button>
+        <button id="btnChangeCase" class="tool-btn">Aa</button>
+        <button class="tool-btn" data-cmd="removeFormat">Tx</button>
         <span class="mini-sep"></span>
         <button class="tool-btn" data-cmd="justifyLeft">⫷</button>
         <button class="tool-btn" data-cmd="justifyCenter">≣</button>
         <button class="tool-btn" data-cmd="justifyRight">⫸</button>
         <button class="tool-btn" data-cmd="justifyFull">☰</button>
         <span class="mini-sep"></span>
-        <button id="btnListMenu" class="btn-listmenu" title="ক্রমিক নং ও বুলেট">১. ক্রমিক ▾</button>
-        <button id="btnChecklist" class="tool-btn" title="চেকলিস্ট">☑️</button>
+        <button id="btnListMenu" class="btn-listmenu">১. ক্রমিক ▾</button>
+        <button id="btnChecklist" class="tool-btn">☑️</button>
         <button class="tool-btn" data-cmd="outdent">⇤</button>
         <button class="tool-btn" data-cmd="indent">⇥</button>
+        <span class="mini-sep"></span>
+        <button id="btnHeaderBtn" class="btn-hf">📌 হেডার</button>
+        <button id="btnFooterBtn" class="btn-hf">📍 ফুটার</button>
+        <button id="btnPageNumModal" class="btn-hf">🔢 নং</button>
+        <button id="btnStampMenu" class="btn-stamp">📜 স্ট্যাম্প</button>
+        <button id="btnWatermarkMenu" class="btn-hf">💧 জলছাপ</button>
       </div>
     </div>
   </section>
 
-  <!-- দাগ, ছবি, শেপ ও টেবিল এডিট বার -->
+  <!-- কন্টেক্সট এডিট বারসমূহ -->
   <div id="lineToolbar" class="ctx-toolbar">
     <span>দাগ:</span>
     <button type="button" id="btnLineSmaller">− ছোট</button>
     <button type="button" id="btnLineBigger">+ বড়</button>
     <button type="button" data-line-w="100%">পুরো</button>
-    <span class="mini-sep-dark"></span>
     <button type="button" data-line-t="1" data-line-s="solid">চিকন</button>
     <button type="button" data-line-t="2.5" data-line-s="solid">মাঝারি</button>
     <button type="button" data-line-t="5" data-line-s="solid">মোটা</button>
     <button type="button" data-line-t="4" data-line-s="double">ডাবল</button>
-    <label class="line-color-wrap" title="দাগের রঙ">
-      <span>রঙ</span><input type="color" id="lineColorPicker" value="#000000" />
-    </label>
+    <label class="line-color-wrap"><span>রঙ</span><input type="color" id="lineColorPicker" value="#000000" /></label>
     <button type="button" data-line-align="left">বাম</button>
     <button type="button" data-line-align="center">মাঝে</button>
     <button type="button" data-line-align="right">ডান</button>
@@ -178,7 +174,7 @@
 
   <div id="imgToolbar" class="ctx-toolbar">
     <button type="button" id="btnImgOcr" class="ctx-ocr">📝 লেখা তুলুন (OCR)</button>
-    <button type="button" id="btnImgStudio" class="ctx-edit">🎨 ছবি এডিট</button>
+    <button type="button" id="btnImgStudio" class="ctx-edit">🎨 এডিট ও রিসাইজ</button>
     <button type="button" id="btnImgTextOverlay" class="ctx-text">✍️ ছবির ওপর লিখুন</button>
     <button type="button" data-img-size="35%">35%</button>
     <button type="button" data-img-size="60%">60%</button>
@@ -189,21 +185,12 @@
     <button type="button" id="btnImgDelete" class="ctx-del">✕ মুছুন</button>
   </div>
 
-  <div id="shapeToolbar" class="ctx-toolbar">
-    <span>শেপ:</span>
-    <button type="button" id="btnShapeSmaller">− ছোট</button>
-    <button type="button" id="btnShapeBigger">+ বড়</button>
-    <label class="line-color-wrap" title="বর্ডার রঙ">
-      <span>বর্ডার</span><input type="color" id="shapeStrokePicker" value="#0f172a" />
-    </label>
-    <label class="line-color-wrap" title="ভেতরের রঙ">
-      <span>ভেতর</span><input type="color" id="shapeFillPicker" value="#dbeafe" />
-    </label>
-    <button type="button" id="btnShapeNoFill">খালি</button>
-    <button type="button" data-shape-align="left">বাম</button>
-    <button type="button" data-shape-align="center">মাঝে</button>
-    <button type="button" data-shape-align="right">ডান</button>
-    <button type="button" id="btnShapeDelete" class="ctx-del">✕ মুছুন</button>
+  <div id="floatObjToolbar" class="ctx-toolbar">
+    <span>সিম্বল:</span>
+    <button type="button" id="btnFloatSmaller">− ছোট</button>
+    <button type="button" id="btnFloatBigger">+ বড়</button>
+    <label class="line-color-wrap"><span>রঙ</span><input type="color" id="floatColorPicker" value="#185abd" /></label>
+    <button type="button" id="btnFloatDelete" class="ctx-del">✕ মুছুন</button>
   </div>
 
   <div id="tableToolbar" class="ctx-toolbar">
@@ -215,61 +202,30 @@
     <button type="button" id="btnTblDel" class="ctx-del">✕ মুছুন</button>
   </div>
 
-  <!-- কাজের জায়গা + MS Word রুলার -->
-  <main id="workspace" class="workspace">
+  <!-- কাজের জায়গা: রুলার + মাল্টি-পেজ কাগজ -->
+  <main id="workspace" class="workspace pan-locked">
     <div id="marginDragToast" class="margin-drag-toast"></div>
-
     <div id="pageZoomBox" class="page-zoom-box">
       <div id="pageScaler" class="page-scaler">
         <div id="rulerGrid" class="ruler-grid show-guides">
-          <div id="rulerCorner" class="ruler-corner" title="একক পরিবর্তন (cm/in)">cm</div>
-
+          <div id="rulerCorner" class="ruler-corner" title="একক (cm/in)">cm</div>
           <div id="topRuler" class="top-ruler">
-            <div id="topRulerMarginL" class="ruler-shade-h left"></div>
-            <div id="topRulerMarginR" class="ruler-shade-h right"></div>
+            <div class="ruler-shade-h left"></div><div class="ruler-shade-h right"></div>
             <div id="topRulerTicks" class="ruler-ticks-h"></div>
-            <div id="rulerMarkerL" class="ruler-marker-h" data-drag="left" title="বাম মার্জিন টানুন">▼</div>
-            <div id="rulerMarkerR" class="ruler-marker-h right" data-drag="right" title="ডান মার্জিন টানুন">▼</div>
+            <div class="ruler-marker-h" data-drag="left">▼</div>
+            <div class="ruler-marker-h right" data-drag="right">▼</div>
           </div>
-
           <div id="leftRuler" class="left-ruler">
-            <div id="leftRulerMarginT" class="ruler-shade-v top"></div>
-            <div id="leftRulerMarginB" class="ruler-shade-v bottom"></div>
+            <div class="ruler-shade-v top"></div><div class="ruler-shade-v bottom"></div>
             <div id="leftRulerTicks" class="ruler-ticks-v"></div>
-            <div id="rulerMarkerT" class="ruler-marker-v" data-drag="top" title="উপরের মার্জিন টানুন">▶</div>
-            <div id="rulerMarkerB" class="ruler-marker-v bottom" data-drag="bottom" title="নিচের মার্জিন টানুন">▶</div>
+            <div class="ruler-marker-v" data-drag="top">▶</div>
+            <div class="ruler-marker-v bottom" data-drag="bottom">▶</div>
           </div>
 
-          <div id="pageFrame" class="page size-a4 portrait show-guides">
-            <div class="margin-handle handle-left" data-drag="left" contenteditable="false"><span class="grip-v">⋮</span></div>
-            <div class="margin-handle handle-right" data-drag="right" contenteditable="false"><span class="grip-v">⋮</span></div>
-            <div class="margin-handle handle-top" data-drag="top" contenteditable="false"><span class="grip-h">⋯</span></div>
-            <div class="margin-handle handle-bottom" data-drag="bottom" contenteditable="false"><span class="grip-h">⋯</span></div>
-
-            <!-- ছবি ও শেপ টেনে ছোট-বড় করার ফ্লোটিং বক্স -->
+          <div id="pagesHost" class="pages-host">
+            <!-- JS দিয়ে Page 1, Page 2, Page 3... এখানে তৈরি হবে -->
             <div id="imgResizeOverlay" class="img-resize-overlay" contenteditable="false">
               <div id="imgResizeHandle" class="img-resize-handle" title="টেনে ছোট-বড় করুন">⤡</div>
-            </div>
-
-            <div id="stampSpacer" class="stamp-spacer" contenteditable="false">
-              <div class="stamp-ui">
-                <span>📜 স্ট্যাম্পের খালি জায়গা: <strong id="stampSpaceLabel">95 mm</strong></span>
-                <div class="stamp-adj-btns">
-                  <button type="button" id="btnStampMinus">−5mm</button>
-                  <button type="button" id="btnStampPlus">+5mm</button>
-                  <button type="button" id="btnStampOff">বন্ধ</button>
-                </div>
-              </div>
-            </div>
-
-            <div id="leftMarginNote" class="left-margin-note" contenteditable="true" spellcheck="false"></div>
-            <div id="pageHeader" class="page-hf page-header" contenteditable="true" spellcheck="false"></div>
-            <div id="page" class="page-editor" contenteditable="true" spellcheck="false">
-              <p>এখানে লেখা শুরু করুন...</p>
-            </div>
-            <div id="pageFooter" class="page-hf page-footer">
-              <span id="footerTextSpan" class="footer-editable" contenteditable="true" spellcheck="false"></span>
-              <span id="footerPageNumSpan" class="footer-pagenum"></span>
             </div>
           </div>
         </div>
@@ -281,6 +237,7 @@
     <div class="status-info">
       <span id="wordCount">শব্দ: ০</span>
       <span id="pageInfo">A4</span>
+      <button id="btnPanLock" class="pan-lock-btn active" title="এক আঙুলে পেজ ডানে-বামে নড়া বন্ধ/চালু">🔒 লক</button>
     </div>
     <div class="zoom-bar">
       <button id="btnZoomOut" class="zoom-btn">−</button>
@@ -290,709 +247,199 @@
     </div>
   </footer>
 
-  <!-- 📄 নতুন পেজ / ব্ল্যাংক পেজ মোডাল -->
-  <div id="newPageModal" class="modal-overlay">
+  <!-- 📄 নিউ ও টেমপ্লেট মোডাল -->
+  <div id="newDocModal" class="modal-overlay">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>📄 নতুন পেজ / ব্ল্যাংক ডকুমেন্ট</h3>
-        <button id="btnCloseNewPage" class="modal-close">&times;</button>
-      </div>
+      <div class="modal-header"><h3>📄 নতুন ডকুমেন্ট শুরু করুন</h3><button class="modal-close" data-close="newDocModal">&times;</button></div>
       <div class="modal-body">
-        <button type="button" id="btnAddBlankPageAfter" class="save-opt-btn word-opt">
-          <strong>➕ এই ফাইলেই পরের নতুন ব্ল্যাংক পেজ নিন</strong>
-          <small>বর্তমান পেজের নিচে নতুন পেজ (Page 2, 3...) খুলে সাথে সাথে টাইপ করুন</small>
-        </button>
-        <button type="button" id="btnOpenFreshBlankDoc" class="save-opt-btn">
-          <strong>📄 একদম নতুন ব্ল্যাংক ডকুমেন্ট খুলুন</strong>
-          <small>আগের লেখা অটো-সেভ রেখে নতুন খালি পেজ ওপেন হবে</small>
-        </button>
+        <button type="button" class="save-opt-btn word-opt" data-tpl="blank"><strong>📄 ব্ল্যাংক ডকুমেন্ট (Blank Document)</strong><small>একদম নতুন খালি A4 পেজ শুরু করুন</small></button>
+        <button type="button" class="save-opt-btn" data-tpl="petition"><strong>⚖️ আদালতের আরজি / পিটিশন</strong><small>Legal পেজ, বাম মার্জিন ও মোকাম-বাদী-রাষ্ট্র ফরম্যাট</small></button>
+        <button type="button" class="save-opt-btn" data-tpl="stamp"><strong>📜 স্ট্যাম্প হলফনামা / চুক্তিপত্র</strong><small>Legal পেজ ও 95mm স্ট্যাম্প খালি জায়গাসহ</small></button>
+        <button type="button" class="save-opt-btn" data-tpl="letter"><strong>✉️ অফিসিয়াল আবেদনপত্র (Application)</strong><small>তারিখ, প্রাপক, বিষয় ও স্বাক্ষর ফরম্যাট</small></button>
       </div>
     </div>
   </div>
 
-  <!-- 🌈 মাল্টি-কালার (সব রঙ) টাইপিং মোডাল -->
-  <div id="multiColorModal" class="modal-overlay">
+  <!-- 📌 হেডার / 📍 ফুটার ও 🔢 পেজ নম্বর মোডাল -->
+  <div id="hfModal" class="modal-overlay">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>🌈 মাল্টি-কালার টাইপিং (সব রঙ)</h3>
-        <button id="btnCloseMultiColor" class="modal-close">&times;</button>
-      </div>
+      <div class="modal-header"><h3 id="hfModalTitle">📌 হেডার ও ফুটার</h3><button class="modal-close" data-close="hfModal">&times;</button></div>
       <div class="modal-body">
-        <div class="font-note">যতগুলো রঙ আছে (পুরো ৩৬০° রেইনবো স্পেকট্রাম), সব রঙে অটোমেটিক টাইপ হবে!</div>
-        <button type="button" class="save-opt-btn" data-mc-mode="off">
-          <strong>⬛ বন্ধ (সাধারণ সিঙ্গেল কালার)</strong>
-          <small>একই রঙ দিয়ে স্বাভাবিকভাবে টাইপ হবে</small>
-        </button>
-        <button type="button" class="save-opt-btn" data-mc-mode="letter">
-          <strong>🌈 প্রতি অক্ষর সব রঙ (Rainbow Letters)</strong>
-          <small>টাইপ করার সাথে সাথে প্রতি অক্ষর ভিন্ন ভিন্ন রঙে আসবে</small>
-        </button>
-        <button type="button" class="save-opt-btn" data-mc-mode="word">
-          <strong>🎨 প্রতি শব্দ সব রঙ (Rainbow Words)</strong>
-          <small>প্রতিটি সম্পূর্ণ শব্দ ভিন্ন ভিন্ন রঙে টাইপ হবে</small>
-        </button>
+        <label class="chk-label"><input type="checkbox" id="chkHeaderOn" /> হেডার (Header) চালু রাখুন</label>
+        <label class="chk-label"><input type="checkbox" id="chkFooterOn" /> ফুটার (Footer) চালু রাখুন</label>
+        <label class="chk-label"><input type="checkbox" id="chkHfSyncAll" checked /> সব পেজে একই হেডার ও ফুটার রাখুন</label>
+        <div class="font-note">চালু করে "এডিট শুরু করুন" চাপলেই সরাসরি পেজের হেডার/ফুটারে টাইপ করতে পারবেন।</div>
+        <div class="inline-controls">
+          <button type="button" id="btnEditHeaderNow" class="btn btn-apply">📌 হেডারে লিখুন</button>
+          <button type="button" id="btnEditFooterNow" class="btn btn-insert">📍 ফুটারে লিখুন</button>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-cancel" data-close="hfModal">বন্ধ</button></div>
+    </div>
+  </div>
+
+  <div id="pageNumModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header"><h3>🔢 পেজ নম্বর কাস্টমাইজেশন</h3><button class="modal-close" data-close="pageNumModal">&times;</button></div>
+      <div class="modal-body">
+        <label class="chk-label"><input type="checkbox" id="chkPageNumOn" /> পেজ নম্বর চালু করুন</label>
+        <div class="form-row"><label>অবস্থান (Position)</label>
+          <select id="pnPosition">
+            <option value="bottom-right" selected>নিচে ডানে (Bottom Right)</option>
+            <option value="bottom-center">নিচে মাঝখানে (Bottom Center)</option>
+            <option value="bottom-left">নিচে বামে (Bottom Left)</option>
+            <option value="top-right">উপরে ডানে (Top Right)</option>
+            <option value="top-center">উপরে মাঝখানে (Top Center)</option>
+            <option value="top-left">উপরে বামে (Top Left)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>নম্বরের ধরন (Format)</label>
+          <select id="pnFormat">
+            <option value="bn-num">১, ২, ৩ (বাংলা)</option>
+            <option value="bn-of">পৃষ্ঠা ১ / ৩</option>
+            <option value="en-num">1, 2, 3 (English)</option>
+            <option value="en-of" selected>Page 1 of 3</option>
+            <option value="roman">i, ii, iii (Roman)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>কত নম্বর থেকে শুরু হবে? (Start at)</label><input type="number" id="pnStart" min="1" max="999" value="1" class="full-input" /></div>
+        <label class="chk-label"><input type="checkbox" id="chkPnDiffFirst" /> ১ম পেজে নম্বর দেখাবেন না (Different First Page)</label>
+      </div>
+      <div class="modal-footer"><button class="btn btn-cancel" data-close="pageNumModal">বাতিল</button><button id="btnApplyPageNum" class="btn btn-apply">সেট করুন</button></div>
+    </div>
+  </div>
+
+  <!-- 💧 জলছাপ (Watermark) মোডাল -->
+  <div id="watermarkModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header"><h3>💧 জলছাপ (Watermark)</h3><button class="modal-close" data-close="watermarkModal">&times;</button></div>
+      <div class="modal-body">
+        <label class="chk-label"><input type="checkbox" id="chkWmOn" /> জলছাপ চালু করুন</label>
+        <div class="form-row"><label>জলছাপের লেখা</label><input type="text" id="wmText" class="full-input" value="CONFIDENTIAL" placeholder="যেমন: খসড়া / অফিস কপি" /></div>
+        <div class="inline-controls">
+          <label class="color-label"><span>রঙ</span><input type="color" id="wmColor" value="#94a3b8" /></label>
+          <select id="wmPreset">
+            <option value="">প্রিসেট বেছে নিন...</option>
+            <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="COPY">COPY</option>
+            <option value="খসড়া কপি">খসড়া কপি</option>
+            <option value="গোপনীয়">গোপনীয়</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-cancel" data-close="watermarkModal">বাতিল</button><button id="btnApplyWm" class="btn btn-apply">সেট করুন</button></div>
+    </div>
+  </div>
+
+  <!-- 🎨 থিম ও ডকুমেন্ট থিম মোডাল -->
+  <div id="themeModal" class="modal-overlay">
+    <div class="modal-card modal-wide">
+      <div class="modal-header"><h3>🎨 অ্যাপ ও ডকুমেন্ট থিম</h3><button class="modal-close" data-close="themeModal">&times;</button></div>
+      <div class="modal-body">
+        <div class="insert-title">অ্যাপের রঙ (App UI Theme):</div>
+        <div class="theme-grid" id="themeGrid">
+          <button type="button" class="theme-card" data-theme="blue"><span class="theme-dot" style="background:#185abd"></span>Classic Blue</button>
+          <button type="button" class="theme-card" data-theme="green"><span class="theme-dot" style="background:#107c41"></span>Office Green</button>
+          <button type="button" class="theme-card" data-theme="purple"><span class="theme-dot" style="background:#6d28d9"></span>Royal Purple</button>
+          <button type="button" class="theme-card" data-theme="crimson"><span class="theme-dot" style="background:#b91c1c"></span>Legal Crimson</button>
+          <button type="button" class="theme-card" data-theme="sepia"><span class="theme-dot" style="background:#92400e"></span>Warm Sepia</button>
+          <button type="button" class="theme-card" data-theme="dark"><span class="theme-dot" style="background:#111827"></span>Dark Mode</button>
+        </div>
         <div class="divider-h"></div>
-        <button type="button" id="btnApplyRainbowSel" class="btn btn-apply" style="padding:9px;">
-          ✨ সিলেক্ট করা লেখাকে এখনই মাল্টি-কালার করুন
-        </button>
-        <button type="button" id="btnApplyGradientSel" class="btn btn-insert" style="padding:9px;">
-          🎨 সিলেক্ট করা লেখায় গ্র্যাডিয়েন্ট (মিশ্রণ) দিন
-        </button>
+        <div class="insert-title">ওয়ার্ড ফাইলের থিম (Document Style Theme):</div>
+        <div class="theme-grid" id="docThemeGrid">
+          <button type="button" class="theme-card" data-dtheme="classic">📄 Classic White</button>
+          <button type="button" class="theme-card" data-dtheme="official">📘 Official Blue</button>
+          <button type="button" class="theme-card" data-dtheme="legal">⚖️ Legal Cream</button>
+          <button type="button" class="theme-card" data-dtheme="emerald">📗 Executive Green</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- 🎨 MS Word ছবি এডিট স্টুডিও মোডাল -->
+  <!-- 🎨 ছবি এডিট ও রিসাইজ/ক্রপ স্টুডিও -->
   <div id="imgStudioModal" class="modal-overlay">
     <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>🎨 ছবি এডিট স্টুডিও (Picture Format)</h3>
-        <button id="btnCloseImgStudio" class="modal-close">&times;</button>
-      </div>
+      <div class="modal-header"><h3>🎨 ছবি এডিট, রিসাইজ ও ক্রপ</h3><button class="modal-close" data-close="imgStudioModal">&times;</button></div>
       <div class="modal-body">
-        <div class="studio-preview-wrap">
-          <canvas id="imgStudioCanvas" class="studio-canvas"></canvas>
+        <div class="studio-preview-wrap"><canvas id="imgStudioCanvas" class="studio-canvas"></canvas></div>
+        <div class="margin-grid">
+          <div><label>প্রস্থ (Width px)</label><input type="number" id="imgResizeWInput" min="30" max="1200" /></div>
+          <div><label>উচ্চতা (Height px)</label><input type="number" id="imgResizeHInput" min="30" max="1500" /></div>
         </div>
-
+        <label class="chk-label"><input type="checkbox" id="chkImgLockRatio" checked /> অনুপাত ঠিক রাখুন (Lock Aspect Ratio)</label>
         <div class="quick-grid">
-          <button type="button" id="btnImgPresetClean" class="quick-btn">📄 ডকুমেন্ট ক্লিন (OCR সেরা)</button>
-          <button type="button" id="btnImgPresetBW" class="quick-btn">⬜ সাদাকালো (Grayscale)</button>
-          <button type="button" id="btnImgPresetSepia" class="quick-btn">🟤 সেপিয়া (Sepia)</button>
-          <button type="button" id="btnImgPresetInvert" class="quick-btn">🔄 কালার ইনভার্ট</button>
+          <button type="button" id="btnImgPresetClean" class="quick-btn">📄 ডকুমেন্ট ক্লিন (OCR)</button>
+          <button type="button" id="btnImgPresetBW" class="quick-btn">⬜ সাদাকালো</button>
+          <button type="button" id="btnImgPresetSepia" class="quick-btn">🟤 সেপিয়া</button>
+          <button type="button" id="btnImgPresetInvert" class="quick-btn">🔄 ইনভার্ট</button>
         </div>
-
         <div class="inline-controls">
-          <button type="button" id="btnImgRotL" class="btn btn-cancel">↺ বামে ৯০°</button>
-          <button type="button" id="btnImgRotR" class="btn btn-cancel">↻ ডানে ৯০°</button>
+          <button type="button" id="btnImgRotL" class="btn btn-cancel">↺ ৯০°</button>
+          <button type="button" id="btnImgRotR" class="btn btn-cancel">↻ ৯০°</button>
           <button type="button" id="btnImgFlipH" class="btn btn-cancel">↔ উল্টান</button>
           <button type="button" id="btnImgReset" class="btn btn-cancel">রিসেট</button>
         </div>
-
-        <div class="form-row">
-          <label>আলো (Brightness): <span id="lblBright">100%</span></label>
-          <input type="range" id="rngBright" min="40" max="220" value="100" />
-        </div>
-        <div class="form-row">
-          <label>স্পষ্টতা (Contrast): <span id="lblContrast">100%</span></label>
-          <input type="range" id="rngContrast" min="40" max="260" value="100" />
-        </div>
-        <div class="form-row">
-          <label>রঙের গাঢ়ত্ব (Saturation): <span id="lblSaturate">100%</span></label>
-          <input type="range" id="rngSaturate" min="0" max="250" value="100" />
-        </div>
-        <div class="form-row">
-          <label>ছবির কালার পরিবর্তন (Hue / Tint): <span id="lblHue">0°</span></label>
-          <input type="range" id="rngHue" min="0" max="360" value="0" />
-        </div>
-        <div class="form-row">
-          <label>স্বচ্ছতা (Opacity / Watermark): <span id="lblOpacity">100%</span></label>
-          <input type="range" id="rngOpacity" min="15" max="100" value="100" />
-        </div>
-
-        <div class="form-row">
-          <label>ছবির বর্ডার ও ফ্রেম (Picture Style)</label>
-          <select id="selImgFrame">
-            <option value="none">ফ্রেম নেই</option>
-            <option value="thin">পাতলা কালো বর্ডার</option>
-            <option value="blue">নীল অফিসিয়াল ফ্রেম</option>
-            <option value="shadow">রাউন্ড ও শ্যাডো (Shadow)</option>
-            <option value="circle">গোল ফ্রেম (Circle)</option>
-          </select>
+        <div class="form-row"><label>আলো (Brightness): <span id="lblBright">100%</span></label><input type="range" id="rngBright" min="40" max="220" value="100" /></div>
+        <div class="form-row"><label>স্পষ্টতা (Contrast): <span id="lblContrast">100%</span></label><input type="range" id="rngContrast" min="40" max="260" value="100" /></div>
+        <div class="form-row"><label>গাঢ়ত্ব (Saturation): <span id="lblSaturate">100%</span></label><input type="range" id="rngSaturate" min="0" max="250" value="100" /></div>
+        <div class="form-row"><label>কালার/রঙ (Hue): <span id="lblHue">0°</span></label><input type="range" id="rngHue" min="0" max="360" value="0" /></div>
+        <div class="form-row"><label>স্বচ্ছতা (Opacity): <span id="lblOpacity">100%</span></label><input type="range" id="rngOpacity" min="15" max="100" value="100" /></div>
+        <div class="form-row"><label>ক্রপ / চারপাশ কাটা (%): <span id="lblCrop">0%</span></label><input type="range" id="rngCrop" min="0" max="35" value="0" /></div>
+        <div class="form-row"><label>বর্ডার ও ফ্রেম</label>
+          <select id="selImgFrame"><option value="none">ফ্রেম নেই</option><option value="thin">পাতলা কালো বর্ডার</option><option value="blue">নীল অফিসিয়াল</option><option value="shadow">শ্যাডো (Shadow)</option><option value="circle">গোল (Circle)</option></select>
         </div>
       </div>
-      <div class="modal-footer">
-        <button id="btnCancelImgStudio" class="btn btn-cancel">বাতিল</button>
-        <button id="btnApplyImgStudio" class="btn btn-apply">সেভ করুন (Apply)</button>
-      </div>
+      <div class="modal-footer"><button class="btn btn-cancel" data-close="imgStudioModal">বাতিল</button><button id="btnApplyImgStudio" class="btn btn-apply">সেভ করুন</button></div>
     </div>
   </div>
 
-  <!-- ✍️ ছবির ওপর লেখার মোডাল -->
-  <div id="imgTextModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>✍️ ছবির ওপর লেখা সেটআপ</h3>
-        <button id="btnCloseImgText" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <label>ছবির ওপর কী লিখবেন?</label>
-          <input type="text" id="imgOverlayInput" class="full-input" placeholder="এখানে বাংলা বা ইংরেজি লিখুন..." />
-        </div>
-        <div class="inline-controls">
-          <div class="form-row" style="flex:1;">
-            <label>অবস্থান</label>
-            <select id="imgOverlayPos">
-              <option value="top">উপরে (Top)</option>
-              <option value="center" selected>মাঝখানে (Center)</option>
-              <option value="bottom">নিচে (Bottom)</option>
-            </select>
-          </div>
-          <div class="form-row" style="flex:1;">
-            <label>ব্যাকগ্রাউন্ড</label>
-            <select id="imgOverlayBg">
-              <option value="rgba(0,0,0,0.55)">হালকা কালো</option>
-              <option value="rgba(255,255,255,0.8)">সাদা বক্স</option>
-              <option value="transparent" selected>স্বচ্ছ (Transparent)</option>
-            </select>
-          </div>
-        </div>
-        <div class="inline-controls">
-          <label class="color-label"><span>লেখার রঙ</span><input type="color" id="imgOverlayColor" value="#ffffff" /></label>
-          <select id="imgOverlaySize">
-            <option value="12pt">12 pt</option>
-            <option value="16pt" selected>16 pt</option>
-            <option value="22pt">22 pt</option>
-            <option value="28pt">28 pt</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btnRemoveImgOverlay" class="btn btn-cancel">লেখা মুছুন</button>
-        <button id="btnApplyImgOverlay" class="btn btn-apply">ছবির ওপর বসান</button>
-      </div>
-    </div>
-  </div>
+  <!-- ✍️ ছবির ওপর লেখা, 📝 OCR, 🌈 মাল্টি-কালার, 🔤 ফন্ট, 🔢 ক্রমিক, ↕️ স্পেস, 💾 সেভ, 📂 ফাইল, 📜 স্ট্যাম্প, ⊞ টেবিল, 🔍 খুঁজুন, ➕ ইনসার্ট, 📐 পেজ সেটআপ -->
+  <div id="imgTextModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>✍️ ছবির ওপর লেখা</h3><button class="modal-close" data-close="imgTextModal">&times;</button></div><div class="modal-body"><input type="text" id="imgOverlayInput" class="full-input" placeholder="লেখা লিখুন..." /><div class="inline-controls"><select id="imgOverlayPos" style="flex:1;"><option value="top">উপরে</option><option value="center" selected>মাঝে</option><option value="bottom">নিচে</option></select><select id="imgOverlayBg" style="flex:1;"><option value="rgba(0,0,0,0.55)">হালকা কালো</option><option value="rgba(255,255,255,0.8)">সাদা বক্স</option><option value="transparent" selected>স্বচ্ছ</option></select></div><div class="inline-controls"><label class="color-label"><span>রঙ</span><input type="color" id="imgOverlayColor" value="#ffffff" /></label><select id="imgOverlaySize"><option value="12pt">12pt</option><option value="16pt" selected>16pt</option><option value="22pt">22pt</option><option value="28pt">28pt</option></select></div></div><div class="modal-footer"><button id="btnRemoveImgOverlay" class="btn btn-cancel">মুছুন</button><button id="btnApplyImgOverlay" class="btn btn-apply">বসান</button></div></div></div>
 
-  <!-- 📝 OCR (ছবির লেখা ওয়ার্ডে রূপান্তর) মোডাল -->
-  <div id="ocrModal" class="modal-overlay">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>📝 ছবি থেকে লেখা তুলুন (OCR)</h3>
-        <button id="btnCloseOcr" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="inline-controls">
-          <select id="ocrLangSelect" style="flex:1;">
-            <option value="ben+eng" selected>বাংলা + English (দুই ভাষাই)</option>
-            <option value="ben">শুধু বাংলা (Bengali)</option>
-            <option value="eng">শুধু English</option>
-          </select>
-          <button type="button" id="btnStartOcr" class="btn btn-apply">🔍 স্ক্যান শুরু করুন</button>
-        </div>
-        <label class="chk-label">
-          <input type="checkbox" id="chkOcrPreprocess" checked /> ✨ স্ক্যানের আগে ছবির লেখা অটো-পরিষ্কার করুন (ভালো রেজাল্ট)
-        </label>
-        <div id="ocrProgressWrap" style="display:none;">
-          <div class="ocr-status" id="ocrStatusText">প্রস্তুত হচ্ছে...</div>
-          <div class="ocr-bar-bg"><div id="ocrBarFill" class="ocr-bar-fill"></div></div>
-        </div>
-        <textarea id="ocrResultBox" class="ocr-textarea" placeholder="স্ক্যান করার পর ছবির সব লেখা এখানে দেখাবে (প্রয়োজনে এডিট করতে পারবেন)..."></textarea>
-      </div>
-      <div class="modal-footer" style="flex-wrap:wrap;">
-        <button type="button" id="btnOcrInsertBelow" class="btn btn-cancel">ছবির নিচে লেখা বসান</button>
-        <button type="button" id="btnOcrReplaceImg" class="btn btn-apply">ছবি সরিয়ে শুধু লেখা রাখুন</button>
-      </div>
-    </div>
-  </div>
+  <div id="ocrModal" class="modal-overlay"><div class="modal-card modal-wide"><div class="modal-header"><h3>📝 ছবি → লেখা (OCR)</h3><button class="modal-close" data-close="ocrModal">&times;</button></div><div class="modal-body"><div class="inline-controls"><select id="ocrLangSelect" style="flex:1;"><option value="ben+eng" selected>বাংলা + English</option><option value="ben">শুধু বাংলা</option><option value="eng">শুধু English</option></select><button type="button" id="btnStartOcr" class="btn btn-apply">🔍 স্ক্যান শুরু</button></div><label class="chk-label"><input type="checkbox" id="chkOcrPreprocess" checked /> ✨ লেখা অটো-পরিষ্কার করুন</label><div id="ocrProgressWrap" style="display:none;"><div class="ocr-status" id="ocrStatusText">প্রস্তুত...</div><div class="ocr-bar-bg"><div id="ocrBarFill" class="ocr-bar-fill"></div></div></div><textarea id="ocrResultBox" class="ocr-textarea" placeholder="স্ক্যান করা লেখা এখানে আসবে..."></textarea></div><div class="modal-footer"><button type="button" id="btnOcrInsertBelow" class="btn btn-cancel">নিচে বসান</button><button type="button" id="btnOcrReplaceImg" class="btn btn-apply">ছবি সরিয়ে লেখা রাখুন</button></div></div></div>
 
-  <!-- 🔤 ফন্ট ম্যানেজার মোডাল -->
-  <div id="fontModal" class="modal-overlay">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>🔤 ফন্ট ম্যানেজার (ডাউনলোড ও ইনস্টল)</h3>
-        <button id="btnCloseFontModal" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="folder-tabs" id="fontTabs">
-          <button type="button" class="ftab active" data-ftab="installed">✅ ইনস্টল করা</button>
-          <button type="button" class="ftab" data-ftab="download">⬇️ ডাউনলোড করুন</button>
-          <button type="button" class="ftab" data-ftab="upload">📁 ফোন থেকে নিন</button>
-        </div>
-        <div id="fontTabInstalled" class="font-tab-panel">
-          <div class="font-note">টিপস: <b>Kalpurush</b>, <b>Nikosh</b> ও <b>SolaimanLipi</b> দেখতে সুতন্নীর মতো এবং অভ্রতে নিখুঁত লেখা যায়।</div>
-          <div id="installedFontsList" class="docs-list"></div>
-        </div>
-        <div id="fontTabDownload" class="font-tab-panel" style="display:none;">
-          <div class="font-note">একবার ডাউনলোড করলে ফন্টটি অ্যাপে স্থায়ীভাবে অফলাইনে সেভ থাকবে!</div>
-          <div id="downloadFontsList" class="docs-list"></div>
-        </div>
-        <div id="fontTabUpload" class="font-tab-panel" style="display:none;">
-          <div class="font-note">ফোনে ডাউনলোড করা যেকোনো <b>.ttf / .otf / .woff2</b> ফন্ট (যেমন MTCORSVA.TTF বা নতুন বাংলা ফন্ট) ইনস্টল করুন:</div>
-          <div class="form-row">
-            <label>ফন্টের নাম দিন</label>
-            <input type="text" id="customFontNameInput" class="full-input" placeholder="যেমন: Monotype Corsiva" />
-          </div>
-          <label class="btn btn-apply file-btn" style="padding:10px;">
-            📁 ফোনের ফাইল থেকে .ttf / .otf বেছে নিন
-            <input type="file" id="customFontFileInput" accept=".ttf,.otf,.woff,.woff2" hidden />
-          </label>
-          <div id="customFontStatus" class="font-note" style="display:none;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="multiColorModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>🌈 মাল্টি-কালার (সব রঙ)</h3><button class="modal-close" data-close="multiColorModal">&times;</button></div><div class="modal-body"><button type="button" class="save-opt-btn" data-mc-mode="off"><strong>⬛ বন্ধ (সিঙ্গেল কালার)</strong></button><button type="button" class="save-opt-btn" data-mc-mode="letter"><strong>🌈 প্রতি অক্ষর সব রঙ</strong></button><button type="button" class="save-opt-btn" data-mc-mode="word"><strong>🎨 প্রতি শব্দ সব রঙ</strong></button><button type="button" id="btnApplyRainbowSel" class="btn btn-apply">✨ সিলেক্টেড লেখা রঙিন করুন</button><button type="button" id="btnApplyGradientSel" class="btn btn-insert">🎨 গ্র্যাডিয়েন্ট দিন</button></div></div></div>
 
-  <!-- 🔢 ক্রমিক নং ও বুলেট মোডাল -->
-  <div id="listModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>🔢 ক্রমিক নং ও বুলেট (MS Word)</h3>
-        <button id="btnCloseListModal" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="insert-title">ক্রমিক নং (Numbering):</div>
-        <div class="list-style-grid" id="numStyleGrid">
-          <button type="button" class="list-opt" data-kind="ol" data-style="bengali">১. ২. ৩.<small>বাংলা সংখ্যা</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="bengali-paren">১) ২) ৩)<small>বাংলা ব্র্যাকেট</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="bengali-alpha">ক. খ. গ.<small>বাংলা বর্ণ</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="decimal">1. 2. 3.<small>English</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="upper-alpha">A. B. C.<small>বড় অক্ষর</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="lower-alpha">a. b. c.<small>ছোট অক্ষর</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="upper-roman">I. II. III.<small>রোমান বড়</small></button>
-          <button type="button" class="list-opt" data-kind="ol" data-style="lower-roman">i. ii. iii.<small>রোমান ছোট</small></button>
-        </div>
-        <div class="insert-title">বুলেট (Bullets):</div>
-        <div class="list-style-grid" id="bulletStyleGrid">
-          <button type="button" class="list-opt" data-kind="ul" data-style="disc">• বুলেট<small>গোল ভরাট</small></button>
-          <button type="button" class="list-opt" data-kind="ul" data-style="circle">◦ বৃত্ত<small>খালি গোল</small></button>
-          <button type="button" class="list-opt" data-kind="ul" data-style="square">▪ বক্স<small>চারকোণা</small></button>
-          <button type="button" class="list-opt" data-kind="ul" data-style="arrow-bullet">➢ তীর<small>অ্যারো</small></button>
-          <button type="button" class="list-opt" data-kind="ul" data-style="check-bullet">✓ টিক<small>চেক মার্ক</small></button>
-          <button type="button" class="list-opt" data-kind="none" data-style="none">✕ বাতিল<small>লিস্ট সরান</small></button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="fontModal" class="modal-overlay"><div class="modal-card modal-wide"><div class="modal-header"><h3>🔤 ফন্ট ম্যানেজার</h3><button class="modal-close" data-close="fontModal">&times;</button></div><div class="modal-body"><div class="folder-tabs" id="fontTabs"><button type="button" class="ftab active" data-ftab="installed">✅ ইনস্টল করা</button><button type="button" class="ftab" data-ftab="download">⬇️ ডাউনলোড</button><button type="button" class="ftab" data-ftab="upload">📁 ফোন থেকে</button></div><div id="fontTabInstalled" class="font-tab-panel"><div id="installedFontsList" class="docs-list"></div></div><div id="fontTabDownload" class="font-tab-panel" style="display:none;"><div id="downloadFontsList" class="docs-list"></div></div><div id="fontTabUpload" class="font-tab-panel" style="display:none;"><input type="text" id="customFontNameInput" class="full-input" placeholder="ফন্টের নাম (যেমন: Monotype Corsiva)" /><label class="btn btn-apply file-btn">📁 .ttf / .otf বেছে নিন<input type="file" id="customFontFileInput" accept=".ttf,.otf,.woff,.woff2" hidden /></label><div id="customFontStatus" class="font-note" style="display:none;"></div></div></div></div></div>
 
-  <!-- ↕️ লাইন ও প্যারাগ্রাফ স্পেসিং মোডাল -->
-  <div id="spacingModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>↕️ লাইন ও প্যারাগ্রাফ স্পেসিং</h3>
-        <button id="btnCloseSpacing" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <label>লাইন স্পেসিং</label>
-          <select id="spLineHeight">
-            <option value="1.0">1.0 (Single)</option>
-            <option value="1.15">1.15 (MS Word)</option>
-            <option value="1.25">1.25</option>
-            <option value="1.35">1.35</option>
-            <option value="1.5">1.5 Lines</option>
-            <option value="1.75">1.75</option>
-            <option value="2.0">2.0 (Double)</option>
-            <option value="2.5">2.5</option>
-            <option value="3.0">3.0</option>
-          </select>
-        </div>
-        <div class="margin-grid">
-          <div><label>আগের ফাঁকা (Before pt)</label><input type="number" id="spBefore" min="0" max="40" step="1" value="0" /></div>
-          <div><label>পরের ফাঁকা (After pt)</label><input type="number" id="spAfter" min="0" max="40" step="1" value="0" /></div>
-        </div>
-        <div class="form-row">
-          <label>প্রথম লাইন ইন্ডেন্ট (First Line Indent)</label>
-          <select id="spIndent">
-            <option value="0">নেই (0 mm)</option>
-            <option value="12.7">০.৫ ইঞ্চি (12.7 mm)</option>
-            <option value="19">০.৭৫ ইঞ্চি (19 mm)</option>
-            <option value="25.4">১ ইঞ্চি (25.4 mm)</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btnCancelSpacing" class="btn btn-cancel">বাতিল</button>
-        <button id="btnApplySpacing" class="btn btn-apply">প্রয়োগ করুন</button>
-      </div>
-    </div>
-  </div>
+  <div id="listModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>🔢 ক্রমিক নং ও বুলেট</h3><button class="modal-close" data-close="listModal">&times;</button></div><div class="modal-body"><div class="list-style-grid" id="numStyleGrid"><button type="button" class="list-opt" data-kind="ol" data-style="bengali">১. ২. ৩.<small>বাংলা</small></button><button type="button" class="list-opt" data-kind="ol" data-style="bengali-paren">১) ২) ৩)<small>ব্র্যাকেট</small></button><button type="button" class="list-opt" data-kind="ol" data-style="bengali-alpha">ক. খ. গ.<small>বর্ণ</small></button><button type="button" class="list-opt" data-kind="ol" data-style="decimal">1. 2. 3.<small>English</small></button><button type="button" class="list-opt" data-kind="ol" data-style="upper-alpha">A. B. C.</button><button type="button" class="list-opt" data-kind="ol" data-style="lower-alpha">a. b. c.</button><button type="button" class="list-opt" data-kind="ol" data-style="upper-roman">I. II. III.</button><button type="button" class="list-opt" data-kind="ol" data-style="lower-roman">i. ii. iii.</button></div><div class="list-style-grid" id="bulletStyleGrid"><button type="button" class="list-opt" data-kind="ul" data-style="disc">• গোল</button><button type="button" class="list-opt" data-kind="ul" data-style="circle">◦ বৃত্ত</button><button type="button" class="list-opt" data-kind="ul" data-style="square">▪ বক্স</button><button type="button" class="list-opt" data-kind="ul" data-style="arrow-bullet">➢ তীর</button><button type="button" class="list-opt" data-kind="ul" data-style="check-bullet">✓ টিক</button><button type="button" class="list-opt" data-kind="none" data-style="none">✕ বাতিল</button></div></div></div></div>
 
-  <!-- 💾 সেভ অপশন মোডাল -->
-  <div id="saveModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>💾 ডকুমেন্ট সেভ করুন</h3>
-        <button id="btnCloseSaveModal" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row"><label>ফাইলের নাম</label><input type="text" id="saveModalTitle" class="full-input" /></div>
-        <button type="button" id="btnSaveDraftOnly" class="save-opt-btn"><strong>📝 প্রজেক্ট ড্রাফটে সেভ করুন</strong><small>অ্যাপের ড্রাফট ফোল্ডারে সেভ থাকবে</small></button>
-        <button type="button" id="btnSaveAsWord" class="save-opt-btn word-opt"><strong>📘 Word (.docx) ফোল্ডারে সেভ করুন</strong><small>My Files → Downloads/EasyWordEditor/Word</small></button>
-        <button type="button" id="btnSaveAsPdf" class="save-opt-btn pdf-opt"><strong>📕 PDF ফোল্ডারে সেভ করুন</strong><small>My Files → Downloads/EasyWordEditor/PDF</small></button>
-      </div>
-    </div>
-  </div>
+  <div id="spacingModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>↕️ লাইন ও প্যারাগ্রাফ স্পেসিং</h3><button class="modal-close" data-close="spacingModal">&times;</button></div><div class="modal-body"><select id="spLineHeight" class="full-input"><option value="1.0">1.0</option><option value="1.15">1.15</option><option value="1.25">1.25</option><option value="1.35">1.35</option><option value="1.5">1.5</option><option value="2.0">2.0</option><option value="2.5">2.5</option></select><div class="margin-grid"><div><label>Before (pt)</label><input type="number" id="spBefore" min="0" max="40" value="0" /></div><div><label>After (pt)</label><input type="number" id="spAfter" min="0" max="40" value="0" /></div></div><select id="spIndent" class="full-input"><option value="0">ইন্ডেন্ট: নেই</option><option value="12.7">ইন্ডেন্ট: 0.5"</option><option value="25.4">ইন্ডেন্ট: 1"</option></select></div><div class="modal-footer"><button class="btn btn-cancel" data-close="spacingModal">বাতিল</button><button id="btnApplySpacing" class="btn btn-apply">প্রয়োগ</button></div></div></div>
 
-  <!-- 📂 ফাইল ম্যানেজার মোডাল -->
-  <div id="docsModal" class="modal-overlay">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>📂 ফাইল ম্যানেজার</h3>
-        <button id="btnCloseDocs" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="folder-tabs" id="folderTabs">
-          <button type="button" class="ftab active" data-tab="drafts">📝 ড্রাফট</button>
-          <button type="button" class="ftab" data-tab="pdf">📕 PDF ফোল্ডার</button>
-          <button type="button" class="ftab" data-tab="word">📘 Word ফোল্ডার</button>
-        </div>
-        <div id="draftActionsRow" class="inline-controls">
-          <button type="button" id="btnNewDoc" class="btn btn-apply">+ নতুন ডকুমেন্ট</button>
-          <label class="btn btn-insert file-btn">📄 .docx / .txt খুলুন<input type="file" id="importDocInput" accept=".docx,.txt,.html" hidden /></label>
-        </div>
-        <div id="folderHint" class="folder-hint" style="display:none;"></div>
-        <input type="text" id="docSearchInput" class="full-input" placeholder="🔍 ফাইল খুঁজুন..." />
-        <div id="docsList" class="docs-list"></div>
-      </div>
-    </div>
-  </div>
+  <div id="saveModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>💾 সেভ করুন</h3><button class="modal-close" data-close="saveModal">&times;</button></div><div class="modal-body"><input type="text" id="saveModalTitle" class="full-input" /><button type="button" id="btnSaveDraftOnly" class="save-opt-btn"><strong>📝 ড্রাফটে সেভ</strong></button><button type="button" id="btnSaveAsWord" class="save-opt-btn word-opt"><strong>📘 Word (.docx) ফোল্ডারে সেভ</strong></button><button type="button" id="btnSaveAsPdf" class="save-opt-btn pdf-opt"><strong>📕 PDF ফোল্ডারে সেভ</strong></button></div></div></div>
 
-  <!-- 📜 স্ট্যাম্প মোডাল -->
-  <div id="stampModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>📜 স্ট্যাম্প পেপার সেটআপ</h3>
-        <button id="btnCloseStamp" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <label class="chk-label"><input type="checkbox" id="chkStampMode" /> স্ট্যাম্প পেপার মোড চালু করুন</label>
-        <div class="form-row">
-          <label>স্ট্যাম্পের ধরন</label>
-          <select id="stampPresetSelect">
-            <option value="95">নন-জুডিশিয়াল স্ট্যাম্প (95 mm / ~৩.৭৫")</option>
-            <option value="102">বড় স্ট্যাম্প / হলফনামা (102 mm / ৪")</option>
-            <option value="76">কার্ট্রিজ / কোর্ট স্ট্যাম্প (76 mm / ৩")</option>
-            <option value="custom">কাস্টম</option>
-          </select>
-        </div>
-        <div class="form-row">
-          <label>স্ট্যাম্পের খালি জায়গা: <strong id="stampRangeLabel">95 mm</strong></label>
-          <input type="range" id="stampHeightRange" min="40" max="150" step="1" value="95" />
-          <input type="number" id="stampHeightInput" class="full-input" min="20" max="170" step="1" value="95" />
-        </div>
-        <label class="chk-label"><input type="checkbox" id="chkStampLegal" checked /> স্ট্যাম্পের জন্য পেজ সাইজ Legal দিন</label>
-      </div>
-      <div class="modal-footer">
-        <button id="btnCancelStamp" class="btn btn-cancel">বাতিল</button>
-        <button id="btnApplyStamp" class="btn btn-apply">চালু / সেভ করুন</button>
-      </div>
-    </div>
-  </div>
+  <div id="docsModal" class="modal-overlay"><div class="modal-card modal-wide"><div class="modal-header"><h3>📂 ফাইল ম্যানেজার</h3><button class="modal-close" data-close="docsModal">&times;</button></div><div class="modal-body"><div class="folder-tabs" id="folderTabs"><button type="button" class="ftab active" data-tab="drafts">📝 ড্রাফট</button><button type="button" class="ftab" data-tab="pdf">📕 PDF</button><button type="button" class="ftab" data-tab="word">📘 Word</button></div><div id="draftActionsRow" class="inline-controls"><button type="button" id="btnBackupAll" class="btn btn-cancel">💾 ব্যাকআপ</button><label class="btn btn-cancel file-btn">📥 রিস্টোর<input type="file" id="restoreBackupInput" accept=".json" hidden /></label><label class="btn btn-insert file-btn">📄 .docx খুলুন<input type="file" id="importDocInput" accept=".docx,.txt,.html" hidden /></label></div><div id="folderHint" class="folder-hint" style="display:none;"></div><input type="text" id="docSearchInput" class="full-input" placeholder="🔍 খুঁজুন..." /><div id="docsList" class="docs-list"></div></div></div></div>
 
-  <!-- 🎨 থিম মোডাল -->
-  <div id="themeModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>🎨 অ্যাপের থিম পরিবর্তন</h3>
-        <button id="btnCloseTheme" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="theme-grid" id="themeGrid">
-          <button type="button" class="theme-card" data-theme="blue"><span class="theme-dot" style="background:#185abd"></span>Classic Blue (নীল)</button>
-          <button type="button" class="theme-card" data-theme="green"><span class="theme-dot" style="background:#107c41"></span>Office Green (সবুজ)</button>
-          <button type="button" class="theme-card" data-theme="purple"><span class="theme-dot" style="background:#6d28d9"></span>Royal Purple (বেগুনি)</button>
-          <button type="button" class="theme-card" data-theme="crimson"><span class="theme-dot" style="background:#b91c1c"></span>Legal Crimson (লাল)</button>
-          <button type="button" class="theme-card" data-theme="sepia"><span class="theme-dot" style="background:#92400e"></span>Warm Sepia (ক্লাসিক)</button>
-          <button type="button" class="theme-card" data-theme="dark"><span class="theme-dot" style="background:#111827"></span>Dark Mode (ডার্ক)</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="stampModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>📜 স্ট্যাম্প পেপার</h3><button class="modal-close" data-close="stampModal">&times;</button></div><div class="modal-body"><label class="chk-label"><input type="checkbox" id="chkStampMode" /> স্ট্যাম্প মোড চালু</label><select id="stampPresetSelect" class="full-input"><option value="95">নন-জুডিশিয়াল (95mm)</option><option value="102">বড় স্ট্যাম্প (102mm)</option><option value="76">কার্ট্রিজ (76mm)</option><option value="custom">কাস্টম</option></select><label>খালি জায়গা: <strong id="stampRangeLabel">95 mm</strong></label><input type="range" id="stampHeightRange" min="40" max="150" value="95" /><input type="number" id="stampHeightInput" class="full-input" min="20" max="170" value="95" /><label class="chk-label"><input type="checkbox" id="chkStampLegal" checked /> Legal পেজ সেট</label></div><div class="modal-footer"><button class="btn btn-cancel" data-close="stampModal">বাতিল</button><button id="btnApplyStamp" class="btn btn-apply">চালু</button></div></div></div>
 
-  <!-- ⊞ টেবিল মোডাল -->
-  <div id="tableModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>⊞ টেবিল যোগ করুন</h3>
-        <button id="btnCloseTableModal" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="insert-title">ছকে ট্যাপ করেই টেবিল বানান (<span id="gridDimLabel">0 × 0</span>):</div>
-        <div id="visualTableGrid" class="visual-table-grid"></div>
-        <div class="divider-h"></div>
-        <div class="insert-title">অথবা সংখ্যা লিখে দিন:</div>
-        <div class="inline-controls">
-          <input type="number" id="tblRows" min="1" max="30" value="3" />
-          <span>×</span>
-          <input type="number" id="tblCols" min="1" max="15" value="3" />
-          <button type="button" id="btnDoInsertTable" class="btn btn-apply">যোগ করুন</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="tableModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>⊞ টেবিল</h3><button class="modal-close" data-close="tableModal">&times;</button></div><div class="modal-body"><div class="insert-title">ট্যাপ করুন (<span id="gridDimLabel">0 × 0</span>):</div><div id="visualTableGrid" class="visual-table-grid"></div><div class="inline-controls"><input type="number" id="tblRows" min="1" max="30" value="3" /><span>×</span><input type="number" id="tblCols" min="1" max="15" value="3" /><button type="button" id="btnDoInsertTable" class="btn btn-apply">যোগ করুন</button></div></div></div></div>
 
-  <!-- 🔍 খুঁজুন ও বদলান মোডাল -->
-  <div id="findModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>🔍 খুঁজুন ও বদলান</h3>
-        <button id="btnCloseFind" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row"><label>কী খুঁজতে চান?</label><input type="text" id="findInput" class="full-input" placeholder="শব্দ লিখুন..." /></div>
-        <div class="form-row"><label>কী দিয়ে বদলাবেন?</label><input type="text" id="replaceInput" class="full-input" placeholder="নতুন শব্দ..." /></div>
-        <div class="inline-controls">
-          <label class="chk-label"><input type="checkbox" id="findMatchCase" /> বড়/ছোট হাতের অক্ষর মিলান</label>
-          <span id="findCountText" class="find-count"></span>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" id="btnReplaceOne" class="btn btn-cancel">একটি বদলান</button>
-        <button type="button" id="btnReplaceAll" class="btn btn-apply">সব বদলান</button>
-      </div>
-    </div>
-  </div>
+  <div id="findModal" class="modal-overlay"><div class="modal-card"><div class="modal-header"><h3>🔍 খুঁজুন ও বদলান</h3><button class="modal-close" data-close="findModal">&times;</button></div><div class="modal-body"><input type="text" id="findInput" class="full-input" placeholder="খুঁজুন..." /><input type="text" id="replaceInput" class="full-input" placeholder="নতুন শব্দ..." /><div class="inline-controls"><label class="chk-label"><input type="checkbox" id="findMatchCase" /> Match Case</label><span id="findCountText" class="find-count"></span></div></div><div class="modal-footer"><button id="btnReplaceOne" class="btn btn-cancel">একটি</button><button id="btnReplaceAll" class="btn btn-apply">সব</button></div></div></div>
 
-  <!-- ➕ ইনসার্ট ও আর্ট মোডাল -->
-  <div id="insertModal" class="modal-overlay">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>➕ ইনসার্ট, শেপ ও আর্ট</h3>
-        <button id="btnCloseInsert" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="insert-section">
-          <div class="insert-title">🔷 শেপ ও জ্যামিতিক সিম্বল (টেনে ছোট-বড় করা যাবে)</div>
-          <div class="inline-controls">
-            <label class="color-label"><span>বর্ডার</span><input type="color" id="shapePresetStroke" value="#0f172a" /></label>
-            <label class="color-label"><span>ভেতর</span><input type="color" id="shapePresetFill" value="#dbeafe" /></label>
-            <label class="chk-label"><input type="checkbox" id="chkShapeTransparent" checked /> ভেতরে খালি রাখুন</label>
-          </div>
-          <div class="shape-grid" id="shapeGrid">
-            <button type="button" class="shape-opt" data-shape="circle">
-              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>বৃত্ত</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="oval">
-              <svg viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="17" ry="11" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>ডিম্বাকৃতি</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="triangle">
-              <svg viewBox="0 0 40 40"><polygon points="20,5 36,34 4,34" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>ত্রিভুজ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="right-triangle">
-              <svg viewBox="0 0 40 40"><polygon points="7,6 7,34 35,34" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>সমকোণী ত্রিভুজ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="rect">
-              <svg viewBox="0 0 40 40"><rect x="4" y="10" width="32" height="20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>চতুর্ভুজ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="square">
-              <svg viewBox="0 0 40 40"><rect x="7" y="7" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>বর্গ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="diamond">
-              <svg viewBox="0 0 40 40"><polygon points="20,4 36,20 20,36 4,20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>রম্বস</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="pentagon">
-              <svg viewBox="0 0 40 40"><polygon points="20,4 36,16 30,35 10,35 4,16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>পঞ্চভুজ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="hexagon">
-              <svg viewBox="0 0 40 40"><polygon points="11,6 29,6 37,20 29,34 11,34 3,20" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-              <span>ষড়ভুজ</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="star">
-              <svg viewBox="0 0 40 40"><polygon points="20,4 24.5,14.5 36,15.5 27,23 30,35 20,28.5 10,35 13,23 4,15.5 15.5,14.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
-              <span>তারা</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="arrow-right">
-              <svg viewBox="0 0 40 40"><polygon points="4,15 23,15 23,8 37,20 23,32 23,25 4,25" fill="none" stroke="currentColor" stroke-width="2.3"/></svg>
-              <span>ডান তীর</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="arrow-left">
-              <svg viewBox="0 0 40 40"><polygon points="36,15 17,15 17,8 3,20 17,32 17,25 36,25" fill="none" stroke="currentColor" stroke-width="2.3"/></svg>
-              <span>বাম তীর</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="arrow-both">
-              <svg viewBox="0 0 40 40"><polygon points="3,20 12,10 12,16 28,16 28,10 37,20 28,30 28,24 12,24 12,30" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
-              <span>দুইমুখী তীর</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="heart">
-              <svg viewBox="0 0 40 40"><path d="M20 35 C20 35 5 24 5 14 C5 8.5 9.5 5 14 5 C17 5 19.2 6.8 20 9 C20.8 6.8 23 5 26 5 C30.5 5 35 8.5 35 14 C35 24 20 35 20 35 Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
-              <span>হৃদয়</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="check-badge">
-              <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2.3"/><polyline points="13,20 18,26 28,14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
-              <span>টিক চিহ্ন</span>
-            </button>
-            <button type="button" class="shape-opt" data-shape="line">
-              <svg viewBox="0 0 40 40"><line x1="4" y1="20" x2="36" y2="20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
-              <span>সরলরেখা</span>
-            </button>
-          </div>
-        </div>
+  <div id="insertModal" class="modal-overlay"><div class="modal-card modal-wide"><div class="modal-header"><h3>➕ ইনসার্ট ও সিম্বল</h3><button class="modal-close" data-close="insertModal">&times;</button></div><div class="modal-body">
+    <div class="insert-section"><div class="insert-title">🖼️ ছবি ও ছবির লেখা তোলা (OCR)</div><div class="inline-controls"><select id="insertImgWidth"><option value="40%">40%</option><option value="65%" selected>65%</option><option value="100%">100%</option></select><label class="btn btn-apply file-btn">ছবি নিন<input type="file" id="insertImgInput" accept="image/*" hidden /></label><label class="btn btn-insert file-btn">📝 OCR<input type="file" id="directOcrImgInput" accept="image/*" hidden /></label></div></div>
+    <div class="insert-section"><div class="insert-title">★ MS Word সিম্বল ও মুভযোগ্য শেপ</div><label class="chk-label"><input type="checkbox" id="chkFloatSymbol" checked /> ✋ ফ্লোটিং বক্স হিসেবে (হাত দিয়ে মুভ ও বড়-ছোট করা যাবে)</label><div class="symbol-grid" id="symbolGrid"><button>৳</button><button>✓</button><button>✔</button><button>✗</button><button>★</button><button>☆</button><button>→</button><button>←</button><button>↑</button><button>↓</button><button>⇒</button><button>⇔</button><button>➔</button><button>•</button><button>❖</button><button>✦</button><button>§</button><button>¶</button><button>©</button><button>®</button><button>™</button><button>№</button><button>°</button><button>±</button><button>×</button><button>÷</button><button>≠</button><button>≈</button><button>≤</button><button>≥</button><button>√</button><button>∞</button><button>π</button><button>∑</button><button>□</button><button>■</button><button>○</button><button>●</button><button>△</button><button>◆</button><button>☎</button><button>✉</button><button>⚖️</button><button>—</button></div></div>
+    <div class="insert-section"><div class="insert-title">➖ দাগ ও বক্স</div><div class="quick-grid"><button id="btnInsShortLine" class="quick-btn">─ ছোট দাগ</button><button id="btnInsMedLine" class="quick-btn">── মাঝারি</button><button id="btnInsHr" class="quick-btn">─── পুরো দাগ</button><button id="btnInsDoubleLine" class="quick-btn">══ ডাবল</button><button id="btnInsPageBreak" class="quick-btn">📄 নতুন পেজ</button><button id="btnInsBox" class="quick-btn">📦 নোটিশ বক্স</button><button id="btnInsBnDate" class="quick-btn">📅 বাংলা তারিখ</button><button id="btnInsEnDate" class="quick-btn">📅 Eng Date</button><button id="btnInsLink" class="quick-btn">🔗 লিংক</button></div></div>
+    <div class="insert-section"><div class="insert-title">🎨 আর্ট / স্বাক্ষর</div><div class="art-tools"><select id="artToolMode"><option value="pen">✏️ কলম</option><option value="line">╱ লাইন</option><option value="rect">▭ বক্স</option><option value="circle">◯ বৃত্ত</option><option value="arrow">➔ তীর</option></select><select id="artBrushSize"><option value="2">চিকন</option><option value="4" selected>মাঝারি</option><option value="8">মোটা</option></select><input type="color" id="artColor" value="#0f172a" /></div><canvas id="sigCanvas" class="sig-canvas" width="340" height="140"></canvas><div class="inline-controls"><button id="btnSigClear" class="btn btn-cancel">মুছুন</button><button id="btnSigInsert" class="btn btn-apply">ইনসার্ট</button></div></div>
+  </div></div></div>
 
-        <div class="insert-section">
-          <div class="insert-title">🖼️ ছবি ও ছবির লেখা তোলা (OCR)</div>
-          <div class="inline-controls">
-            <select id="insertImgWidth">
-              <option value="40%">ছোট (40%)</option>
-              <option value="65%" selected>মাঝারি (65%)</option>
-              <option value="100%">পুরো পেজ (100%)</option>
-            </select>
-            <label class="btn btn-apply file-btn">ছবি নিন<input type="file" id="insertImgInput" accept="image/*" hidden /></label>
-            <label class="btn btn-insert file-btn">📝 ছবি → লেখা (OCR)<input type="file" id="directOcrImgInput" accept="image/*" hidden /></label>
-          </div>
-        </div>
-
-        <div class="insert-section">
-          <div class="insert-title">➖ দাগ / লাইন যোগ করুন</div>
-          <div class="quick-grid">
-            <button type="button" id="btnInsShortLine" class="quick-btn">─ ছোট দাগ (বাদী/স্বাক্ষর)</button>
-            <button type="button" id="btnInsMedLine" class="quick-btn">── মাঝারি দাগ (৫০%)</button>
-            <button type="button" id="btnInsHr" class="quick-btn">─── পুরো পেজ দাগ (১০০%)</button>
-            <button type="button" id="btnInsDoubleLine" class="quick-btn">══ ডাবল দাগ (Double)</button>
-          </div>
-        </div>
-
-        <div class="insert-section">
-          <div class="insert-title">🎨 আর্ট / স্বাক্ষর আঁকুন (Draw & Insert)</div>
-          <div class="art-tools">
-            <select id="artToolMode">
-              <option value="pen">✏️ কলম</option>
-              <option value="line">╱ লাইন</option>
-              <option value="rect">▭ বক্স</option>
-              <option value="circle">◯ বৃত্ত</option>
-              <option value="arrow">➔ তীর</option>
-            </select>
-            <select id="artBrushSize">
-              <option value="2">চিকন</option>
-              <option value="4" selected>মাঝারি</option>
-              <option value="8">মোটা</option>
-            </select>
-            <input type="color" id="artColor" value="#0f172a" />
-          </div>
-          <canvas id="sigCanvas" class="sig-canvas" width="340" height="150"></canvas>
-          <div class="inline-controls">
-            <button type="button" id="btnSigClear" class="btn btn-cancel">মুছুন</button>
-            <button type="button" id="btnSigInsert" class="btn btn-apply">ডকুমেন্টে ইনসার্ট করুন</button>
-          </div>
-        </div>
-
-        <div class="insert-section">
-          <div class="insert-title">📄 পেজ ও অন্যান্য</div>
-          <div class="quick-grid">
-            <button type="button" id="btnInsPageBreak" class="quick-btn">📄 নতুন ব্ল্যাংক পেজ</button>
-            <button type="button" id="btnInsBox" class="quick-btn">📦 নোটিশ বক্স</button>
-            <button type="button" id="btnInsBnDate" class="quick-btn">📅 বাংলা তারিখ</button>
-            <button type="button" id="btnInsEnDate" class="quick-btn">📅 English Date</button>
-            <button type="button" id="btnInsLink" class="quick-btn">🔗 ওয়েব লিংক</button>
-          </div>
-        </div>
-
-        <div class="insert-section">
-          <div class="insert-title">★ প্রতীক (Symbols)</div>
-          <div class="symbol-grid" id="symbolGrid">
-            <button type="button">৳</button><button type="button">✓</button>
-            <button type="button">✗</button><button type="button">★</button>
-            <button type="button">→</button><button type="button">•</button>
-            <button type="button">©</button><button type="button">®</button>
-            <button type="button">™</button><button type="button">°</button>
-            <button type="button">±</button><button type="button">×</button>
-            <button type="button">÷</button><button type="button">—</button>
-            <button type="button">△</button><button type="button">□</button>
-            <button type="button">○</button><button type="button">◇</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 📐 পেজ ও মার্জিন সেটআপ মোডাল -->
-  <div id="pageSetupModal" class="modal-overlay">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h3>📐 পেজ ও মার্জিন সেটআপ (MS Word)</h3>
-        <button id="btnCloseModal" class="modal-close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="inline-controls">
-          <div class="form-row" style="flex:1;">
-            <label>মাপের একক (Unit)</label>
-            <select id="marginUnitSelect">
-              <option value="mm" selected>মিলিমিটার (mm)</option>
-              <option value="in">ইঞ্চি (Inch)</option>
-              <option value="cm">সেন্টিমিটার (cm)</option>
-            </select>
-          </div>
-          <div class="form-row" style="flex:1;">
-            <label>ওরিয়েন্টেশন</label>
-            <select id="modalOrientation">
-              <option value="portrait">লম্বা (Portrait)</option>
-              <option value="landscape">আড়াআড়ি (Landscape)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <label>মার্জিন প্রিসেট (MS Word Margins)</label>
-          <select id="modalMarginPreset">
-            <option value="normal">Normal (সবদিকে 1" / 25.4mm)</option>
-            <option value="narrow">Narrow (সবদিকে 0.5" / 12.7mm)</option>
-            <option value="moderate">Moderate (উপর-নিচ 1", বাম-ডান 0.75")</option>
-            <option value="wide">Wide (উপর-নিচ 1", বাম-ডান 2")</option>
-            <option value="legal">কোর্ট / আরজি (উপর-নিচ 1", বাম 1.5", ডান 0.75")</option>
-            <option value="custom">Custom (নিজের মাপ)</option>
-          </select>
-        </div>
-
-        <div class="margin-grid">
-          <div><label>উপরে (Top)</label><input type="number" id="marginTop" step="0.05" value="25.4" /></div>
-          <div><label>নিচে (Bottom)</label><input type="number" id="marginBottom" step="0.05" value="25.4" /></div>
-          <div><label>বামে (Left)</label><input type="number" id="marginLeft" step="0.05" value="25.4" /></div>
-          <div><label>ডানে (Right)</label><input type="number" id="marginRight" step="0.05" value="25.4" /></div>
-        </div>
-
-        <div class="form-row">
-          <label>বাঁধাইয়ের বাড়তি মার্জিন (Gutter - বাম দিকে)</label>
-          <input type="number" id="marginGutter" min="0" step="0.05" value="0" />
-        </div>
-
-        <div class="form-row">
-          <label>পেজ সাইজ (Paper Size)</label>
-          <select id="modalPageSize">
-            <option value="a4">A4 (210 × 297 mm)</option>
-            <option value="legal">Legal (8.5 × 14 inch)</option>
-            <option value="letter">Letter (8.5 × 11 inch)</option>
-            <option value="foolscap">Foolscap (8.5 × 13 inch)</option>
-            <option value="custom">Custom Size (নিজের মাপ)</option>
-          </select>
-        </div>
-
-        <div id="customPaperRow" class="margin-grid" style="display:none;">
-          <div><label>প্রস্থ (Width mm)</label><input type="number" id="customPageW" min="80" max="500" value="210" /></div>
-          <div><label>উচ্চতা (Height mm)</label><input type="number" id="customPageH" min="80" max="600" value="297" /></div>
-        </div>
-
-        <label class="chk-label"><input type="checkbox" id="modalShowGuides" checked /> রুলার ও মার্জিন লাইন দেখান (View Ruler)</label>
-        <label class="chk-label"><input type="checkbox" id="modalShowPageNum" /> PDF-এ স্বয়ংক্রিয় পেজ নম্বর দেখান</label>
-
-        <div class="form-row">
-          <label>পেজের কালার (Page Color)</label>
-          <div class="color-presets">
-            <input type="color" id="modalPageColor" value="#ffffff" />
-            <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff"></button>
-            <button type="button" class="swatch" data-color="#fdf6e3" style="background:#fdf6e3"></button>
-            <button type="button" class="swatch" data-color="#eef6ff" style="background:#eef6ff"></button>
-            <button type="button" class="swatch" data-color="#eefaf0" style="background:#eefaf0"></button>
-            <button type="button" class="swatch" data-color="#fff0f3" style="background:#fff0f3"></button>
-          </div>
-        </div>
-        <div class="form-row">
-          <label>পেজ বর্ডার (Page Border)</label>
-          <select id="modalPageBorder">
-            <option value="none">বর্ডার নেই</option>
-            <option value="1px solid #222222">সাধারণ বর্ডার (Thin)</option>
-            <option value="2px solid #185abd">নীল অফিসিয়াল বর্ডার</option>
-            <option value="4px double #222222">ডাবল বর্ডার (Double)</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btnCancelSetup" class="btn btn-cancel">বাতিল</button>
-        <button id="btnApplySetup" class="btn btn-apply">সেট করুন (Apply)</button>
-      </div>
-    </div>
-  </div>
+  <div id="pageSetupModal" class="modal-overlay"><div class="modal-card modal-wide"><div class="modal-header"><h3>📐 পেজ ও মার্জিন সেটআপ</h3><button class="modal-close" data-close="pageSetupModal">&times;</button></div><div class="modal-body">
+    <div class="inline-controls"><div class="form-row" style="flex:1;"><label>একক</label><select id="marginUnitSelect"><option value="mm" selected>mm</option><option value="in">Inch</option><option value="cm">cm</option></select></div><div class="form-row" style="flex:1;"><label>ওরিয়েন্টেশন</label><select id="modalOrientation"><option value="portrait">লম্বা</option><option value="landscape">আড়াআড়ি</option></select></div></div>
+    <select id="modalMarginPreset" class="full-input"><option value="normal">Normal (1")</option><option value="narrow">Narrow (0.5")</option><option value="moderate">Moderate</option><option value="wide">Wide</option><option value="legal">কোর্ট / আরজি (বাম 1.5")</option><option value="custom">Custom</option></select>
+    <div class="margin-grid"><div><label>Top</label><input type="number" id="marginTop" step="0.05" value="25.4" /></div><div><label>Bottom</label><input type="number" id="marginBottom" step="0.05" value="25.4" /></div><div><label>Left</label><input type="number" id="marginLeft" step="0.05" value="25.4" /></div><div><label>Right</label><input type="number" id="marginRight" step="0.05" value="25.4" /></div></div>
+    <div class="form-row"><label>Gutter (বাঁধাই)</label><input type="number" id="marginGutter" min="0" step="0.05" value="0" class="full-input" /></div>
+    <select id="modalPageSize" class="full-input"><option value="a4">A4</option><option value="legal">Legal</option><option value="letter">Letter</option><option value="foolscap">Foolscap</option><option value="custom">Custom</option></select>
+    <div id="customPaperRow" class="margin-grid" style="display:none;"><div><label>Width mm</label><input type="number" id="customPageW" value="210" /></div><div><label>Height mm</label><input type="number" id="customPageH" value="297" /></div></div>
+    <div class="color-presets"><input type="color" id="modalPageColor" value="#ffffff" /><button class="swatch" data-color="#ffffff" style="background:#fff"></button><button class="swatch" data-color="#fdf6e3" style="background:#fdf6e3"></button><button class="swatch" data-color="#eef6ff" style="background:#eef6ff"></button><button class="swatch" data-color="#eefaf0" style="background:#eefaf0"></button></div>
+    <select id="modalPageBorder" class="full-input"><option value="none">বর্ডার নেই</option><option value="1px solid #222">পাতলা</option><option value="2px solid #185abd">নীল</option><option value="4px double #222">ডাবল</option></select>
+  </div><div class="modal-footer"><button class="btn btn-cancel" data-close="pageSetupModal">বাতিল</button><button id="btnApplySetup" class="btn btn-apply">সেট করুন</button></div></div></div>
 
   <style id="dynamicPrintStyle"></style>
 
   <script src="avro.js"></script>
   <script src="app.js"></script>
+  <script src="pro.js"></script>
 </body>
 </html>
