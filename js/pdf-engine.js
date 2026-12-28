@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Multi-Page PDF, HD ~300 DPI PNG/JPG, TXT/HTML & Print
-   Uses bundled html2pdf (html2canvas), pdf-lib & Android Print Bridge
+   Preserves Page Color & Clean Headers/Footers/Left Margin Notes
    Shared Namespace: window.EWE.pdf
    ========================================================================== */
 (function (global) {
@@ -14,10 +14,7 @@
       EWE.pagination.setMode('print');
     }
     var pages = Array.prototype.slice.call(global.document.querySelectorAll('#pagesContainer .doc-page'));
-    return {
-      prevMode: prevMode,
-      pages: pages
-    };
+    return { prevMode: prevMode, pages: pages };
   }
 
   function cloneCleanPageForRender(pageEl) {
@@ -25,27 +22,38 @@
     clone.style.boxShadow = 'none';
     clone.style.margin = '0';
     clone.style.transform = 'none';
-    clone.querySelectorAll('.margin-guide-box, .page-lock-badge, .ewe-page-break-marker, .doc-court-stamp-gap').forEach(function (el) {
-      if (el.classList.contains('doc-court-stamp-gap')) {
-        el.style.borderBottom = 'none';
-        el.textContent = '';
-      } else {
-        el.remove();
+    clone.querySelectorAll('.margin-guide-box, .page-lock-badge, .ewe-page-break-marker').forEach(function (el) {
+      el.remove();
+    });
+    clone.querySelectorAll('.doc-stamp-gap').forEach(function (el) {
+      el.style.borderBottom = 'none';
+      el.textContent = '';
+    });
+    clone.querySelectorAll('.doc-header-zone, .doc-footer-zone').forEach(function (el) {
+      el.style.border = 'none';
+    });
+    clone.querySelectorAll('.doc-header-text, .doc-footer-text, .doc-left-margin-note').forEach(function (el) {
+      if (!el.textContent.trim()) {
+        el.style.visibility = 'hidden';
       }
+      el.style.border = 'none';
+      el.style.background = 'transparent';
     });
     return clone;
   }
 
-  function renderPageToCanvas(pageEl, scale) {
+  function renderPageToCanvas(pageEl, scale, pageColor) {
     if (typeof global.html2pdf !== 'function') {
       return Promise.reject(new Error('html2pdf library missing'));
     }
+    var bgColor = pageColor || '#ffffff';
     var host = global.document.createElement('div');
     host.style.position = 'fixed';
     host.style.left = '-99999px';
     host.style.top = '0';
-    host.style.background = '#ffffff';
+    host.style.background = bgColor;
     var cleanPage = cloneCleanPageForRender(pageEl);
+    cleanPage.style.background = bgColor;
     host.appendChild(cleanPage);
     global.document.body.appendChild(host);
 
@@ -54,7 +62,7 @@
         html2canvas: {
           scale: scale || 2,
           useCORS: true,
-          backgroundColor: '#ffffff',
+          backgroundColor: bgColor,
           logging: false
         }
       })
@@ -79,6 +87,7 @@
 
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
+    var ps = docModel.pageSetup;
     var metrics = EWE.pagination.getPageMetrics(docModel);
     var prep = preparePrintClones();
 
@@ -91,24 +100,17 @@
       var chain = Promise.resolve();
       prep.pages.forEach(function (pg) {
         chain = chain.then(function () {
-          return renderPageToCanvas(pg, 2.2).then(function (canvas) {
+          return renderPageToCanvas(pg, 2.2, ps.pageColor).then(function (canvas) {
             var jpgUrl = canvas.toDataURL('image/jpeg', 0.94);
             return pdfDoc.embedJpg(jpgUrl).then(function (embedded) {
               var pdfPage = pdfDoc.addPage([widthPt, heightPt]);
-              pdfPage.drawImage(embedded, {
-                x: 0,
-                y: 0,
-                width: widthPt,
-                height: heightPt
-              });
+              pdfPage.drawImage(embedded, { x: 0, y: 0, width: widthPt, height: heightPt });
             });
           });
         });
       });
 
-      return chain.then(function () {
-        return pdfDoc.save();
-      });
+      return chain.then(function () { return pdfDoc.save(); });
     }).then(function (pdfBytes) {
       var blob = new Blob([pdfBytes], { type: 'application/pdf' });
       var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
@@ -129,6 +131,7 @@
 
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
+    var ps = docModel.pageSetup;
     var prep = preparePrintClones();
     var baseTitle = (docModel.title || 'page').replace(/[\\/:*?"<>|]/g, '_');
 
@@ -137,13 +140,10 @@
     var chain = Promise.resolve();
     prep.pages.forEach(function (pg, idx) {
       chain = chain.then(function () {
-        // Scale 3.125 on 96 DPI CSS = 300 DPI
-        return renderPageToCanvas(pg, 3.125).then(function (canvas) {
+        return renderPageToCanvas(pg, 3.125, ps.pageColor).then(function (canvas) {
           return new Promise(function (resolve) {
             canvas.toBlob(function (blob) {
-              var fname = prep.pages.length > 1
-                ? baseTitle + '_Page_' + (idx + 1) + ext
-                : baseTitle + ext;
+              var fname = prep.pages.length > 1 ? baseTitle + '_Page_' + (idx + 1) + ext : baseTitle + ext;
               EWE.storage.saveExportFile(blob, fname, mime, 'Images').then(resolve);
             }, mime, 0.96);
           });
@@ -176,10 +176,11 @@
   function exportStandaloneHtml() {
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
+    var bg = (docModel.pageSetup && docModel.pageSetup.pageColor) || '#ffffff';
     var htmlDoc =
       '<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8">' +
       '<title>' + (docModel.title || 'Document').replace(/</g, '&lt;') + '</title>' +
-      '<style>body{font-family:Kalpurush,sans-serif;max-width:820px;margin:24px auto;padding:16px;line-height:1.5;color:#111827;}table{width:100%;border-collapse:collapse;}td,th{border:1px solid #374151;padding:6px;}</style>' +
+      '<style>body{background:' + bg + ';font-family:Kalpurush,sans-serif;max-width:820px;margin:24px auto;padding:16px;line-height:1.5;color:#111827;}table{width:100%;border-collapse:collapse;}td,th{border:1px solid #374151;padding:6px;}</style>' +
       '</head><body>' + (docModel.contentHtml || '') + '</body></html>';
     var blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.html';
@@ -191,11 +192,7 @@
   function exportSingleDocJson() {
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
-    var payload = {
-      app: 'EASY WORD EDITOR',
-      version: 1,
-      documents: [docModel]
-    };
+    var payload = { app: 'EASY WORD EDITOR', version: 1, documents: [docModel] };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.json';
     EWE.storage.saveExportFile(blob, fname, 'application/json', 'Backups').then(function () {
@@ -206,9 +203,7 @@
   function printDocument() {
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
-    if (EWE.pagination.getMode() !== 'print') {
-      EWE.pagination.setMode('print');
-    }
+    if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
     setTimeout(function () {
       if (global.AndroidOffice && typeof global.AndroidOffice.printDocument === 'function') {
         global.AndroidOffice.printDocument(docModel.title || 'EASY WORD EDITOR');
