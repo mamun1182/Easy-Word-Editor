@@ -1,9 +1,11 @@
 {
-  "name": "bangla-office-word",
+  "name": "easy-word-editor",
   "version": "1.0.0",
-  "description": "BanglaOffice Word Document Editor",
+  "description": "EASY WORD EDITOR - All-in-One Offline Android Word & Document Studio",
+  "private": true,
   "scripts": {
-    "build": "echo 'Ready'"
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",
