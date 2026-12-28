@@ -12,12 +12,9 @@
     autoSaveTimer: null,
     snapshotTimer: null,
     typingTimer: null,
-    focusLevel: 0 // 0 = full UI, 1 = ribbon collapsed, 2 = full distraction-free
+    focusLevel: 0
   };
 
-  /* ========================================================================
-     UI Helpers: Toasts & Reusable Modal System
-     ======================================================================== */
   function showToast(msg, duration) {
     var box = global.document.getElementById('toastContainer');
     if (!box) return;
@@ -75,9 +72,6 @@
     closeModal: closeModal
   };
 
-  /* ========================================================================
-     View Routing & Theme Management
-     ======================================================================== */
   function switchView(viewName) {
     var views = global.document.querySelectorAll('.app-view');
     views.forEach(function (v) {
@@ -105,9 +99,6 @@
     });
   }
 
-  /* ========================================================================
-     2-Level Focus Mode & Auto-Hide Guides
-     ======================================================================== */
   function setFocusLevel(level) {
     state.focusLevel = Math.max(0, Math.min(2, Number(level) || 0));
     global.document.body.setAttribute('data-focus', String(state.focusLevel));
@@ -135,9 +126,6 @@
     }
   }
 
-  /* ========================================================================
-     Avro Phonetic Integration & Android Voice Typing
-     ======================================================================== */
   function setAvroMode(enabled) {
     if (!EWE.avro) return;
     EWE.avro.setEnabled(!!enabled);
@@ -186,18 +174,12 @@
         {
           label: 'বাংলা (bn-BD)',
           className: 'btn btn-primary',
-          onClick: function () {
-            closeModal();
-            triggerNativeVoice('bn-BD');
-          }
+          onClick: function () { closeModal(); triggerNativeVoice('bn-BD'); }
         },
         {
           label: 'English (en-US)',
           className: 'btn',
-          onClick: function () {
-            closeModal();
-            triggerNativeVoice('en-US');
-          }
+          onClick: function () { closeModal(); triggerNativeVoice('en-US'); }
         },
         { label: 'Cancel', className: 'btn', onClick: closeModal }
       ]
@@ -221,9 +203,7 @@
       var text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
       if (text) global.onNativeVoiceResult(text);
     };
-    rec.onerror = function () {
-      showToast('ভয়েস শনাক্ত করা যায়নি।');
-    };
+    rec.onerror = function () { showToast('ভয়েস শনাক্ত করা যায়নি।'); };
     rec.start();
     showToast('বলুন (' + lang + ')...');
   }
@@ -238,9 +218,6 @@
     showToast('Voice error: ' + (err || 'Unavailable'));
   };
 
-  /* ========================================================================
-     Document Lifecycle & 3-Tier Auto-Save
-     ======================================================================== */
   function openDocumentInEditor(doc) {
     EWE.doc.loadDocument(doc);
     var titleInput = global.document.getElementById('docTitleInput');
@@ -248,7 +225,7 @@
 
     setSaveBadge(true);
     switchView('editor');
-    EWE.pagination.renderDocument(false);
+    EWE.pagination.setMode(EWE.pagination.getMode());
     updateUndoRedoButtons();
     if (EWE.layout && typeof EWE.layout.syncUiFromDoc === 'function') {
       EWE.layout.syncUiFromDoc();
@@ -259,11 +236,34 @@
     var preset = presetKey || state.settings.defaultPaper || 'a4';
     var doc = EWE.doc.createDefaultDocument({
       paper: preset,
-      court: preset === 'court',
+      stampGapMm: preset === 'stamp' ? 95 : 0,
       defaultFont: state.settings.defaultFont
     });
     openDocumentInEditor(doc);
     EWE.storage.saveDocument(doc);
+  }
+
+  function openNewDocumentPicker() {
+    openModal({
+      title: '📄 নতুন ডকুমেন্ট তৈরি করুন',
+      html:
+        '<div style="display:flex;flex-direction:column;gap:8px;">' +
+          '<button type="button" class="btn btn-primary new-pick" data-p="a4" style="justify-content:flex-start;">📄 A4 পেজ (210 × 297 mm)</button>' +
+          '<button type="button" class="btn new-pick" data-p="legal" style="justify-content:flex-start;">📄 Legal পেজ (215.9 × 355.6 mm)</button>' +
+          '<button type="button" class="btn new-pick" data-p="letter" style="justify-content:flex-start;">📄 Letter পেজ (215.9 × 279.4 mm)</button>' +
+          '<button type="button" class="btn new-pick" data-p="stamp" style="justify-content:flex-start;">📜 স্ট্যাম্প পেজ (Stamp Size — 95mm ফাঁকাসহ)</button>' +
+        '</div>',
+      buttons: [{ label: 'Cancel', className: 'btn', onClick: closeModal }],
+      onMount: function (body) {
+        body.querySelectorAll('.new-pick').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var p = b.dataset.p;
+            closeModal();
+            createNewDocument(p);
+          });
+        });
+      }
+    });
   }
 
   function setSaveBadge(saved) {
@@ -333,9 +333,7 @@
         m.textContent = (d.folder || 'Drafts') + ' • ' + new Date(d.updatedAt || Date.now()).toLocaleString();
         info.appendChild(t);
         info.appendChild(m);
-        info.addEventListener('click', function () {
-          openDocumentInEditor(d);
-        });
+        info.addEventListener('click', function () { openDocumentInEditor(d); });
 
         var act = global.document.createElement('div');
         act.className = 'doc-item-actions';
@@ -343,9 +341,7 @@
         openBtn.type = 'button';
         openBtn.className = 'btn btn-sm';
         openBtn.textContent = 'Open';
-        openBtn.addEventListener('click', function () {
-          openDocumentInEditor(d);
-        });
+        openBtn.addEventListener('click', function () { openDocumentInEditor(d); });
         act.appendChild(openBtn);
 
         row.appendChild(info);
@@ -355,16 +351,13 @@
     });
   }
 
-  /* ========================================================================
-     Event Bindings & Keyboard Shortcuts
-     ======================================================================== */
   function bindEvents() {
     var byId = function (id) { return global.document.getElementById(id); };
 
-    // Dashboard Cards
     byId('cardNewDoc').addEventListener('click', function (e) {
       var tag = e.target.closest('[data-quick-new]');
-      createNewDocument(tag ? tag.dataset.quickNew : state.settings.defaultPaper);
+      if (tag) createNewDocument(tag.dataset.quickNew);
+      else openNewDocumentPicker();
     });
     byId('cardMyDocs').addEventListener('click', function () { switchView('files'); });
     byId('btnViewAllDocs').addEventListener('click', function () { switchView('files'); });
@@ -378,7 +371,6 @@
       b.addEventListener('click', function () { switchView('dashboard'); });
     });
 
-    // Editor Topbar
     byId('btnBackHome').addEventListener('click', function () {
       saveNow().then(function () { switchView('dashboard'); });
     });
@@ -406,12 +398,8 @@
     byId('btnViewMobile').addEventListener('click', function () { EWE.pagination.setMode('mobile'); });
     byId('btnViewPrint').addEventListener('click', function () { EWE.pagination.setMode('print'); });
 
-    byId('btnToggleAvro').addEventListener('click', function () {
-      setAvroMode(!EWE.avro.isEnabled());
-    });
-    byId('btnAvroCommit').addEventListener('click', function () {
-      EWE.avro.commitBuffer(' ');
-    });
+    byId('btnToggleAvro').addEventListener('click', function () { setAvroMode(!EWE.avro.isEnabled()); });
+    byId('btnAvroCommit').addEventListener('click', function () { EWE.avro.commitBuffer(' '); });
     byId('btnVoiceType').addEventListener('click', startVoiceTyping);
 
     byId('btnCollapseRibbon').addEventListener('click', function () {
@@ -423,7 +411,6 @@
     byId('btnViewFocus').addEventListener('click', function () { setFocusLevel(2); });
     byId('focusExitBtn').addEventListener('click', function () { setFocusLevel(0); });
 
-    // Ribbon Tabs
     global.document.querySelectorAll('.ribbon-tab').forEach(function (tabBtn) {
       tabBtn.addEventListener('click', function () {
         if (state.focusLevel === 1) setFocusLevel(0);
@@ -437,7 +424,6 @@
       });
     });
 
-    // View Tab Zoom & Toggles
     byId('btnZoomIn').addEventListener('click', function () {
       if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
       EWE.pagination.setZoom(EWE.pagination.getZoom() + 15);
@@ -472,20 +458,17 @@
       EWE.pagination.setPanLock(!(vp && vp.classList.contains('pan-locked')));
     });
 
-    // File Tab Core Buttons
-    byId('btnFileNew').addEventListener('click', function () { createNewDocument(); });
+    byId('btnFileNew').addEventListener('click', openNewDocumentPicker);
     byId('btnFileSave').addEventListener('click', function () { saveNow(); });
     byId('btnSaveAsTemplate').addEventListener('click', function () {
       if (EWE.court) EWE.court.saveCurrentAsTemplate();
     });
 
-    // Modal close
     byId('btnModalClose').addEventListener('click', closeModal);
     byId('modalBackdrop').addEventListener('click', function (e) {
       if (e.target === byId('modalBackdrop')) closeModal();
     });
 
-    // Settings bindings
     global.document.querySelectorAll('.theme-swatch').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applyTheme(btn.dataset.setTheme);
@@ -553,31 +536,17 @@
       inp.click();
     });
 
-    // Global OTG / Physical Keyboard Shortcuts
     global.document.addEventListener('keydown', function (e) {
       if (global.document.body.getAttribute('data-view') !== 'editor') return;
       if (!(e.ctrlKey || e.metaKey)) return;
 
       var k = e.key.toLowerCase();
-      if (k === 's') {
-        e.preventDefault();
-        saveNow();
-      } else if (k === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        if (EWE.doc.undo()) EWE.pagination.renderDocument(false);
-      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
-        e.preventDefault();
-        if (EWE.doc.redo()) EWE.pagination.renderDocument(false);
-      } else if (e.key === ']' && EWE.formatting) {
-        e.preventDefault();
-        EWE.formatting.stepFontSize(1);
-      } else if (e.key === '[' && EWE.formatting) {
-        e.preventDefault();
-        EWE.formatting.stepFontSize(-1);
-      } else if (k === 'f' && EWE.pro) {
-        e.preventDefault();
-        EWE.pro.openFindReplaceModal();
-      }
+      if (k === 's') { e.preventDefault(); saveNow(); }
+      else if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (EWE.doc.undo()) EWE.pagination.renderDocument(false); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (EWE.doc.redo()) EWE.pagination.renderDocument(false); }
+      else if (e.key === ']' && EWE.formatting) { e.preventDefault(); EWE.formatting.stepFontSize(1); }
+      else if (e.key === '[' && EWE.formatting) { e.preventDefault(); EWE.formatting.stepFontSize(-1); }
+      else if (k === 'f' && EWE.pro) { e.preventDefault(); EWE.pro.openFindReplaceModal(); }
     });
   }
 
@@ -604,10 +573,7 @@
             {
               label: 'বাদ দিন',
               className: 'btn',
-              onClick: function () {
-                EWE.storage.clearCrashDraft();
-                closeModal();
-              }
+              onClick: function () { EWE.storage.clearCrashDraft(); closeModal(); }
             }
           ]
         });
@@ -641,7 +607,6 @@
       EWE.pagination.init();
       bindEvents();
 
-      // Initialize feature modules if loaded
       ['formatting', 'insertTools', 'layout', 'court', 'docx', 'pdf', 'ocr', 'files', 'pdfEditor', 'paint', 'pro'].forEach(function (mod) {
         if (EWE[mod] && typeof EWE[mod].init === 'function') {
           EWE[mod].init();
@@ -651,7 +616,6 @@
       refreshDashboard();
       checkCrashRecovery();
 
-      // Periodic Tier-2 Snapshot every 25s when editing
       state.snapshotTimer = setInterval(function () {
         if (global.document.body.getAttribute('data-view') === 'editor' && EWE.doc.isDirty()) {
           EWE.doc.syncFromDom();
@@ -666,6 +630,7 @@
     switchView: switchView,
     openDocumentInEditor: openDocumentInEditor,
     createNewDocument: createNewDocument,
+    openNewDocumentPicker: openNewDocumentPicker,
     onDocumentChanged: onDocumentChanged,
     saveNow: saveNow,
     setFocusLevel: setFocusLevel,
