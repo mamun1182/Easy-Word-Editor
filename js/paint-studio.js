@@ -1,5 +1,7 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Full MS Paint Studio (Box/Lasso Cut-Move, Fill, Shapes, Text)
+   EASY WORD EDITOR - Full MS Paint Studio
+   Features: Box/Lasso Cut & Move, Transparent Sel, Flood Fill, Shapes,
+   AND Movable + Corner-Drag-Resizable Crisp Floating Text Layer
    Shared Namespace: window.EWE.paint
    ========================================================================== */
 (function (global) {
@@ -17,8 +19,8 @@
     startPt: null,
     lastPt: null,
     lassoPoints: [],
-    selection: null, // { x, y, w, h, lassoPoly?: Array }
-    floatingSel: null, // { x, y, w, h, canvas: HTMLCanvasElement, mode: 'move'|'resize', dragDx, dragDy }
+    selection: null,
+    floatingSel: null, // { x, y, w, h, canvas, isText?, textMeta?: {...}, mode?, dragDx?, dragDy?, resizeStart? }
     clipboardCanvas: null,
     initialized: false
   };
@@ -29,6 +31,55 @@
   function getBg() { return global.document.getElementById('inpPaintBg').value || '#ffffff'; }
   function getSize() { return Number(global.document.getElementById('rngPaintSize').value) || 4; }
   function getOpacity() { return (Number(global.document.getElementById('rngPaintOpacity').value) || 100) / 100; }
+
+  function syncPaintTextBar() {
+    var bar = global.document.getElementById('paintTextBar');
+    if (!bar) return;
+    var f = state.floatingSel;
+    if (!f || !f.isText || !f.textMeta) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    var m = f.textMeta;
+    global.document.getElementById('selPaintTextFont').value = m.font;
+    global.document.getElementById('btnPaintTextBold').classList.toggle('active', !!m.bold);
+    global.document.getElementById('btnPaintTextItalic').classList.toggle('active', !!m.italic);
+    global.document.getElementById('inpPaintTextColor').value = m.color;
+  }
+
+  function renderFloatingTextCanvas(floating) {
+    if (!floating || !floating.isText || !floating.textMeta) return;
+    var m = floating.textMeta;
+    var lines = String(m.text || 'Text').split('\n');
+    var sz = Math.max(10, Math.min(240, Number(m.sizePx) || 36));
+    var fontStr = (m.italic ? 'italic ' : '') + (m.bold ? 'bold ' : '') + sz + 'px ' + m.font;
+
+    var tmp = global.document.createElement('canvas');
+    var ctx = tmp.getContext('2d');
+    ctx.font = fontStr;
+    var maxW = 40;
+    lines.forEach(function (ln) {
+      var w = ctx.measureText(ln || ' ').width;
+      if (w > maxW) maxW = w;
+    });
+
+    tmp.width = Math.ceil(maxW + 16);
+    tmp.height = Math.ceil(lines.length * sz * 1.25 + 12);
+
+    ctx = tmp.getContext('2d');
+    ctx.globalAlpha = m.opacity !== undefined ? m.opacity : 1;
+    ctx.font = fontStr;
+    ctx.fillStyle = m.color || '#111827';
+    ctx.textBaseline = 'top';
+    lines.forEach(function (ln, i) {
+      ctx.fillText(ln, 8, 6 + i * (sz * 1.25));
+    });
+
+    floating.canvas = tmp;
+    floating.w = tmp.width;
+    floating.h = tmp.height;
+  }
 
   function pushUndo() {
     var cv = getMainCanvas();
@@ -57,6 +108,7 @@
     state.selection = null;
     applyZoom();
     redrawUi();
+    syncPaintTextBar();
   }
 
   function applyZoom() {
@@ -94,6 +146,7 @@
     pushUndo();
     applyZoom();
     redrawUi();
+    syncPaintTextBar();
   }
 
   function commitFloatingSelection() {
@@ -106,6 +159,7 @@
     state.selection = null;
     pushUndo();
     redrawUi();
+    syncPaintTextBar();
   }
 
   function makeTransparentWhite(canvas) {
@@ -113,9 +167,7 @@
     var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     var d = img.data;
     for (var i = 0; i < d.length; i += 4) {
-      if (d[i] > 236 && d[i + 1] > 236 && d[i + 2] > 236) {
-        d[i + 3] = 0;
-      }
+      if (d[i] > 236 && d[i + 1] > 236 && d[i + 2] > 236) d[i + 3] = 0;
     }
     ctx.putImageData(img, 0, 0);
   }
@@ -174,24 +226,16 @@
 
     state.clipboardCanvas = clip;
     if (isCut) {
-      state.floatingSel = {
-        x: sel.x,
-        y: sel.y,
-        w: sel.w,
-        h: sel.h,
-        canvas: clip
-      };
+      state.floatingSel = { x: sel.x, y: sel.y, w: sel.w, h: sel.h, canvas: clip };
       state.selection = null;
       redrawUi();
+      syncPaintTextBar();
     } else {
       EWE.ui.showToast('সিলেকশন Copy হয়েছে (Paste বাটনে ট্যাপ করুন)');
     }
     return true;
   }
 
-  /* ========================================================================
-     Flood Fill (Paint Bucket)
-     ======================================================================== */
   function hexToRgb(hex) {
     var clean = hex.replace('#', '');
     return [
@@ -204,10 +248,8 @@
   function floodFill(startX, startY) {
     var cv = getMainCanvas();
     var ctx = cv.getContext('2d');
-    var w = cv.width;
-    var h = cv.height;
-    var sx = Math.floor(startX);
-    var sy = Math.floor(startY);
+    var w = cv.width, h = cv.height;
+    var sx = Math.floor(startX), sy = Math.floor(startY);
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
 
     var imgData = ctx.getImageData(0, 0, w, h);
@@ -217,21 +259,15 @@
     var fillRgb = hexToRgb(getFg());
     var fr = fillRgb[0], fg = fillRgb[1], fb = fillRgb[2], fa = Math.round(getOpacity() * 255);
 
-    if (Math.abs(sr - fr) < 4 && Math.abs(sg - fg) < 4 && Math.abs(sb - fb) < 4 && Math.abs(sa - fa) < 4) {
-      return;
-    }
+    if (Math.abs(sr - fr) < 4 && Math.abs(sg - fg) < 4 && Math.abs(sb - fb) < 4 && Math.abs(sa - fa) < 4) return;
 
     var tol = 32;
     var match = function (idx) {
-      return Math.abs(d[idx] - sr) <= tol &&
-        Math.abs(d[idx + 1] - sg) <= tol &&
-        Math.abs(d[idx + 2] - sb) <= tol &&
-        Math.abs(d[idx + 3] - sa) <= tol;
+      return Math.abs(d[idx] - sr) <= tol && Math.abs(d[idx + 1] - sg) <= tol && Math.abs(d[idx + 2] - sb) <= tol && Math.abs(d[idx + 3] - sa) <= tol;
     };
 
     var stack = [[sx, sy]];
     var visited = new Uint8Array(w * h);
-
     while (stack.length > 0) {
       var pt = stack.pop();
       var x = pt[0], y = pt[1];
@@ -239,23 +275,14 @@
       if (x < 0 || x >= w || y < 0 || y >= h || visited[pIdx]) continue;
       var cIdx = pIdx * 4;
       if (!match(cIdx)) continue;
-
       visited[pIdx] = 1;
-      d[cIdx] = fr;
-      d[cIdx + 1] = fg;
-      d[cIdx + 2] = fb;
-      d[cIdx + 3] = fa;
-
+      d[cIdx] = fr; d[cIdx + 1] = fg; d[cIdx + 2] = fb; d[cIdx + 3] = fa;
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
-
     ctx.putImageData(imgData, 0, 0);
     pushUndo();
   }
 
-  /* ========================================================================
-     Shapes Drawing Helper
-     ======================================================================== */
   function drawShapeOnCtx(ctx, type, p1, p2) {
     var x = Math.min(p1.x, p2.x);
     var y = Math.min(p1.y, p2.y);
@@ -273,8 +300,7 @@
     ctx.beginPath();
 
     if (type === 'line') {
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
     } else if (type === 'rect') {
       ctx.rect(x, y, w, h);
     } else if (type === 'roundrect') {
@@ -288,23 +314,16 @@
     } else if (type === 'circle') {
       ctx.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
     } else if (type === 'triangle') {
-      ctx.moveTo(x + w / 2, y);
-      ctx.lineTo(x + w, y + h);
-      ctx.lineTo(x, y + h);
-      ctx.closePath();
+      ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath();
     } else if (type === 'arrow') {
       var angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
       var headLen = Math.max(12, getSize() * 3.5);
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
       ctx.lineTo(p2.x - headLen * Math.cos(angle - Math.PI / 6), p2.y - headLen * Math.sin(angle - Math.PI / 6));
       ctx.moveTo(p2.x, p2.y);
       ctx.lineTo(p2.x - headLen * Math.cos(angle + Math.PI / 6), p2.y - headLen * Math.sin(angle + Math.PI / 6));
     } else if (type === 'star') {
-      var cx = x + w / 2;
-      var cy = y + h / 2;
-      var outer = Math.min(w, h) / 2;
-      var inner = outer * 0.42;
+      var cx = x + w / 2, cy = y + h / 2, outer = Math.min(w, h) / 2, inner = outer * 0.42;
       for (var i = 0; i < 10; i++) {
         var rad = i % 2 === 0 ? outer : inner;
         var a = -Math.PI / 2 + (i * Math.PI) / 5;
@@ -330,13 +349,18 @@
       ctx.drawImage(f.canvas, f.x, f.y, f.w, f.h);
       ctx.save();
       ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
       ctx.strokeRect(f.x, f.y, f.w, f.h);
-      // Resize handle at bottom-right
       ctx.setLineDash([]);
+      // Large touch-friendly bottom-right resize handle
       ctx.fillStyle = '#2563eb';
-      ctx.fillRect(f.x + f.w - 10, f.y + f.h - 10, 18, 18);
+      ctx.fillRect(f.x + f.w - 14, f.y + f.h - 14, 28, 28);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⤡', f.x + f.w, f.y + f.h);
       ctx.restore();
     }
 
@@ -379,44 +403,80 @@
     }
   }
 
-  function openPaintTextModal(pt) {
+  function openPaintTextModal(pt, existingFloating) {
+    var m = existingFloating && existingFloating.textMeta ? existingFloating.textMeta : {
+      text: '',
+      font: 'Kalpurush, Noto Sans Bengali, sans-serif',
+      sizePx: 40,
+      bold: true,
+      italic: false,
+      color: getFg(),
+      opacity: getOpacity()
+    };
+
     EWE.ui.openModal({
-      title: 'T ছবির ওপর বাংলা / ইংরেজি লিখুন',
+      title: existingFloating ? '✏️ লেখা পরিবর্তন করুন' : 'T ছবির ওপর বাংলা / ইংরেজি লিখুন',
       html:
-        '<textarea id="ptTxtVal" class="ocr-textarea" style="min-height:80px;" placeholder="এখানে লিখুন..."></textarea>' +
+        '<textarea id="ptTxtVal" class="ocr-textarea" style="min-height:85px;" placeholder="এখানে লিখুন...">' + (m.text || '').replace(/</g, '&lt;') + '</textarea>' +
         '<div class="modal-grid-2">' +
           '<div class="field-group"><label class="field-label">Font</label>' +
-            '<select id="ptTxtFont" class="form-select"><option value="Kalpurush, sans-serif">Kalpurush</option><option value="Nikosh, serif">Nikosh</option><option value="Arial, sans-serif">Arial</option></select>' +
+            '<select id="ptTxtFont" class="form-select">' +
+              '<option value="Kalpurush, Noto Sans Bengali, sans-serif">Kalpurush</option>' +
+              '<option value="Nikosh, Noto Serif Bengali, serif">Nikosh</option>' +
+              '<option value="Arial, sans-serif">Arial</option>' +
+              '<option value="Times New Roman, serif">Times New Roman</option>' +
+            '</select>' +
           '</div>' +
-          '<div class="field-group"><label class="field-label">Size (px)</label><input id="ptTxtSize" class="form-input" type="number" min="10" max="120" value="32" /></div>' +
+          '<div class="field-group"><label class="field-label">Size (px)</label><input id="ptTxtSize" class="form-input" type="number" min="10" max="200" value="' + Math.round(m.sizePx) + '" /></div>' +
         '</div>' +
-        '<label class="checkbox-inline"><input id="ptTxtBold" type="checkbox" checked /> Bold</label>',
+        '<div style="display:flex;gap:12px;align-items:center;">' +
+          '<label class="checkbox-inline"><input id="ptTxtBold" type="checkbox"' + (m.bold ? ' checked' : '') + ' /> Bold</label>' +
+          '<label class="checkbox-inline"><input id="ptTxtItalic" type="checkbox"' + (m.italic ? ' checked' : '') + ' /> Italic</label>' +
+          '<label class="checkbox-inline">Color <input id="ptTxtColor" type="color" value="' + m.color + '" /></label>' +
+        '</div>',
       buttons: [
         {
-          label: 'Draw Text',
+          label: existingFloating ? 'Update' : 'Add & Move/Resize',
           className: 'btn btn-primary',
           onClick: function () {
             var txt = global.document.getElementById('ptTxtVal').value;
             if (!txt.trim()) return;
-            var fam = global.document.getElementById('ptTxtFont').value;
-            var sz = Number(global.document.getElementById('ptTxtSize').value) || 32;
-            var bold = global.document.getElementById('ptTxtBold').checked ? 'bold ' : '';
-            var ctx = getMainCanvas().getContext('2d');
-            ctx.save();
-            ctx.globalAlpha = getOpacity();
-            ctx.fillStyle = getFg();
-            ctx.font = bold + sz + 'px ' + fam;
-            ctx.textBaseline = 'top';
-            txt.split('\n').forEach(function (ln, idx) {
-              ctx.fillText(ln, pt.x, pt.y + idx * (sz * 1.25));
-            });
-            ctx.restore();
-            pushUndo();
+            var meta = {
+              text: txt,
+              font: global.document.getElementById('ptTxtFont').value,
+              sizePx: Math.max(10, Math.min(200, Number(global.document.getElementById('ptTxtSize').value) || 40)),
+              bold: global.document.getElementById('ptTxtBold').checked,
+              italic: global.document.getElementById('ptTxtItalic').checked,
+              color: global.document.getElementById('ptTxtColor').value,
+              opacity: getOpacity()
+            };
+            if (existingFloating) {
+              existingFloating.textMeta = meta;
+              renderFloatingTextCanvas(existingFloating);
+            } else {
+              var fl = {
+                x: Math.max(10, pt.x),
+                y: Math.max(10, pt.y),
+                w: 100,
+                h: 50,
+                isText: true,
+                textMeta: meta,
+                canvas: null
+              };
+              renderFloatingTextCanvas(fl);
+              state.floatingSel = fl;
+              EWE.ui.showToast('লেখাটি টেনে সরান ও কোনা ধরে ছোট-বড় করুন! শেষ হলে ✓ Place চাপুন।');
+            }
             EWE.ui.closeModal();
+            redrawUi();
+            syncPaintTextBar();
           }
         },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
-      ]
+      ],
+      onMount: function (body) {
+        body.querySelector('#ptTxtFont').value = m.font;
+      }
     });
   }
 
@@ -435,15 +495,15 @@
     ui.addEventListener('pointerdown', function (e) {
       var pt = getPt(e);
 
-      // Handle active floating selection move/resize or commit on tap outside
       if (state.floatingSel) {
         var f = state.floatingSel;
-        if (pt.x >= f.x + f.w - 18 && pt.x <= f.x + f.w + 18 && pt.y >= f.y + f.h - 18 && pt.y <= f.y + f.h + 18) {
+        if (pt.x >= f.x + f.w - 28 && pt.x <= f.x + f.w + 30 && pt.y >= f.y + f.h - 28 && pt.y <= f.y + f.h + 30) {
           state.drawing = true;
           f.mode = 'resize';
+          f.resizeStart = { x: pt.x, y: pt.y, w: f.w, h: f.h, sizePx: f.textMeta ? f.textMeta.sizePx : 36 };
           return;
         }
-        if (pt.x >= f.x && pt.x <= f.x + f.w && pt.y >= f.y && pt.y <= f.y + f.h) {
+        if (pt.x >= f.x - 10 && pt.x <= f.x + f.w + 10 && pt.y >= f.y - 10 && pt.y <= f.y + f.h + 10) {
           state.drawing = true;
           f.mode = 'move';
           f.dragDx = pt.x - f.x;
@@ -467,7 +527,7 @@
       }
 
       if (state.tool === 'text') {
-        openPaintTextModal(pt);
+        openPaintTextModal(pt, null);
         return;
       }
 
@@ -502,9 +562,16 @@
         if (f.mode === 'move') {
           f.x = pt.x - f.dragDx;
           f.y = pt.y - f.dragDy;
-        } else if (f.mode === 'resize') {
-          f.w = Math.max(16, pt.x - f.x);
-          f.h = Math.max(16, pt.y - f.y);
+        } else if (f.mode === 'resize' && f.resizeStart) {
+          var newH = Math.max(18, f.resizeStart.h + (pt.y - f.resizeStart.y));
+          if (f.isText && f.textMeta) {
+            var ratio = newH / Math.max(18, f.resizeStart.h);
+            f.textMeta.sizePx = Math.max(10, Math.min(240, f.resizeStart.sizePx * ratio));
+            renderFloatingTextCanvas(f);
+          } else {
+            f.w = Math.max(18, f.resizeStart.w + (pt.x - f.resizeStart.x));
+            f.h = newH;
+          }
         }
         redrawUi();
         return;
@@ -606,8 +673,10 @@
         var oldW = state.floatingSel.w;
         state.floatingSel.w = state.floatingSel.h;
         state.floatingSel.h = oldW;
+        state.floatingSel.isText = false; // rotated bitmap becomes raster selection
       }
       redrawUi();
+      syncPaintTextBar();
     } else {
       var ui = getUiCanvas();
       target.width = tmp.width;
@@ -642,6 +711,50 @@
         });
       });
     });
+
+    // Floating Text Bar bindings
+    byId('btnPaintTextEdit').addEventListener('click', function () {
+      if (state.floatingSel && state.floatingSel.isText) openPaintTextModal(null, state.floatingSel);
+    });
+    byId('selPaintTextFont').addEventListener('change', function (e) {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.font = e.target.value;
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+    });
+    byId('btnPaintTextSmaller').addEventListener('click', function () {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.sizePx = Math.max(10, state.floatingSel.textMeta.sizePx - 4);
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+    });
+    byId('btnPaintTextBigger').addEventListener('click', function () {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.sizePx = Math.min(240, state.floatingSel.textMeta.sizePx + 4);
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+    });
+    byId('btnPaintTextBold').addEventListener('click', function () {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.bold = !state.floatingSel.textMeta.bold;
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+      syncPaintTextBar();
+    });
+    byId('btnPaintTextItalic').addEventListener('click', function () {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.italic = !state.floatingSel.textMeta.italic;
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+      syncPaintTextBar();
+    });
+    byId('inpPaintTextColor').addEventListener('input', function (e) {
+      if (!state.floatingSel || !state.floatingSel.isText) return;
+      state.floatingSel.textMeta.color = e.target.value;
+      renderFloatingTextCanvas(state.floatingSel);
+      redrawUi();
+    });
+    byId('btnPaintTextApply').addEventListener('click', commitFloatingSelection);
 
     byId('btnPaintNewCanvas').addEventListener('click', function () {
       EWE.ui.openModal({
@@ -689,6 +802,7 @@
             pushUndo();
             applyZoom();
             redrawUi();
+            syncPaintTextBar();
           };
           img.src = r.result;
         };
@@ -720,11 +834,13 @@
         canvas: state.clipboardCanvas
       };
       redrawUi();
+      syncPaintTextBar();
     });
     byId('btnPaintDelSel').addEventListener('click', function () {
       if (state.floatingSel) {
         state.floatingSel = null;
         redrawUi();
+        syncPaintTextBar();
       } else if (state.selection) {
         var ctx = getMainCanvas().getContext('2d');
         ctx.fillStyle = getBg();
@@ -807,14 +923,8 @@
       var cv = getMainCanvas();
       resetBlankCanvas(cv.width, cv.height);
     });
-    byId('btnPaintZoomIn').addEventListener('click', function () {
-      state.zoom = Math.min(250, state.zoom + 20);
-      applyZoom();
-    });
-    byId('btnPaintZoomOut').addEventListener('click', function () {
-      state.zoom = Math.max(40, state.zoom - 20);
-      applyZoom();
-    });
+    byId('btnPaintZoomIn').addEventListener('click', function () { state.zoom = Math.min(250, state.zoom + 20); applyZoom(); });
+    byId('btnPaintZoomOut').addEventListener('click', function () { state.zoom = Math.max(40, state.zoom - 20); applyZoom(); });
 
     byId('btnPaintSaveImage').addEventListener('click', function () {
       if (state.floatingSel) commitFloatingSelection();
