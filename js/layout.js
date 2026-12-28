@@ -1,5 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Page Setup, Columns, Header/Footer, Borders & Watermark
+   EASY WORD EDITOR - Page Setup, 6-Position Page Numbers, Header/Footer,
+   0mm Margins, Columns, Page Color & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -14,7 +15,7 @@
   }
 
   function fromUnit(val, unit) {
-    var num = Number(val) || 0;
+    var num = Math.max(0, Number(val) || 0);
     if (unit === 'cm') return Number((num * 10).toFixed(1));
     if (unit === 'in') return Number((num * 25.4).toFixed(1));
     return Number(num.toFixed(1));
@@ -22,10 +23,99 @@
 
   function syncUiFromDoc() {
     var doc = EWE.doc.getCurrent();
+    var ps = doc.pageSetup;
     var oriBtn = global.document.getElementById('btnOrientationToggle');
     if (oriBtn) {
-      oriBtn.textContent = doc.pageSetup.orientation === 'landscape' ? '🔄 Landscape' : '🔄 Portrait';
+      oriBtn.textContent = ps.orientation === 'landscape' ? '🔄 Landscape' : '🔄 Portrait';
     }
+    var pnBtn = global.document.getElementById('btnPageNumSetup');
+    if (pnBtn) {
+      pnBtn.classList.toggle('active', !!(ps.pageNumber && ps.pageNumber.enabled));
+    }
+    var lmBtn = global.document.getElementById('btnLeftMarginNote');
+    if (lmBtn) {
+      lmBtn.classList.toggle('active', !!(ps.leftMarginEnabled || ps.leftMarginText));
+    }
+    global.document.documentElement.style.setProperty('--paper-bg', ps.pageColor || '#ffffff');
+  }
+
+  /* ========================================================================
+     Dedicated Page Number Modal (Left / Center / Right + Top / Bottom)
+     ======================================================================== */
+  function openPageNumberModal() {
+    var doc = EWE.doc.getCurrent();
+    var ps = doc.pageSetup;
+    var pn = ps.pageNumber || { enabled: false, position: 'bottom-right', format: 'page-x-of-n', startFrom: 1, diffFirstPage: false };
+    var selPos = pn.position || 'bottom-right';
+
+    var positions = [
+      ['top-left', '↖ উপরে বামে'],
+      ['top-center', '↑ উপরে মাঝে'],
+      ['top-right', '↗ উপরে ডানে'],
+      ['bottom-left', '↙ নিচে বামে'],
+      ['bottom-center', '↓ নিচে মাঝে'],
+      ['bottom-right', '↘ নিচে ডানে']
+    ];
+
+    var posButtonsHtml = positions.map(function (p) {
+      return '<button type="button" class="btn btn-sm pn-pos-btn' + (selPos === p[0] ? ' btn-primary' : '') + '" data-pos="' + p[0] + '">' + p[1] + '</button>';
+    }).join('');
+
+    EWE.ui.openModal({
+      title: '🔢 অটো পেজ নম্বর ও অবস্থান',
+      html:
+        '<label class="checkbox-inline"><input id="pnEnable" type="checkbox"' + (pn.enabled ? ' checked' : '') + ' /> পেজ নম্বর চালু রাখুন</label>' +
+        '<div class="field-group">' +
+          '<label class="field-label">অবস্থান বেছে নিন (বামে / মাঝে / ডানে):</label>' +
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">' + posButtonsHtml + '</div>' +
+        '</div>' +
+        '<div class="modal-grid-2">' +
+          '<div class="field-group"><label class="field-label">নম্বরের ধরন</label>' +
+            '<select id="pnFmt" class="form-select">' +
+              '<option value="bn-1"' + (pn.format === 'bn-1' ? ' selected' : '') + '>১, ২, ৩ (বাংলা)</option>' +
+              '<option value="bn-x-of-n"' + (pn.format === 'bn-x-of-n' ? ' selected' : '') + '>পৃষ্ঠা ১ / N</option>' +
+              '<option value="1"' + (pn.format === '1' ? ' selected' : '') + '>1, 2, 3 (English)</option>' +
+              '<option value="page-x-of-n"' + (pn.format === 'page-x-of-n' ? ' selected' : '') + '>Page 1 of N</option>' +
+              '<option value="roman"' + (pn.format === 'roman' ? ' selected' : '') + '>i, ii, iii (Roman)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="field-group"><label class="field-label">শুরু হবে কত থেকে?</label>' +
+            '<input id="pnStart" class="form-input" type="number" min="1" max="999" value="' + (pn.startFrom || 1) + '" />' +
+          '</div>' +
+        '</div>' +
+        '<label class="checkbox-inline"><input id="pnDiffFirst" type="checkbox"' + (pn.diffFirstPage ? ' checked' : '') + ' /> ১ম পেজে নম্বর দেখাবেন না</label>',
+      buttons: [
+        {
+          label: 'Apply Page Number',
+          className: 'btn btn-primary',
+          onClick: function () {
+            ps.pageNumber = {
+              enabled: global.document.getElementById('pnEnable').checked,
+              position: selPos,
+              format: global.document.getElementById('pnFmt').value,
+              startFrom: Math.max(1, Number(global.document.getElementById('pnStart').value) || 1),
+              diffFirstPage: global.document.getElementById('pnDiffFirst').checked
+            };
+            EWE.ui.closeModal();
+            syncUiFromDoc();
+            EWE.doc.markDirty('Page Number');
+            EWE.pagination.renderDocument(false);
+          }
+        },
+        { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
+      ],
+      onMount: function (body) {
+        body.querySelectorAll('.pn-pos-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            selPos = b.dataset.pos;
+            body.querySelector('#pnEnable').checked = true;
+            body.querySelectorAll('.pn-pos-btn').forEach(function (x) {
+              x.classList.toggle('btn-primary', x === b);
+            });
+          });
+        });
+      }
+    });
   }
 
   function openPageSetupModal() {
@@ -34,7 +124,7 @@
     var unit = ps.margins.unit || 'mm';
 
     EWE.ui.openModal({
-      title: '📄 Page Setup',
+      title: '📄 Page Setup (0mm মার্জিনসহ)',
       html:
         '<div class="modal-grid-2">' +
           '<div class="field-group"><label class="field-label">Paper Size</label>' +
@@ -63,12 +153,12 @@
           '</select>' +
         '</div>' +
         '<div class="modal-grid-2">' +
-          '<div class="field-group"><label class="field-label">Top</label><input id="psMT" class="form-input" type="number" step="0.1" value="' + toUnit(ps.margins.top, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Bottom</label><input id="psMB" class="form-input" type="number" step="0.1" value="' + toUnit(ps.margins.bottom, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Left</label><input id="psML" class="form-input" type="number" step="0.1" value="' + toUnit(ps.margins.left, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Right</label><input id="psMR" class="form-input" type="number" step="0.1" value="' + toUnit(ps.margins.right, unit) + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Top (0 পর্যন্ত)</label><input id="psMT" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.top, unit) + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Bottom (0 পর্যন্ত)</label><input id="psMB" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.bottom, unit) + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Left (0 পর্যন্ত)</label><input id="psML" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.left, unit) + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Right (0 পর্যন্ত)</label><input id="psMR" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.right, unit) + '" /></div>' +
         '</div>' +
-        '<div class="field-group"><label class="field-label">Binding Gutter</label><input id="psMG" class="form-input" type="number" step="0.1" value="' + toUnit(ps.margins.gutter || 0, unit) + '" /></div>',
+        '<div class="field-group"><label class="field-label">Binding Gutter</label><input id="psMG" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.gutter || 0, unit) + '" /></div>',
       buttons: [
         {
           label: 'Apply Page Setup',
@@ -109,11 +199,11 @@
 
   function openMarginPresetsModal() {
     var presets = [
-      ['Normal (1 inch / 25.4mm)', 25.4, 25.4, 25.4, 25.4],
-      ['Narrow (12.7mm)', 12.7, 12.7, 12.7, 12.7],
-      ['Moderate (25.4 / 19mm)', 25.4, 25.4, 19.0, 19.0],
-      ['Wide (50.8mm L/R)', 25.4, 25.4, 50.8, 50.8],
-      ['Bangladesh Court / Legal', 20.0, 25.4, 38.0, 20.0]
+      ['Zero Margin (0 mm — চারদিক)', 0, 0, 0, 0],
+      ['Normal (1 inch / 25.4 mm)', 25.4, 25.4, 25.4, 25.4],
+      ['Narrow (12.7 mm)', 12.7, 12.7, 12.7, 12.7],
+      ['Moderate (25.4 / 19 mm)', 25.4, 25.4, 19.0, 19.0],
+      ['Wide Left Margin (বাম 38 mm)', 20.0, 25.4, 38.0, 20.0]
     ];
     var html = presets.map(function (p, i) {
       return '<button type="button" class="btn m-preset" data-i="' + i + '" style="justify-content:flex-start;">' + p[0] + '</button>';
@@ -130,7 +220,8 @@
             m.top = p[1]; m.bottom = p[2]; m.left = p[3]; m.right = p[4];
             EWE.ui.closeModal();
             EWE.doc.markDirty('Margin Preset');
-            EWE.pagination.renderDocument(false);
+            if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
+            else EWE.pagination.renderDocument(false);
           });
         });
       }
@@ -209,34 +300,89 @@
   function openHeaderFooterModal() {
     var ps = EWE.doc.getCurrent().pageSetup;
     EWE.ui.openModal({
-      title: '📑 Header, Footer & Page Numbers',
+      title: '📑 হেডার ও ফুটার সেটিংস',
       html:
-        '<div class="field-group"><label class="field-label">Header Text (সব পেজে দেখাবে)</label><input id="hfHead" class="form-input" type="text" value="' + (ps.headerText || '').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div class="field-group"><label class="field-label">Footer Text</label><input id="hfFoot" class="form-input" type="text" value="' + (ps.footerText || '').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div class="field-group"><label class="field-label">Page Number Format</label>' +
-          '<select id="hfNum" class="form-select">' +
-            '<option value="page-x-of-n"' + (ps.pageNumberFormat === 'page-x-of-n' ? ' selected' : '') + '>Page 1 of N</option>' +
-            '<option value="bn-x-of-n"' + (ps.pageNumberFormat === 'bn-x-of-n' ? ' selected' : '') + '>পৃষ্ঠা ১ / N</option>' +
-            '<option value="1"' + (ps.pageNumberFormat === '1' ? ' selected' : '') + '>1, 2, 3...</option>' +
-            '<option value="roman"' + (ps.pageNumberFormat === 'roman' ? ' selected' : '') + '>i, ii, iii...</option>' +
-            '<option value="none"' + (ps.pageNumberFormat === 'none' ? ' selected' : '') + '>None (No Page Number)</option>' +
-          '</select>' +
-        '</div>',
+        '<label class="checkbox-inline"><input id="hfHeadOn" type="checkbox"' + (ps.headerEnabled || ps.headerText ? ' checked' : '') + ' /> হেডার (Header) চালু রাখুন</label>' +
+        '<div class="field-group"><label class="field-label">Header Text (সব পেজে দেখাবে)</label><input id="hfHead" class="form-input" type="text" value="' + (ps.headerText || '').replace(/"/g, '&quot;') + '" placeholder="যেমন: অফিসিয়াল নোট / শিরোনাম" /></div>' +
+        '<label class="checkbox-inline"><input id="hfFootOn" type="checkbox"' + (ps.footerEnabled || ps.footerText ? ' checked' : '') + ' /> ফুটার (Footer) চালু রাখুন</label>' +
+        '<div class="field-group"><label class="field-label">Footer Text</label><input id="hfFoot" class="form-input" type="text" value="' + (ps.footerText || '').replace(/"/g, '&quot;') + '" placeholder="যেমন: গোপনীয় / ঠিকানা" /></div>',
       buttons: [
         {
-          label: 'Save Header/Footer',
+          label: 'Save & Apply',
           className: 'btn btn-primary',
           onClick: function () {
+            ps.headerEnabled = global.document.getElementById('hfHeadOn').checked;
             ps.headerText = global.document.getElementById('hfHead').value;
+            ps.footerEnabled = global.document.getElementById('hfFootOn').checked;
             ps.footerText = global.document.getElementById('hfFoot').value;
-            ps.pageNumberFormat = global.document.getElementById('hfNum').value;
             EWE.ui.closeModal();
             EWE.doc.markDirty('Header/Footer');
             EWE.pagination.renderDocument(false);
           }
         },
+        {
+          label: '🔢 Page No. Options',
+          className: 'btn',
+          onClick: function () {
+            EWE.ui.closeModal();
+            openPageNumberModal();
+          }
+        },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
       ]
+    });
+  }
+
+  function openPageColorModal() {
+    var ps = EWE.doc.getCurrent().pageSetup;
+    var swatches = [
+      ['#ffffff', 'White'],
+      ['#fdf6e3', 'Warm Cream'],
+      ['#eef6ff', 'Soft Blue'],
+      ['#eefaf0', 'Mint Green'],
+      ['#fff1f2', 'Soft Rose'],
+      ['#f1f5f9', 'Light Gray']
+    ];
+    var swatchHtml = swatches.map(function (s) {
+      return '<button type="button" class="paper-swatch" data-pc="' + s[0] + '" title="' + s[1] + '" style="background:' + s[0] + ';"></button>';
+    }).join('');
+
+    EWE.ui.openModal({
+      title: '🎨 পেজের রঙ পরিবর্তন (Page Color)',
+      html:
+        '<div class="paper-swatch-row">' + swatchHtml + '</div>' +
+        '<div class="field-group" style="margin-top:6px;"><label class="field-label">কাস্টম রঙ বেছে নিন</label><input id="pgColorPick" type="color" value="' + (ps.pageColor || '#ffffff') + '" style="width:100%;height:46px;" /></div>',
+      buttons: [
+        {
+          label: 'Apply Color',
+          className: 'btn btn-primary',
+          onClick: function () {
+            ps.pageColor = global.document.getElementById('pgColorPick').value;
+            EWE.ui.closeModal();
+            syncUiFromDoc();
+            EWE.doc.markDirty('Page Color');
+            EWE.pagination.renderDocument(false);
+          }
+        },
+        {
+          label: 'Reset White',
+          className: 'btn',
+          onClick: function () {
+            ps.pageColor = '#ffffff';
+            EWE.ui.closeModal();
+            syncUiFromDoc();
+            EWE.doc.markDirty('Reset White Paper');
+            EWE.pagination.renderDocument(false);
+          }
+        }
+      ],
+      onMount: function (body) {
+        body.querySelectorAll('.paper-swatch').forEach(function (b) {
+          b.addEventListener('click', function () {
+            body.querySelector('#pgColorPick').value = b.dataset.pc;
+          });
+        });
+      }
     });
   }
 
@@ -330,44 +476,24 @@
       EWE.doc.markDirty('Orientation');
       EWE.pagination.renderDocument(false);
     });
+    byId('btnEditHeader').addEventListener('click', function () { EWE.pagination.focusHeader(); });
+    byId('btnEditFooter').addEventListener('click', function () { EWE.pagination.focusFooter(); });
+    byId('btnPageNumSetup').addEventListener('click', openPageNumberModal);
+    byId('btnLeftMarginNote').addEventListener('click', function () {
+      EWE.pagination.toggleAndFocusLeftMargin();
+      syncUiFromDoc();
+    });
+    byId('btnHeaderFooterSetup').addEventListener('click', openHeaderFooterModal);
     byId('btnColumnsSetup').addEventListener('click', openColumnsModal);
     byId('btnInsertSideBlocks').addEventListener('click', openSideBlocksModal);
-    byId('btnHeaderFooterSetup').addEventListener('click', openHeaderFooterModal);
     byId('btnPageBorder').addEventListener('click', openPageBorderModal);
-    byId('btnPageColor').addEventListener('click', function () {
-      var ps = EWE.doc.getCurrent().pageSetup;
-      EWE.ui.openModal({
-        title: '🎨 Paper Background Tint',
-        html: '<input id="pgColorPick" type="color" value="' + (ps.pageColor || '#ffffff') + '" style="width:100%;height:46px;" />',
-        buttons: [
-          {
-            label: 'Apply',
-            className: 'btn btn-primary',
-            onClick: function () {
-              ps.pageColor = global.document.getElementById('pgColorPick').value;
-              EWE.ui.closeModal();
-              EWE.doc.markDirty('Page Color');
-              EWE.pagination.renderDocument(false);
-            }
-          },
-          {
-            label: 'Reset White',
-            className: 'btn',
-            onClick: function () {
-              ps.pageColor = '#ffffff';
-              EWE.ui.closeModal();
-              EWE.doc.markDirty('Reset White Paper');
-              EWE.pagination.renderDocument(false);
-            }
-          }
-        ]
-      });
-    });
+    byId('btnPageColor').addEventListener('click', openPageColorModal);
     byId('btnWatermark').addEventListener('click', openWatermarkModal);
   }
 
   EWE.layout = {
     init: init,
-    syncUiFromDoc: syncUiFromDoc
+    syncUiFromDoc: syncUiFromDoc,
+    openPageNumberModal: openPageNumberModal
   };
 })(window);
