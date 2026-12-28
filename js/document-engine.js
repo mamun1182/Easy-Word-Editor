@@ -1,0 +1,339 @@
+/* ==========================================================================
+   EASY WORD EDITOR - Structured DOM Document Engine & Undo/Redo History
+   Shared Namespace: window.EWE.doc
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var EWE = (global.EWE = global.EWE || {});
+
+  var PAPER_SIZES = {
+    a4: { label: 'A4 (210 × 297 mm)', widthMm: 210, heightMm: 297 },
+    legal: { label: 'Legal (215.9 × 355.6 mm)', widthMm: 215.9, heightMm: 355.6 },
+    letter: { label: 'Letter (215.9 × 279.4 mm)', widthMm: 215.9, heightMm: 279.4 },
+    foolscap: { label: 'Foolscap (215.9 × 330.2 mm)', widthMm: 215.9, heightMm: 330.2 },
+    custom: { label: 'Custom (mm)', widthMm: 210, heightMm: 297 }
+  };
+
+  var state = {
+    current: null,
+    history: [],
+    historyIndex: -1,
+    maxHistory: 40,
+    savedRange: null,
+    dirty: false
+  };
+
+  function uid() {
+    return 'doc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function createDefaultDocument(options) {
+    var opts = options || {};
+    var paperKey = opts.paper || 'a4';
+    var dim = PAPER_SIZES[paperKey] || PAPER_SIZES.a4;
+    var isCourt = paperKey === 'court' || !!opts.court;
+    if (paperKey === 'court') dim = PAPER_SIZES.legal;
+
+    return {
+      id: opts.id || uid(),
+      title: opts.title || (isCourt ? 'Court Document' : 'Untitled Document'),
+      folder: opts.folder || 'Drafts',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      locked: false,
+      passwordHash: '',
+      lockedPages: [],
+      pageSetup: {
+        paper: paperKey === 'court' ? 'legal' : paperKey,
+        widthMm: dim.widthMm,
+        heightMm: dim.heightMm,
+        orientation: 'portrait',
+        margins: {
+          top: isCourt ? 20 : 25.4,
+          bottom: 25.4,
+          left: isCourt ? 38 : 25.4,
+          right: 20,
+          gutter: 0,
+          unit: 'mm'
+        },
+        pageBorder: {
+          enabled: false,
+          style: 'solid',
+          widthPx: 1,
+          color: '#111827'
+        },
+        pageColor: '#ffffff',
+        watermark: {
+          type: 'none',
+          text: 'CONFIDENTIAL',
+          imageData: '',
+          opacity: 0.12
+        },
+        headerText: '',
+        footerText: '',
+        pageNumberFormat: 'page-x-of-n',
+        columns: {
+          count: 1,
+          gapMm: 8,
+          divider: false
+        },
+        court: {
+          enabled: isCourt,
+          stampGapMm: isCourt ? 95 : 0,
+          leftNoteMarginMm: isCourt ? 24 : 0,
+          leftNoteText: isCourt ? 'মামলা নং:\nতারিখ:' : ''
+        }
+      },
+      defaultFont: opts.defaultFont || "'Kalpurush', 'Noto Sans Bengali', sans-serif",
+      defaultFontSizePt: opts.defaultFontSizePt || 14,
+      contentHtml: opts.contentHtml || '<p><br></p>'
+    };
+  }
+
+  function loadDocument(doc) {
+    var base = createDefaultDocument();
+    var merged = Object.assign({}, base, doc || {});
+    merged.pageSetup = Object.assign({}, base.pageSetup, (doc && doc.pageSetup) || {});
+    merged.pageSetup.margins = Object.assign({}, base.pageSetup.margins, (doc && doc.pageSetup && doc.pageSetup.margins) || {});
+    merged.pageSetup.pageBorder = Object.assign({}, base.pageSetup.pageBorder, (doc && doc.pageSetup && doc.pageSetup.pageBorder) || {});
+    merged.pageSetup.watermark = Object.assign({}, base.pageSetup.watermark, (doc && doc.pageSetup && doc.pageSetup.watermark) || {});
+    merged.pageSetup.columns = Object.assign({}, base.pageSetup.columns, (doc && doc.pageSetup && doc.pageSetup.columns) || {});
+    merged.pageSetup.court = Object.assign({}, base.pageSetup.court, (doc && doc.pageSetup && doc.pageSetup.court) || {});
+    if (!Array.isArray(merged.lockedPages)) merged.lockedPages = [];
+
+    state.current = merged;
+    state.history = [];
+    state.historyIndex = -1;
+    state.dirty = false;
+    pushHistory('Initial State');
+    return state.current;
+  }
+
+  function getCurrent() {
+    if (!state.current) {
+      loadDocument(createDefaultDocument());
+    }
+    return state.current;
+  }
+
+  function pushHistory(label) {
+    if (!state.current) return;
+    var snap = {
+      label: label || 'Edit',
+      timestamp: Date.now(),
+      title: state.current.title,
+      contentHtml: state.current.contentHtml,
+      pageSetup: clone(state.current.pageSetup)
+    };
+    // Avoid pushing identical consecutive snapshot
+    var cur = state.history[state.historyIndex];
+    if (cur && cur.contentHtml === snap.contentHtml && JSON.stringify(cur.pageSetup) === JSON.stringify(snap.pageSetup) && cur.title === snap.title) {
+      return;
+    }
+    if (state.historyIndex < state.history.length - 1) {
+      state.history = state.history.slice(0, state.historyIndex + 1);
+    }
+    state.history.push(snap);
+    if (state.history.length > state.maxHistory) {
+      state.history.shift();
+    }
+    state.historyIndex = state.history.length - 1;
+  }
+
+  function canUndo() {
+    return state.historyIndex > 0;
+  }
+
+  function canRedo() {
+    return state.historyIndex >= 0 && state.historyIndex < state.history.length - 1;
+  }
+
+  function applyHistoryEntry(idx) {
+    if (idx < 0 || idx >= state.history.length || !state.current) return false;
+    var entry = state.history[idx];
+    state.historyIndex = idx;
+    state.current.title = entry.title;
+    state.current.contentHtml = entry.contentHtml;
+    state.current.pageSetup = clone(entry.pageSetup);
+    state.dirty = true;
+    return true;
+  }
+
+  function undo() {
+    if (!canUndo()) return false;
+    return applyHistoryEntry(state.historyIndex - 1);
+  }
+
+  function redo() {
+    if (!canRedo()) return false;
+    return applyHistoryEntry(state.historyIndex + 1);
+  }
+
+  function getHistoryList() {
+    return state.history.map(function (h, i) {
+      return {
+        index: i,
+        label: h.label,
+        timestamp: h.timestamp,
+        active: i === state.historyIndex
+      };
+    });
+  }
+
+  function syncFromDom() {
+    if (!state.current) return '';
+    if (EWE.pagination && typeof EWE.pagination.collectContentHtml === 'function') {
+      state.current.contentHtml = EWE.pagination.collectContentHtml();
+    }
+    return state.current.contentHtml;
+  }
+
+  function markDirty(label) {
+    state.dirty = true;
+    syncFromDom();
+    if (label) pushHistory(label);
+    if (EWE.app && typeof EWE.app.onDocumentChanged === 'function') {
+      EWE.app.onDocumentChanged();
+    }
+  }
+
+  /* ========================================================================
+     Reliable Selection Save / Restore across Mobile Modals & Toolbars
+     ======================================================================== */
+  function saveSelection() {
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    var range = sel.getRangeAt(0);
+    var container = range.commonAncestorContainer;
+    var el = container.nodeType === 1 ? container : container.parentElement;
+    if (el && el.closest && el.closest('.doc-page-body')) {
+      state.savedRange = range.cloneRange();
+    }
+  }
+
+  function restoreSelection() {
+    if (!state.savedRange) return false;
+    try {
+      var sel = global.getSelection && global.getSelection();
+      if (!sel) return false;
+      sel.removeAllRanges();
+      sel.addRange(state.savedRange);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getActivePageBody() {
+    var sel = global.getSelection && global.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      var node = sel.anchorNode;
+      var el = node && (node.nodeType === 1 ? node : node.parentElement);
+      if (el && el.closest) {
+        var body = el.closest('.doc-page-body');
+        if (body) return body;
+      }
+    }
+    return global.document.querySelector('.doc-page-body');
+  }
+
+  function insertHtmlAtCaret(html) {
+    var doc = getCurrent();
+    if (doc.locked) return false;
+    restoreSelection();
+    var body = getActivePageBody();
+    if (!body) return false;
+    body.focus();
+
+    var sel = global.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      var range = sel.getRangeAt(0);
+      if (!body.contains(range.commonAncestorContainer)) {
+        range = global.document.createRange();
+        range.selectNodeContents(body);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      range.deleteContents();
+      var temp = global.document.createElement('div');
+      temp.innerHTML = html;
+      var frag = global.document.createDocumentFragment();
+      var lastNode = null;
+      while (temp.firstChild) {
+        lastNode = frag.appendChild(temp.firstChild);
+      }
+      range.insertNode(frag);
+      if (lastNode) {
+        range.setStartAfter(lastNode);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      saveSelection();
+      markDirty('Insert Element');
+      if (EWE.pagination) EWE.pagination.scheduleReflow();
+      return true;
+    }
+    return false;
+  }
+
+  function getStats() {
+    var doc = getCurrent();
+    var temp = global.document.createElement('div');
+    temp.innerHTML = doc.contentHtml || '';
+    var text = (temp.innerText || temp.textContent || '').replace(/\u00a0/g, ' ');
+    var trimmed = text.trim();
+    var words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    var chars = text.length;
+    var charsNoSpace = text.replace(/\s+/g, '').length;
+    var paragraphs = temp.querySelectorAll('p, h1, h2, h3, li, blockquote').length || (trimmed ? 1 : 0);
+    var pages = global.document.querySelectorAll('#pagesContainer .doc-page').length || 1;
+
+    return {
+      words: words,
+      chars: chars,
+      charsNoSpace: charsNoSpace,
+      paragraphs: paragraphs,
+      pages: pages
+    };
+  }
+
+  function simpleHash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  EWE.doc = {
+    PAPER_SIZES: PAPER_SIZES,
+    createDefaultDocument: createDefaultDocument,
+    loadDocument: loadDocument,
+    getCurrent: getCurrent,
+    pushHistory: pushHistory,
+    undo: undo,
+    redo: redo,
+    canUndo: canUndo,
+    canRedo: canRedo,
+    applyHistoryEntry: applyHistoryEntry,
+    getHistoryList: getHistoryList,
+    syncFromDom: syncFromDom,
+    markDirty: markDirty,
+    saveSelection: saveSelection,
+    restoreSelection: restoreSelection,
+    getActivePageBody: getActivePageBody,
+    insertHtmlAtCaret: insertHtmlAtCaret,
+    getStats: getStats,
+    simpleHash: simpleHash,
+    isDirty: function () { return state.dirty; },
+    clearDirty: function () { state.dirty = false; }
+  };
+})(window);
