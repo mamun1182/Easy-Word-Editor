@@ -1,0 +1,645 @@
+/* ==========================================================================
+   EASY WORD EDITOR - Home Tab Formatting, A+/A-, WordArt, Lists & Fonts
+   Shared Namespace: window.EWE.formatting
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var EWE = (global.EWE = global.EWE || {});
+
+  var state = {
+    currentSizePt: 14,
+    painterStyle: null,
+    holdTimer: null,
+    holdInterval: null
+  };
+
+  var QUICK_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72];
+
+  function execFormat(cmd, value) {
+    var doc = EWE.doc.getCurrent();
+    if (doc.locked) {
+      EWE.ui.showToast('ডকুমেন্টটি Read-Only লক করা আছে');
+      return;
+    }
+    EWE.doc.restoreSelection();
+    var body = EWE.doc.getActivePageBody();
+    if (body) body.focus();
+    try {
+      global.document.execCommand(cmd, false, value !== undefined ? value : null);
+    } catch (e) {
+      // Fallback ignored
+    }
+    EWE.doc.saveSelection();
+    EWE.doc.markDirty('Format: ' + cmd);
+    refreshToolbarState();
+    EWE.pagination.scheduleReflow();
+  }
+
+  function wrapSelectionWithSpanStyle(styleObj, className) {
+    var doc = EWE.doc.getCurrent();
+    if (doc.locked) return;
+    EWE.doc.restoreSelection();
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+
+    var range = sel.getRangeAt(0);
+    if (range.collapsed) {
+      // Apply to current parent block if nothing selected
+      var block = range.startContainer.nodeType === 1
+        ? range.startContainer.closest('p, h1, h2, h3, div.doc-page-body, li, td')
+        : (range.startContainer.parentElement && range.startContainer.parentElement.closest('p, h1, h2, h3, div.doc-page-body, li, td'));
+      if (block && !block.classList.contains('doc-page-body')) {
+        Object.keys(styleObj || {}).forEach(function (k) {
+          block.style[k] = styleObj[k];
+        });
+        if (className) block.classList.add(className);
+      } else {
+        var spanEmpty = global.document.createElement('span');
+        Object.keys(styleObj || {}).forEach(function (k) { spanEmpty.style[k] = styleObj[k]; });
+        if (className) spanEmpty.className = className;
+        spanEmpty.innerHTML = '&#8203;';
+        range.insertNode(spanEmpty);
+        range.selectNodeContents(spanEmpty);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } else {
+      var span = global.document.createElement('span');
+      Object.keys(styleObj || {}).forEach(function (k) {
+        span.style[k] = styleObj[k];
+      });
+      if (className) span.className = className;
+      var extracted = range.extractContents();
+      span.appendChild(extracted);
+      range.insertNode(span);
+      range.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    EWE.doc.saveSelection();
+    EWE.doc.markDirty('Style');
+    EWE.pagination.scheduleReflow();
+  }
+
+  function getClosestBlock() {
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    var node = sel.anchorNode;
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el || !el.closest) return null;
+    var blk = el.closest('p, h1, h2, h3, li, blockquote, div.ewe-notice-box, td, th');
+    if (blk && !blk.classList.contains('doc-page-body')) return blk;
+    return null;
+  }
+
+  /* ========================================================================
+     A+ / A- Stepper (Tap + Long-Press + Slider & Grid)
+     ======================================================================== */
+  function setFontSizePt(pt) {
+    var clamped = Math.max(8, Math.min(72, Math.round(Number(pt) || 14)));
+    state.currentSizePt = clamped;
+    var readout = global.document.getElementById('btnFontSizePicker');
+    if (readout) readout.textContent = clamped + 'pt';
+
+    var sel = global.getSelection && global.getSelection();
+    EWE.doc.restoreSelection();
+    if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed) {
+      wrapSelectionWithSpanStyle({ fontSize: clamped + 'pt' });
+    } else {
+      var blk = getClosestBlock();
+      if (blk) {
+        blk.style.fontSize = clamped + 'pt';
+        EWE.doc.markDirty('Font Size ' + clamped + 'pt');
+      } else {
+        EWE.doc.getCurrent().defaultFontSizePt = clamped;
+        EWE.pagination.renderDocument(true);
+        EWE.doc.markDirty('Default Font Size');
+      }
+    }
+  }
+
+  function stepFontSize(delta) {
+    setFontSizePt(state.currentSizePt + delta);
+  }
+
+  function bindHoldStepper(btn, delta) {
+    if (!btn) return;
+    var stopHold = function () {
+      clearTimeout(state.holdTimer);
+      clearInterval(state.holdInterval);
+    };
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      stepFontSize(delta);
+      stopHold();
+      state.holdTimer = setTimeout(function () {
+        state.holdInterval = setInterval(function () {
+          stepFontSize(delta);
+        }, 90);
+      }, 360);
+    });
+    btn.addEventListener('pointerup', stopHold);
+    btn.addEventListener('pointercancel', stopHold);
+    btn.addEventListener('pointerleave', stopHold);
+  }
+
+  function openFontSizeModal() {
+    EWE.doc.saveSelection();
+    var gridHtml = QUICK_SIZES.map(function (sz) {
+      return '<button type="button" class="btn btn-sm quick-sz-btn' + (sz === state.currentSizePt ? ' btn-primary' : '') + '" data-sz="' + sz + '">' + sz + 'pt</button>';
+    }).join('');
+
+    EWE.ui.openModal({
+      title: 'ফন্ট সাইজ (8pt – 72pt)',
+      html:
+        '<div class="field-group">' +
+          '<label class="field-label">স্লাইডার: <strong id="szModalVal">' + state.currentSizePt + 'pt</strong></label>' +
+          '<input id="szModalSlider" type="range" min="8" max="72" value="' + state.currentSizePt + '" />' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + gridHtml + '</div>',
+      buttons: [{ label: 'Done', className: 'btn btn-primary', onClick: EWE.ui.closeModal }],
+      onMount: function (body) {
+        var slider = body.querySelector('#szModalSlider');
+        var lbl = body.querySelector('#szModalVal');
+        slider.addEventListener('input', function () {
+          lbl.textContent = slider.value + 'pt';
+          setFontSizePt(slider.value);
+        });
+        body.querySelectorAll('.quick-sz-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            setFontSizePt(b.dataset.sz);
+            EWE.ui.closeModal();
+          });
+        });
+      }
+    });
+  }
+
+  /* ========================================================================
+     Multi-Color, Change Case, Format Painter & WordArt Studio
+     ======================================================================== */
+  function applyMultiColor() {
+    EWE.doc.restoreSelection();
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.getRangeAt(0).collapsed) {
+      EWE.ui.showToast('প্রথমে যেকোনো লেখা সিলেক্ট করুন');
+      return;
+    }
+    var palette = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2'];
+    var text = sel.toString();
+    var html = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch === ' ') {
+        html += ' ';
+      } else {
+        var color = palette[i % palette.length];
+        html += '<span style="color:' + color + ';font-weight:600;">' + ch.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+      }
+    }
+    execFormat('insertHTML', html);
+  }
+
+  function openWordArtModal() {
+    EWE.doc.saveSelection();
+    var selText = (global.getSelection && global.getSelection().toString()) || 'EASY WORD ART';
+    EWE.ui.openModal({
+      title: '✨ WordArt / Text Design Studio',
+      html:
+        '<div class="field-group">' +
+          '<label class="field-label">টেক্সট লিখুন</label>' +
+          '<input id="waText" class="form-input" type="text" value="' + selText.replace(/"/g, '&quot;') + '" />' +
+        '</div>' +
+        '<div class="modal-grid-2">' +
+          '<div class="field-group">' +
+            '<label class="field-label">ডিজাইন স্টাইল</label>' +
+            '<select id="waStyle" class="form-select">' +
+              '<option value="wordart-gradient">Gradient Text</option>' +
+              '<option value="wordart-outline">Outline / Hollow</option>' +
+              '<option value="wordart-3d">3D Shadow</option>' +
+              '<option value="wordart-glow">Glow Text</option>' +
+              '<option value="wordart-banner">Banner Title</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="field-group">' +
+            '<label class="field-label">সাইজ (pt)</label>' +
+            '<input id="waSize" class="form-input" type="number" min="14" max="72" value="28" />' +
+          '</div>' +
+        '</div>',
+      buttons: [
+        {
+          label: 'Insert WordArt',
+          className: 'btn btn-primary',
+          onClick: function () {
+            var txt = global.document.getElementById('waText').value.trim();
+            var cls = global.document.getElementById('waStyle').value;
+            var sz = global.document.getElementById('waSize').value || 28;
+            if (!txt) return;
+            EWE.ui.closeModal();
+            EWE.doc.insertHtmlAtCaret('<span class="' + cls + '" style="font-size:' + sz + 'pt;">' + txt.replace(/</g, '&lt;') + '</span>&nbsp;');
+          }
+        },
+        { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
+      ]
+    });
+  }
+
+  function toggleFormatPainter() {
+    var btn = global.document.getElementById('btnFormatPainter');
+    if (state.painterStyle) {
+      state.painterStyle = null;
+      if (btn) btn.classList.remove('active');
+      EWE.ui.showToast('Format Painter বন্ধ করা হয়েছে');
+      return;
+    }
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) {
+      EWE.ui.showToast('যে লেখার স্টাইল কপি করতে চান সেখানে ট্যাপ করুন');
+      return;
+    }
+    var node = sel.anchorNode;
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!el) return;
+    var cs = global.getComputedStyle(el);
+    state.painterStyle = {
+      fontFamily: cs.fontFamily,
+      fontSize: cs.fontSize,
+      fontWeight: cs.fontWeight,
+      fontStyle: cs.fontStyle,
+      color: cs.color,
+      backgroundColor: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '',
+      textDecoration: cs.textDecorationLine
+    };
+    if (btn) btn.classList.add('active');
+    EWE.ui.showToast('স্টাইল কপি হয়েছে! এবার অন্য লেখা সিলেক্ট করে ছাড়ুন');
+
+    var container = global.document.getElementById('pagesContainer');
+    var applyOnce = function () {
+      if (!state.painterStyle) return;
+      var curSel = global.getSelection();
+      if (curSel && !curSel.isCollapsed) {
+        wrapSelectionWithSpanStyle(state.painterStyle);
+        state.painterStyle = null;
+        if (btn) btn.classList.remove('active');
+        container.removeEventListener('mouseup', applyOnce);
+        container.removeEventListener('touchend', applyOnce);
+      }
+    };
+    container.addEventListener('mouseup', applyOnce);
+    container.addEventListener('touchend', applyOnce);
+  }
+
+  function changeSelectionCase() {
+    EWE.doc.restoreSelection();
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      EWE.ui.showToast('ইংরেজি লেখা সিলেক্ট করুন');
+      return;
+    }
+    var txt = sel.toString();
+    var next = txt;
+    if (txt === txt.toUpperCase()) {
+      next = txt.toLowerCase();
+    } else if (txt === txt.toLowerCase()) {
+      next = txt.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    } else {
+      next = txt.toUpperCase();
+    }
+    execFormat('insertText', next);
+  }
+
+  function convertSelectionDigits() {
+    EWE.doc.restoreSelection();
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      EWE.ui.showToast('সংখ্যা রূপান্তর করতে লেখা সিলেক্ট করুন');
+      return;
+    }
+    var txt = sel.toString();
+    var hasEn = /[0-9]/.test(txt);
+    var converted = hasEn ? EWE.avro.toBanglaDigits(txt) : EWE.avro.toEnglishDigits(txt);
+    execFormat('insertText', converted);
+  }
+
+  /* ========================================================================
+     Paragraph Spacing, Indent, Tab Stop & Lists
+     ======================================================================== */
+  function openLineSpacingModal() {
+    EWE.doc.saveSelection();
+    var blk = getClosestBlock();
+    var curLh = (blk && blk.style.lineHeight) || '1.45';
+    var curBefore = (blk && parseInt(blk.style.marginTop || '0', 10)) || 0;
+    var curAfter = (blk && parseInt(blk.style.marginBottom || '6', 10)) || 6;
+
+    EWE.ui.openModal({
+      title: 'Line & Paragraph Spacing',
+      html:
+        '<div class="field-group">' +
+          '<label class="field-label">Line Spacing</label>' +
+          '<select id="lsSelect" class="form-select">' +
+            '<option value="1.0">1.0 (Single)</option>' +
+            '<option value="1.15">1.15</option>' +
+            '<option value="1.35">1.35</option>' +
+            '<option value="1.5">1.5</option>' +
+            '<option value="2.0">2.0 (Double)</option>' +
+            '<option value="custom">Custom</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="field-group">' +
+          '<label class="field-label">Custom Line Height</label>' +
+          '<input id="lsCustom" class="form-input" type="number" step="0.05" min="0.8" max="4" value="' + curLh + '" />' +
+        '</div>' +
+        '<div class="modal-grid-2">' +
+          '<div class="field-group"><label class="field-label">Before (pt)</label><input id="lsBefore" class="form-input" type="number" min="0" max="60" value="' + curBefore + '" /></div>' +
+          '<div class="field-group"><label class="field-label">After (pt)</label><input id="lsAfter" class="form-input" type="number" min="0" max="60" value="' + curAfter + '" /></div>' +
+        '</div>',
+      buttons: [
+        {
+          label: 'Apply',
+          className: 'btn btn-primary',
+          onClick: function () {
+            var val = global.document.getElementById('lsSelect').value;
+            var lh = val === 'custom' ? global.document.getElementById('lsCustom').value : val;
+            var b = global.document.getElementById('lsBefore').value || 0;
+            var a = global.document.getElementById('lsAfter').value || 0;
+            EWE.ui.closeModal();
+            EWE.doc.restoreSelection();
+            var target = getClosestBlock();
+            if (target) {
+              target.style.lineHeight = String(lh);
+              target.style.marginTop = b + 'pt';
+              target.style.marginBottom = a + 'pt';
+              EWE.doc.markDirty('Line Spacing');
+              EWE.pagination.scheduleReflow();
+            }
+          }
+        },
+        { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
+      ]
+    });
+  }
+
+  function openIndentTabModal() {
+    EWE.doc.saveSelection();
+    var blk = getClosestBlock();
+    var fl = (blk && parseInt(blk.style.textIndent || '0', 10)) || 0;
+    var ml = (blk && parseInt(blk.style.marginLeft || '0', 10)) || 0;
+    var mr = (blk && parseInt(blk.style.marginRight || '0', 10)) || 0;
+
+    EWE.ui.openModal({
+      title: 'Indent & Tab Stop',
+      html:
+        '<div class="field-group"><label class="field-label">First Line Indent (px)</label><input id="inFirst" class="form-input" type="number" value="' + fl + '" /></div>' +
+        '<div class="modal-grid-2">' +
+          '<div class="field-group"><label class="field-label">Left Indent (px)</label><input id="inLeft" class="form-input" type="number" min="0" value="' + ml + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Right Indent (px)</label><input id="inRight" class="form-input" type="number" min="0" value="' + mr + '" /></div>' +
+        '</div>' +
+        '<button id="btnInsertTabStop" class="btn btn-sm" type="button" style="align-self:flex-start;">↦ Insert Tab Space (4 spaces)</button>',
+      buttons: [
+        {
+          label: 'Apply',
+          className: 'btn btn-primary',
+          onClick: function () {
+            var f = global.document.getElementById('inFirst').value || 0;
+            var l = global.document.getElementById('inLeft').value || 0;
+            var r = global.document.getElementById('inRight').value || 0;
+            EWE.ui.closeModal();
+            EWE.doc.restoreSelection();
+            var target = getClosestBlock();
+            if (target) {
+              target.style.textIndent = f + 'px';
+              target.style.marginLeft = l + 'px';
+              target.style.marginRight = r + 'px';
+              EWE.doc.markDirty('Indent');
+            }
+          }
+        },
+        { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
+      ],
+      onMount: function (body) {
+        body.querySelector('#btnInsertTabStop').addEventListener('click', function () {
+          EWE.ui.closeModal();
+          EWE.doc.insertHtmlAtCaret('&nbsp;&nbsp;&nbsp;&nbsp;');
+        });
+      }
+    });
+  }
+
+  function applyNumberListStyle(listStyleType) {
+    EWE.doc.restoreSelection();
+    execFormat('insertOrderedList');
+    var sel = global.getSelection();
+    if (sel && sel.anchorNode) {
+      var el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      var ol = el && el.closest('ol');
+      if (ol) {
+        ol.style.listStyleType = listStyleType;
+        ol.style.paddingLeft = '26px';
+        EWE.doc.markDirty('Numbered List');
+      }
+    }
+  }
+
+  function openNumberListModal() {
+    EWE.doc.saveSelection();
+    EWE.ui.openModal({
+      title: 'তালিকা ও নম্বর ধরন নির্বাচন করুন',
+      html:
+        '<div class="modal-grid-2">' +
+          '<button class="btn num-opt" data-lst="bangla-num" type="button">১. ২. ৩. (বাংলা)</button>' +
+          '<button class="btn num-opt" data-lst="bangla-paren" type="button">১) ২) ৩) (বাংলা)</button>' +
+          '<button class="btn num-opt" data-lst="bangla-alpha" type="button">ক. খ. গ. (বর্ণমালা)</button>' +
+          '<button class="btn num-opt" data-lst="decimal" type="button">1. 2. 3. (English)</button>' +
+          '<button class="btn num-opt" data-lst="upper-alpha" type="button">A. B. C.</button>' +
+          '<button class="btn num-opt" data-lst="lower-alpha" type="button">a. b. c.</button>' +
+          '<button class="btn num-opt" data-lst="upper-roman" type="button">I. II. III.</button>' +
+          '<button class="btn num-opt" data-lst="lower-roman" type="button">i. ii. iii.</button>' +
+        '</div>',
+      buttons: [{ label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }],
+      onMount: function (body) {
+        body.querySelectorAll('.num-opt').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var style = b.dataset.lst;
+            EWE.ui.closeModal();
+            applyNumberListStyle(style);
+          });
+        });
+      }
+    });
+  }
+
+  function insertChecklist() {
+    EWE.doc.insertHtmlAtCaret(
+      '<ul class="ewe-checklist">' +
+        '<li><input type="checkbox" /> <span>কাজ ১</span></li>' +
+        '<li><input type="checkbox" /> <span>কাজ ২</span></li>' +
+      '</ul><p><br></p>'
+    );
+  }
+
+  /* ========================================================================
+     Custom Font Manager (.ttf / .otf / .woff2)
+     ======================================================================== */
+  function addCustomFontsToDropdown(fontNames) {
+    var selects = [
+      global.document.getElementById('selFontFamily'),
+      global.document.getElementById('setDefaultFont')
+    ];
+    selects.forEach(function (sel) {
+      if (!sel) return;
+      fontNames.forEach(function (name) {
+        var val = "'" + name + "', sans-serif";
+        var exists = Array.prototype.some.call(sel.options, function (o) { return o.text === name; });
+        if (!exists) {
+          var opt = global.document.createElement('option');
+          opt.value = val;
+          opt.textContent = name + ' (Custom)';
+          sel.appendChild(opt);
+        }
+      });
+    });
+  }
+
+  function triggerInstallCustomFont() {
+    var inp = global.document.getElementById('hiddenFontInput');
+    if (!inp) return;
+    inp.onchange = function () {
+      var file = inp.files && inp.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        EWE.storage.saveCustomFont(file.name, reader.result).then(function (fontName) {
+          addCustomFontsToDropdown([fontName]);
+          EWE.ui.showToast('ফন্ট ইনস্টল হয়েছে: ' + fontName);
+        }).catch(function () {
+          EWE.ui.showToast('ফন্ট ইনস্টল ব্যর্থ হয়েছে');
+        });
+      };
+      reader.readAsDataURL(file);
+      inp.value = '';
+    };
+    inp.click();
+  }
+
+  function openFontManagerModal() {
+    EWE.ui.openModal({
+      title: '🔤 Font Manager',
+      html:
+        '<p class="muted-note">অফলাইনে Kalpurush, Nikosh, SolaimanLipi, Siyam Rupali, AdorshoLipi, Noto, Times New Roman, Arial, Calibri, Garamond সহ সব ফন্ট বান্ডল করা আছে।</p>' +
+        '<p class="muted-note">চাইলে আপনার ফোন থেকে নিজের পছন্দের .TTF / .OTF ফন্ট যোগ করতে পারেন:</p>',
+      buttons: [
+        {
+          label: '+ ফোন থেকে ফন্ট ইনস্টল করুন',
+          className: 'btn btn-primary',
+          onClick: function () {
+            EWE.ui.closeModal();
+            triggerInstallCustomFont();
+          }
+        },
+        { label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }
+      ]
+    });
+  }
+
+  function refreshToolbarState() {
+    var q = function (cmd) {
+      try { return global.document.queryCommandState(cmd); } catch (e) { return false; }
+    };
+    var toggle = function (id, active) {
+      var el = global.document.getElementById(id);
+      if (el) el.classList.toggle('active', !!active);
+    };
+    toggle('btnBold', q('bold'));
+    toggle('btnItalic', q('italic'));
+    toggle('btnUnderline', q('underline'));
+    toggle('btnStrike', q('strikeThrough'));
+    toggle('btnSub', q('subscript'));
+    toggle('btnSuper', q('superscript'));
+    toggle('btnAlignLeft', q('justifyLeft'));
+    toggle('btnAlignCenter', q('justifyCenter'));
+    toggle('btnAlignRight', q('justifyRight'));
+    toggle('btnAlignJustify', q('justifyFull'));
+  }
+
+  function init() {
+    var byId = function (id) { return global.document.getElementById(id); };
+
+    bindHoldStepper(byId('btnFontDec'), -1);
+    bindHoldStepper(byId('btnFontInc'), 1);
+    byId('btnFontSizePicker').addEventListener('click', openFontSizeModal);
+
+    byId('selFontFamily').addEventListener('change', function (e) {
+      wrapSelectionWithSpanStyle({ fontFamily: e.target.value });
+    });
+    byId('btnOpenFontManager').addEventListener('click', openFontManagerModal);
+    byId('btnSettingsInstallFont').addEventListener('click', triggerInstallCustomFont);
+
+    byId('btnBold').addEventListener('click', function () { execFormat('bold'); });
+    byId('btnItalic').addEventListener('click', function () { execFormat('italic'); });
+    byId('btnUnderline').addEventListener('click', function () { execFormat('underline'); });
+    byId('btnDoubleUnderline').addEventListener('click', function () {
+      wrapSelectionWithSpanStyle({ textDecoration: 'underline double' });
+    });
+    byId('btnStrike').addEventListener('click', function () { execFormat('strikeThrough'); });
+    byId('btnSub').addEventListener('click', function () { execFormat('subscript'); });
+    byId('btnSuper').addEventListener('click', function () { execFormat('superscript'); });
+
+    byId('inpTextColor').addEventListener('input', function (e) {
+      execFormat('foreColor', e.target.value);
+    });
+    byId('inpHighlightColor').addEventListener('input', function (e) {
+      execFormat('hiliteColor', e.target.value);
+    });
+    byId('btnMultiColor').addEventListener('click', applyMultiColor);
+    byId('btnOpenWordArt').addEventListener('click', openWordArtModal);
+    byId('btnFormatPainter').addEventListener('click', toggleFormatPainter);
+    byId('btnChangeCase').addEventListener('click', changeSelectionCase);
+    byId('btnClearFormat').addEventListener('click', function () { execFormat('removeFormat'); });
+
+    byId('selParaStyle').addEventListener('change', function (e) {
+      var val = e.target.value;
+      if (val === 'title') {
+        execFormat('formatBlock', 'H1');
+        wrapSelectionWithSpanStyle({ fontSize: '24pt', fontWeight: '700' });
+      } else if (val === 'subtitle') {
+        execFormat('formatBlock', 'H2');
+        wrapSelectionWithSpanStyle({ fontSize: '16pt', color: '#4b5563' });
+      } else if (val === 'h1' || val === 'h2' || val === 'h3' || val === 'p') {
+        execFormat('formatBlock', val.toUpperCase());
+      }
+    });
+
+    byId('btnAlignLeft').addEventListener('click', function () { execFormat('justifyLeft'); });
+    byId('btnAlignCenter').addEventListener('click', function () { execFormat('justifyCenter'); });
+    byId('btnAlignRight').addEventListener('click', function () { execFormat('justifyRight'); });
+    byId('btnAlignJustify').addEventListener('click', function () { execFormat('justifyFull'); });
+    byId('btnLineSpacing').addEventListener('click', openLineSpacingModal);
+    byId('btnOutdent').addEventListener('click', function () { execFormat('outdent'); });
+    byId('btnIndent').addEventListener('click', function () { execFormat('indent'); });
+    byId('btnIndentModal').addEventListener('click', openIndentTabModal);
+
+    byId('btnTextDir').addEventListener('click', function () {
+      var blk = getClosestBlock();
+      if (blk) {
+        blk.dir = blk.dir === 'rtl' ? 'ltr' : 'rtl';
+        EWE.doc.markDirty('Direction');
+      }
+    });
+    byId('btnConvertDigits').addEventListener('click', convertSelectionDigits);
+
+    byId('btnBulletList').addEventListener('click', function () { execFormat('insertUnorderedList'); });
+    byId('btnNumberList').addEventListener('click', openNumberListModal);
+    byId('btnChecklist').addEventListener('click', insertChecklist);
+  }
+
+  EWE.formatting = {
+    init: init,
+    execFormat: execFormat,
+    setFontSizePt: setFontSizePt,
+    stepFontSize: stepFontSize,
+    refreshToolbarState: refreshToolbarState,
+    addCustomFontsToDropdown: addCustomFontsToDropdown
+  };
+})(window);
