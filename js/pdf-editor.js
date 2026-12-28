@@ -1,6 +1,8 @@
 /* ==========================================================================
    EASY WORD EDITOR - PDF Edit & White-out Studio
-   Uses bundled pdf.js (rendering/extract) & pdf-lib (high-DPI export)
+   Features: Zoom In/Out/Fit/Pinch, Drag Move & Corner Resize Handle,
+   Ink & Paper Eyedroppers, Exact Style Match (Bold/Italic/Under/Font/Size/BG),
+   Smart Tap-to-Replace & High-DPI Bangla Export
    Shared Namespace: window.EWE.pdfEditor
    ========================================================================== */
 (function (global) {
@@ -14,14 +16,17 @@
     fileName: 'edited.pdf',
     currentPage: 1,
     totalPages: 0,
-    renderScale: 1.8,
-    tool: 'select', // 'select' | 'whiteout' | 'text' | 'check' | 'sign'
-    overlaysByPage: {}, // { [pageNum]: Array<OverlayItem> }
+    renderScale: 2.0,
+    viewZoom: 100,
+    tool: 'select', // 'select' | 'replace' | 'whiteout' | 'text' | 'check' | 'sign' | 'pick-paper' | 'pick-ink'
+    overlaysByPage: {},
     dragging: false,
+    dragMode: null, // 'move' | 'resize' | 'whiteout-draw'
     dragStart: null,
     dragEnd: null,
     selectedItemIdx: -1,
-    dragOffset: null
+    dragOffset: null,
+    resizeStart: null
   };
 
   function ensureWorker() {
@@ -37,7 +42,103 @@
 
   function updatePageIndicator() {
     var el = global.document.getElementById('pdfPageIndicator');
-    if (el) el.textContent = 'Page ' + state.currentPage + ' / ' + state.totalPages;
+    if (el) el.textContent = state.currentPage + ' / ' + state.totalPages;
+  }
+
+  function applyPdfZoom() {
+    var stage = global.document.getElementById('pdfStageWrap');
+    var bg = global.document.getElementById('pdfBgCanvas');
+    var ov = global.document.getElementById('pdfOverlayCanvas');
+    var lbl = global.document.getElementById('pdfZoomLabel');
+    if (stage && bg && bg.width > 0) {
+      var w = Math.round((bg.width / state.renderScale) * (state.viewZoom / 100));
+      var h = Math.round((bg.height / state.renderScale) * (state.viewZoom / 100));
+      stage.style.width = w + 'px';
+      stage.style.height = h + 'px';
+      bg.style.width = '100%';
+      bg.style.height = '100%';
+      if (ov) {
+        ov.style.width = '100%';
+        ov.style.height = '100%';
+      }
+    }
+    if (lbl) lbl.textContent = state.viewZoom + '%';
+  }
+
+  function fitPdfZoom() {
+    var area = global.document.getElementById('pdfEditorCanvasArea');
+    var bg = global.document.getElementById('pdfBgCanvas');
+    if (!area || !bg || !bg.width) return;
+    var baseW = bg.width / state.renderScale;
+    var avail = Math.max(220, area.clientWidth - 28);
+    state.viewZoom = Math.max(40, Math.min(250, Math.floor((avail / baseW) * 100)));
+    applyPdfZoom();
+  }
+
+  function setPdfTool(toolName) {
+    state.tool = toolName;
+    global.document.querySelectorAll('.pdf-tool-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.pdftool === toolName);
+    });
+    var paperBtn = global.document.getElementById('btnPdfPickPaper');
+    var inkBtn = global.document.getElementById('btnPdfPickInk');
+    if (paperBtn) paperBtn.classList.toggle('active', toolName === 'pick-paper');
+    if (inkBtn) inkBtn.classList.toggle('active', toolName === 'pick-ink');
+  }
+
+  function measureTextBox(item, ctx) {
+    var sz = Number(item.fontSize) || 16;
+    var fam = item.fontFamily || 'Kalpurush, Noto Sans Bengali, sans-serif';
+    var styleStr = (item.italic ? 'italic ' : '') + (item.bold ? 'bold ' : '') + sz + 'px ' + fam;
+    ctx.save();
+    ctx.font = styleStr;
+    var lines = String(item.text || 'Text').split('\n');
+    var maxW = 40;
+    lines.forEach(function (ln) {
+      var m = ctx.measureText(ln || ' ').width;
+      if (m > maxW) maxW = m;
+    });
+    ctx.restore();
+    item.w = Math.ceil(maxW + 12);
+    item.h = Math.ceil(lines.length * sz * 1.28 + 6);
+  }
+
+  function syncSelectedBar() {
+    var bar = global.document.getElementById('contextPdfItemBar');
+    if (!bar) return;
+    var items = getPageOverlays(state.currentPage);
+    var item = (state.selectedItemIdx >= 0 && items[state.selectedItemIdx]) ? items[state.selectedItemIdx] : null;
+    if (!item) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+
+    var isText = item.type === 'text';
+    var byId = function (id) { return global.document.getElementById(id); };
+    byId('btnPdfItemEdit').hidden = !isText;
+    byId('selPdfItemFont').hidden = !isText;
+    byId('btnPdfItemDec').hidden = !(isText || item.type === 'check');
+    byId('pdfItemSizeLabel').hidden = !(isText || item.type === 'check');
+    byId('btnPdfItemInc').hidden = !(isText || item.type === 'check');
+    byId('btnPdfItemBold').hidden = !isText;
+    byId('btnPdfItemItalic').hidden = !isText;
+    byId('btnPdfItemUnder').hidden = !isText;
+    byId('chkPdfItemHasBg').parentElement.hidden = !isText;
+    byId('inpPdfItemBg').hidden = !isText;
+
+    if (isText) {
+      byId('selPdfItemFont').value = item.fontFamily || 'Kalpurush, Noto Sans Bengali, sans-serif';
+      byId('btnPdfItemBold').classList.toggle('active', !!item.bold);
+      byId('btnPdfItemItalic').classList.toggle('active', !!item.italic);
+      byId('btnPdfItemUnder').classList.toggle('active', !!item.underline);
+      byId('chkPdfItemHasBg').checked = !!item.hasBg;
+      byId('inpPdfItemBg').value = item.bgColor || '#ffffff';
+    }
+    if (isText || item.type === 'check') {
+      byId('pdfItemSizeLabel').textContent = Math.round(item.fontSize || 16) + 'px';
+    }
+    byId('inpPdfItemColor').value = item.color || '#111827';
   }
 
   function renderCurrentPage() {
@@ -56,11 +157,13 @@
 
       if (hint) hint.hidden = true;
       updatePageIndicator();
+      applyPdfZoom();
 
       var ctx = bgCanvas.getContext('2d');
       return page.render({ canvasContext: ctx, viewport: viewport }).promise;
     }).then(function () {
       redrawOverlays();
+      syncSelectedBar();
     });
   }
 
@@ -73,12 +176,28 @@
         ctx.fillRect(item.x * s, item.y * s, item.w * s, item.h * s);
       } else if (item.type === 'text') {
         var fSize = Math.round((item.fontSize || 16) * s);
-        ctx.font = fSize + 'px ' + (item.fontFamily || 'Kalpurush, Noto Sans Bengali, sans-serif');
+        if (item.hasBg) {
+          ctx.fillStyle = item.bgColor || '#ffffff';
+          ctx.fillRect(item.x * s, item.y * s, (item.w || 80) * s, (item.h || fSize * 1.3) * s);
+        }
+        var fontPrefix = (item.italic ? 'italic ' : '') + (item.bold ? 'bold ' : '');
+        ctx.font = fontPrefix + fSize + 'px ' + (item.fontFamily || 'Kalpurush, Noto Sans Bengali, sans-serif');
         ctx.fillStyle = item.color || '#111827';
         ctx.textBaseline = 'top';
         var lines = String(item.text || '').split('\n');
         lines.forEach(function (ln, li) {
-          ctx.fillText(ln, item.x * s, item.y * s + li * (fSize * 1.25));
+          var lx = item.x * s + 4 * s;
+          var ly = item.y * s + 2 * s + li * (fSize * 1.28);
+          ctx.fillText(ln, lx, ly);
+          if (item.underline && ln) {
+            var tw = ctx.measureText(ln).width;
+            ctx.strokeStyle = item.color || '#111827';
+            ctx.lineWidth = Math.max(1, fSize * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(lx, ly + fSize * 1.05);
+            ctx.lineTo(lx + tw, ly + fSize * 1.05);
+            ctx.stroke();
+          }
         });
       } else if (item.type === 'check') {
         var cSize = Math.round((item.fontSize || 22) * s);
@@ -91,12 +210,23 @@
       }
 
       if (showSelection && idx === state.selectedItemIdx) {
-        ctx.strokeStyle = '#3b82f6';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 3]);
-        var bw = item.w || 80;
-        var bh = item.h || 24;
-        ctx.strokeRect(item.x * s - 2, item.y * s - 2, bw * s + 4, bh * s + 4);
+        var bw = (item.w || 80) * s;
+        var bh = (item.h || 24) * s;
+        var bx = item.x * s;
+        var by = item.y * s;
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 3]);
+        ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+        // Bottom-right corner resize handle
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(bx + bw - 10, by + bh - 10, 20, 20);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText('⤡', bx + bw, by + bh);
       }
       ctx.restore();
     });
@@ -109,10 +239,9 @@
     ctx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
 
     var items = getPageOverlays(state.currentPage);
-    drawOverlayItemsToCtx(ctx, items, 1, state.tool === 'select');
+    drawOverlayItemsToCtx(ctx, items, 1, true);
 
-    // Live drag preview for whiteout box
-    if (state.dragging && state.tool === 'whiteout' && state.dragStart && state.dragEnd) {
+    if (state.dragging && state.dragMode === 'whiteout-draw' && state.dragStart && state.dragEnd) {
       var x = Math.min(state.dragStart.x, state.dragEnd.x);
       var y = Math.min(state.dragStart.y, state.dragEnd.y);
       var w = Math.abs(state.dragEnd.x - state.dragStart.x);
@@ -127,50 +256,208 @@
     }
   }
 
-  function openAddTextModal(pt) {
-    var fontSize = Number(global.document.getElementById('selPdfFontSize').value) || 16;
-    var color = global.document.getElementById('inpPdfTextColor').value || '#111827';
+  function samplePixelHex(x, y) {
+    var bg = global.document.getElementById('pdfBgCanvas');
+    if (!bg) return '#111827';
+    var px = bg.getContext('2d').getImageData(
+      Math.max(0, Math.min(bg.width - 1, Math.round(x))),
+      Math.max(0, Math.min(bg.height - 1, Math.round(y))),
+      1, 1
+    ).data;
+    return '#' + [px[0], px[1], px[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  }
+
+  function sampleInkAndPaperColors(x, y, w, h) {
+    var bg = global.document.getElementById('pdfBgCanvas');
+    if (!bg) return { ink: '#111827', paper: '#ffffff' };
+    var sx = Math.max(0, Math.round(x));
+    var sy = Math.max(0, Math.round(y));
+    var sw = Math.max(4, Math.min(bg.width - sx, Math.round(w || 40)));
+    var sh = Math.max(4, Math.min(bg.height - sy, Math.round(h || 24)));
+    var data = bg.getContext('2d').getImageData(sx, sy, sw, sh).data;
+
+    var darkestVal = 999, inkRgb = [17, 24, 39];
+    var brightestVal = -1, paperRgb = [255, 255, 255];
+
+    for (var i = 0; i < data.length; i += 4) {
+      var lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+      if (lum < darkestVal) {
+        darkestVal = lum;
+        inkRgb = [data[i], data[i + 1], data[i + 2]];
+      }
+      if (lum > brightestVal) {
+        brightestVal = lum;
+        paperRgb = [data[i], data[i + 1], data[i + 2]];
+      }
+    }
+    var toHex = function (rgb) {
+      return '#' + rgb.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+    };
+    return {
+      ink: darkestVal < 200 ? toHex(inkRgb) : '#111827',
+      paper: toHex(paperRgb)
+    };
+  }
+
+  function openAddOrEditTextModal(opts) {
+    var existing = opts.existingItem || null;
+    var defaultSize = existing ? existing.fontSize : (opts.fontSize || Number(global.document.getElementById('selPdfFontSize').value) || 20);
+    var defaultColor = existing ? existing.color : (opts.color || global.document.getElementById('inpPdfTextColor').value || '#111827');
+    var defaultFont = existing ? existing.fontFamily : 'Kalpurush, Noto Sans Bengali, sans-serif';
+    var defaultBg = existing ? existing.bgColor : (opts.bgColor || global.document.getElementById('inpPdfWhiteColor').value || '#ffffff');
+    var defaultHasBg = existing ? !!existing.hasBg : !!opts.hasBg;
+
     EWE.ui.openModal({
-      title: 'T PDF-এর ওপর বাংলা / ইংরেজি লিখুন',
+      title: existing ? '✏️ লেখা পরিবর্তন ও স্টাইল' : 'T PDF-এর ওপর বাংলা / ইংরেজি লিখুন',
       html:
-        '<textarea id="pdfAddTxtArea" class="ocr-textarea" style="min-height:90px;" placeholder="এখানে লিখুন..."></textarea>' +
+        '<textarea id="pdfAddTxtArea" class="ocr-textarea" style="min-height:86px;" placeholder="এখানে লিখুন...">' + (existing ? existing.text : (opts.prefill || '')).replace(/</g, '&lt;') + '</textarea>' +
         '<div class="modal-grid-2">' +
           '<div class="field-group"><label class="field-label">Font</label>' +
             '<select id="pdfAddFont" class="form-select">' +
               '<option value="Kalpurush, Noto Sans Bengali, sans-serif">Kalpurush</option>' +
               '<option value="Nikosh, Noto Serif Bengali, serif">Nikosh</option>' +
+              '<option value="Noto Sans Bengali, sans-serif">Noto Sans</option>' +
               '<option value="Tinos, Times New Roman, serif">Times New Roman</option>' +
               '<option value="Arimo, Arial, sans-serif">Arial</option>' +
             '</select>' +
           '</div>' +
-          '<div class="field-group"><label class="field-label">Size (px)</label><input id="pdfAddSz" class="form-input" type="number" min="8" max="72" value="' + fontSize + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Size (px)</label><input id="pdfAddSz" class="form-input" type="number" min="8" max="96" value="' + Math.round(defaultSize) + '" /></div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+          '<label class="checkbox-inline"><input id="pdfAddBold" type="checkbox"' + (existing && existing.bold ? ' checked' : '') + ' /> Bold</label>' +
+          '<label class="checkbox-inline"><input id="pdfAddItalic" type="checkbox"' + (existing && existing.italic ? ' checked' : '') + ' /> Italic</label>' +
+          '<label class="checkbox-inline"><input id="pdfAddUnder" type="checkbox"' + (existing && existing.underline ? ' checked' : '') + ' /> Underline</label>' +
+          '<label class="checkbox-inline"><input id="pdfAddHasBg" type="checkbox"' + (defaultHasBg ? ' checked' : '') + ' /> পেছনের লেখা ঢাকুন (BG)</label>' +
+        '</div>' +
+        '<div class="modal-grid-2">' +
+          '<div class="field-group"><label class="field-label">টেক্সট রঙ</label><input id="pdfAddCol" type="color" value="' + defaultColor + '" /></div>' +
+          '<div class="field-group"><label class="field-label">পেছনের ব্যাকগ্রাউন্ড রঙ</label><input id="pdfAddBgCol" type="color" value="' + defaultBg + '" /></div>' +
         '</div>',
       buttons: [
         {
-          label: 'Place Text',
+          label: existing ? 'Update Text' : 'Place & Adjust',
           className: 'btn btn-primary',
           onClick: function () {
             var txt = global.document.getElementById('pdfAddTxtArea').value;
-            var fam = global.document.getElementById('pdfAddFont').value;
-            var sz = Number(global.document.getElementById('pdfAddSz').value) || 16;
             if (!txt.trim()) return;
-            getPageOverlays(state.currentPage).push({
-              type: 'text',
-              x: pt.x,
-              y: pt.y,
-              w: Math.max(80, txt.length * sz * 0.6),
-              h: sz * 1.4,
-              text: txt,
-              fontFamily: fam,
-              fontSize: sz,
-              color: color
-            });
+            var fam = global.document.getElementById('pdfAddFont').value;
+            var sz = Math.max(8, Math.min(96, Number(global.document.getElementById('pdfAddSz').value) || 18));
+            var col = global.document.getElementById('pdfAddCol').value;
+            var bold = global.document.getElementById('pdfAddBold').checked;
+            var italic = global.document.getElementById('pdfAddItalic').checked;
+            var underline = global.document.getElementById('pdfAddUnder').checked;
+            var hasBg = global.document.getElementById('pdfAddHasBg').checked;
+            var bgColor = global.document.getElementById('pdfAddBgCol').value;
+            var ov = global.document.getElementById('pdfOverlayCanvas');
+            var ctx = ov.getContext('2d');
+
+            if (existing) {
+              existing.text = txt;
+              existing.fontFamily = fam;
+              existing.fontSize = sz;
+              existing.color = col;
+              existing.bold = bold;
+              existing.italic = italic;
+              existing.underline = underline;
+              existing.hasBg = hasBg;
+              existing.bgColor = bgColor;
+              measureTextBox(existing, ctx);
+            } else {
+              var newItem = {
+                type: 'text',
+                x: opts.x,
+                y: opts.y,
+                text: txt,
+                fontFamily: fam,
+                fontSize: sz,
+                color: col,
+                bold: bold,
+                italic: italic,
+                underline: underline,
+                hasBg: hasBg,
+                bgColor: bgColor
+              };
+              measureTextBox(newItem, ctx);
+              var list = getPageOverlays(state.currentPage);
+              list.push(newItem);
+              state.selectedItemIdx = list.length - 1;
+              setPdfTool('select');
+            }
             EWE.ui.closeModal();
             redrawOverlays();
+            syncSelectedBar();
           }
         },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
-      ]
+      ],
+      onMount: function (body) {
+        body.querySelector('#pdfAddFont').value = defaultFont;
+      }
+    });
+  }
+
+  function handleReplaceTap(pt) {
+    if (!state.pdfDocProxy) return;
+    state.pdfDocProxy.getPage(state.currentPage).then(function (page) {
+      var vp = page.getViewport({ scale: state.renderScale });
+      return page.getTextContent().then(function (tc) {
+        var best = null;
+        var bestDist = 99999;
+
+        (tc.items || []).forEach(function (it) {
+          if (!it.str || !it.str.trim()) return;
+          var tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+          var fontH = Math.hypot(tx[2], tx[3]) || 16;
+          var x = tx[4];
+          var y = tx[5] - fontH;
+          var w = Math.max(20, (it.width || 40) * state.renderScale);
+          var h = fontH * 1.25;
+
+          var cx = x + w / 2;
+          var cy = y + h / 2;
+          var inside = pt.x >= x - 14 && pt.x <= x + w + 14 && pt.y >= y - 12 && pt.y <= y + h + 12;
+          var dist = inside ? Math.hypot(pt.x - cx, pt.y - cy) * 0.2 : Math.hypot(pt.x - cx, pt.y - cy);
+          if (dist < bestDist && dist < 85) {
+            bestDist = dist;
+            best = { str: it.str, x: x, y: y, w: w, h: h, fontSize: fontH };
+          }
+        });
+
+        if (best) {
+          var cols = sampleInkAndPaperColors(best.x, best.y, best.w, best.h);
+          // Add white-out mask over original PDF text automatically
+          getPageOverlays(state.currentPage).push({
+            type: 'whiteout',
+            x: best.x - 2,
+            y: best.y - 2,
+            w: best.w + 6,
+            h: best.h + 4,
+            color: cols.paper
+          });
+          redrawOverlays();
+          openAddOrEditTextModal({
+            x: best.x,
+            y: best.y,
+            prefill: best.str,
+            fontSize: Math.round(best.fontSize),
+            color: cols.ink,
+            bgColor: cols.paper,
+            hasBg: false
+          });
+        } else {
+          // Scanned PDF fallback: sample colors at tap area and place text with paper background cover
+          var scannedCols = sampleInkAndPaperColors(pt.x - 25, pt.y - 14, 70, 32);
+          openAddOrEditTextModal({
+            x: pt.x - 10,
+            y: pt.y - 12,
+            prefill: '',
+            fontSize: Number(global.document.getElementById('selPdfFontSize').value) || 20,
+            color: scannedCols.ink,
+            bgColor: scannedCols.paper,
+            hasBg: true
+          });
+        }
+      });
     });
   }
 
@@ -193,17 +480,13 @@
             var url = cv.toDataURL('image/png');
             var img = new Image();
             img.onload = function () {
-              getPageOverlays(state.currentPage).push({
-                type: 'image',
-                x: pt.x,
-                y: pt.y,
-                w: 160,
-                h: 68,
-                imgEl: img,
-                dataUrl: url
-              });
+              var list = getPageOverlays(state.currentPage);
+              list.push({ type: 'image', x: pt.x, y: pt.y, w: 180, h: 76, imgEl: img, dataUrl: url });
+              state.selectedItemIdx = list.length - 1;
+              setPdfTool('select');
               EWE.ui.closeModal();
               redrawOverlays();
+              syncSelectedBar();
             };
             img.src = url;
           }
@@ -241,12 +524,19 @@
     });
   }
 
+  function isOnResizeHandle(item, pt) {
+    if (!item) return false;
+    var bx = item.x + (item.w || 80);
+    var by = item.y + (item.h || 24);
+    return pt.x >= bx - 22 && pt.x <= bx + 26 && pt.y >= by - 22 && pt.y <= by + 26;
+  }
+
   function hitTestItem(items, pt) {
     for (var i = items.length - 1; i >= 0; i--) {
       var it = items[i];
       var w = it.w || 80;
       var h = it.h || 28;
-      if (pt.x >= it.x && pt.x <= it.x + w && pt.y >= it.y && pt.y <= it.y + h) {
+      if (pt.x >= it.x - 8 && pt.x <= it.x + w + 8 && pt.y >= it.y - 8 && pt.y <= it.y + h + 8) {
         return i;
       }
     }
@@ -255,6 +545,7 @@
 
   function bindCanvasEvents() {
     var ov = global.document.getElementById('pdfOverlayCanvas');
+    var area = global.document.getElementById('pdfEditorCanvasArea');
     if (!ov) return;
 
     var getPt = function (e) {
@@ -270,28 +561,77 @@
       var pt = getPt(e);
       var items = getPageOverlays(state.currentPage);
 
+      if (state.tool === 'pick-paper' || state.tool === 'pick-ink') {
+        var sampled = samplePixelHex(pt.x, pt.y);
+        if (state.tool === 'pick-paper') {
+          global.document.getElementById('inpPdfWhiteColor').value = sampled;
+          if (state.selectedItemIdx >= 0 && items[state.selectedItemIdx]) {
+            var curIt = items[state.selectedItemIdx];
+            if (curIt.type === 'whiteout') curIt.color = sampled;
+            else if (curIt.type === 'text') { curIt.bgColor = sampled; curIt.hasBg = true; }
+          }
+          EWE.ui.showToast('কাগজের রঙ নেওয়া হয়েছে: ' + sampled);
+        } else {
+          global.document.getElementById('inpPdfTextColor').value = sampled;
+          if (state.selectedItemIdx >= 0 && items[state.selectedItemIdx]) {
+            items[state.selectedItemIdx].color = sampled;
+          }
+          EWE.ui.showToast('লেখার রঙ নেওয়া হয়েছে: ' + sampled);
+        }
+        setPdfTool('select');
+        redrawOverlays();
+        syncSelectedBar();
+        return;
+      }
+
       if (state.tool === 'select') {
+        // Check resize handle of currently selected item first
+        if (state.selectedItemIdx >= 0 && items[state.selectedItemIdx] && isOnResizeHandle(items[state.selectedItemIdx], pt)) {
+          var rItem = items[state.selectedItemIdx];
+          state.dragging = true;
+          state.dragMode = 'resize';
+          state.resizeStart = {
+            x: pt.x,
+            y: pt.y,
+            w: rItem.w || 80,
+            h: rItem.h || 28,
+            fontSize: rItem.fontSize || 16
+          };
+          return;
+        }
+
         state.selectedItemIdx = hitTestItem(items, pt);
         if (state.selectedItemIdx !== -1) {
           var sel = items[state.selectedItemIdx];
           state.dragging = true;
+          state.dragMode = 'move';
           state.dragOffset = { dx: pt.x - sel.x, dy: pt.y - sel.y };
         }
         redrawOverlays();
+        syncSelectedBar();
+        return;
+      }
+
+      if (state.tool === 'replace') {
+        handleReplaceTap(pt);
         return;
       }
 
       if (state.tool === 'whiteout') {
         state.dragging = true;
+        state.dragMode = 'whiteout-draw';
         state.dragStart = pt;
         state.dragEnd = pt;
       } else if (state.tool === 'text') {
-        openAddTextModal(pt);
+        openAddOrEditTextModal({ x: pt.x, y: pt.y });
       } else if (state.tool === 'check') {
-        var sz = Number(global.document.getElementById('selPdfFontSize').value) || 20;
+        var sz = Number(global.document.getElementById('selPdfFontSize').value) || 22;
         var col = global.document.getElementById('inpPdfTextColor').value || '#111827';
-        items.push({ type: 'check', x: pt.x - 8, y: pt.y - 10, w: sz, h: sz, fontSize: sz + 4, color: col });
+        items.push({ type: 'check', x: pt.x - 8, y: pt.y - 10, w: sz + 8, h: sz + 8, fontSize: sz + 4, color: col });
+        state.selectedItemIdx = items.length - 1;
+        setPdfTool('select');
         redrawOverlays();
+        syncSelectedBar();
       } else if (state.tool === 'sign') {
         openPdfSignatureModal(pt);
       }
@@ -300,14 +640,32 @@
     ov.addEventListener('pointermove', function (e) {
       if (!state.dragging) return;
       var pt = getPt(e);
-      if (state.tool === 'select' && state.selectedItemIdx !== -1) {
-        var it = getPageOverlays(state.currentPage)[state.selectedItemIdx];
-        if (it && state.dragOffset) {
-          it.x = pt.x - state.dragOffset.dx;
-          it.y = pt.y - state.dragOffset.dy;
-          redrawOverlays();
+      var items = getPageOverlays(state.currentPage);
+      var it = items[state.selectedItemIdx];
+
+      if (state.dragMode === 'move' && it && state.dragOffset) {
+        it.x = pt.x - state.dragOffset.dx;
+        it.y = pt.y - state.dragOffset.dy;
+        redrawOverlays();
+      } else if (state.dragMode === 'resize' && it && state.resizeStart) {
+        var newW = Math.max(18, state.resizeStart.w + (pt.x - state.resizeStart.x));
+        var newH = Math.max(14, state.resizeStart.h + (pt.y - state.resizeStart.y));
+        if (it.type === 'text') {
+          var scaleRatio = newH / Math.max(14, state.resizeStart.h);
+          it.fontSize = Math.max(8, Math.min(110, state.resizeStart.fontSize * scaleRatio));
+          measureTextBox(it, ov.getContext('2d'));
+          syncSelectedBar();
+        } else if (it.type === 'check') {
+          it.fontSize = Math.max(12, Math.min(96, newH));
+          it.w = it.fontSize + 6;
+          it.h = it.fontSize + 6;
+          syncSelectedBar();
+        } else {
+          it.w = newW;
+          it.h = newH;
         }
-      } else if (state.tool === 'whiteout') {
+        redrawOverlays();
+      } else if (state.dragMode === 'whiteout-draw') {
         state.dragEnd = pt;
         redrawOverlays();
       }
@@ -315,13 +673,14 @@
 
     global.addEventListener('pointerup', function () {
       if (!state.dragging) return;
-      if (state.tool === 'whiteout' && state.dragStart && state.dragEnd) {
+      if (state.dragMode === 'whiteout-draw' && state.dragStart && state.dragEnd) {
         var x = Math.min(state.dragStart.x, state.dragEnd.x);
         var y = Math.min(state.dragStart.y, state.dragEnd.y);
         var w = Math.abs(state.dragEnd.x - state.dragStart.x);
         var h = Math.abs(state.dragEnd.y - state.dragStart.y);
         if (w > 6 && h > 6) {
-          getPageOverlays(state.currentPage).push({
+          var list = getPageOverlays(state.currentPage);
+          list.push({
             type: 'whiteout',
             x: x,
             y: y,
@@ -329,13 +688,36 @@
             h: h,
             color: global.document.getElementById('inpPdfWhiteColor').value || '#ffffff'
           });
+          state.selectedItemIdx = list.length - 1;
+          setPdfTool('select');
         }
       }
       state.dragging = false;
+      state.dragMode = null;
       state.dragStart = null;
       state.dragEnd = null;
       redrawOverlays();
+      syncSelectedBar();
     });
+
+    // Two-finger Pinch-to-Zoom on PDF Workspace
+    if (area) {
+      var pinchDist = 0, pinchZoom = 100;
+      area.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) {
+          pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          pinchZoom = state.viewZoom;
+        }
+      }, { passive: true });
+      area.addEventListener('touchmove', function (e) {
+        if (e.touches.length === 2 && pinchDist > 0) {
+          var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          state.viewZoom = Math.max(40, Math.min(300, Math.round(pinchZoom * (d / pinchDist))));
+          applyPdfZoom();
+        }
+      }, { passive: true });
+      area.addEventListener('touchend', function () { pinchDist = 0; }, { passive: true });
+    }
   }
 
   function loadPdfBuffer(arrayBuffer, fileName) {
@@ -354,6 +736,8 @@
       state.totalPages = proxy.numPages;
       state.currentPage = 1;
       return renderCurrentPage();
+    }).then(function () {
+      fitPdfZoom();
     }).catch(function (err) {
       EWE.ui.showToast('PDF লোড ব্যর্থ: ' + (err && err.message ? err.message : 'Invalid PDF'));
     });
@@ -368,7 +752,6 @@
 
     global.PDFLib.PDFDocument.load(state.pdfBytes).then(function (pdfDoc) {
       var pages = pdfDoc.getPages();
-      var ovCanvas = global.document.getElementById('pdfOverlayCanvas');
       var tasks = Promise.resolve();
 
       Object.keys(state.overlaysByPage).forEach(function (pageKey) {
@@ -390,20 +773,13 @@
             return pdfDoc.embedPng(pngDataUrl).then(function (embeddedPng) {
               var targetPage = pages[pageNum - 1];
               var sz = targetPage.getSize();
-              targetPage.drawImage(embeddedPng, {
-                x: 0,
-                y: 0,
-                width: sz.width,
-                height: sz.height
-              });
+              targetPage.drawImage(embeddedPng, { x: 0, y: 0, width: sz.width, height: sz.height });
             });
           });
         });
       });
 
-      return tasks.then(function () {
-        return pdfDoc.save();
-      });
+      return tasks.then(function () { return pdfDoc.save(); });
     }).then(function (outBytes) {
       var blob = new Blob([outBytes], { type: 'application/pdf' });
       var outName = state.fileName.replace(/\.pdf$/i, '') + '_edited.pdf';
@@ -438,7 +814,6 @@
 
     chain.then(function () {
       if (allText.length === 0) {
-        // Scanned image PDF -> send current rendered page straight to Offline OCR!
         var bg = global.document.getElementById('pdfBgCanvas');
         if (bg && EWE.ocr) {
           EWE.ui.showToast('এটি স্ক্যান করা PDF — অফলাইন OCR-এ পাঠানো হচ্ছে');
@@ -473,28 +848,132 @@
     });
 
     byId('btnPdfPrevPage').addEventListener('click', function () {
-      if (state.currentPage > 1) {
-        state.currentPage--;
-        state.selectedItemIdx = -1;
-        renderCurrentPage();
-      }
+      if (state.currentPage > 1) { state.currentPage--; state.selectedItemIdx = -1; renderCurrentPage(); }
     });
     byId('btnPdfNextPage').addEventListener('click', function () {
-      if (state.currentPage < state.totalPages) {
-        state.currentPage++;
-        state.selectedItemIdx = -1;
-        renderCurrentPage();
-      }
+      if (state.currentPage < state.totalPages) { state.currentPage++; state.selectedItemIdx = -1; renderCurrentPage(); }
     });
+
+    byId('btnPdfZoomOut').addEventListener('click', function () {
+      state.viewZoom = Math.max(40, state.viewZoom - 20);
+      applyPdfZoom();
+    });
+    byId('btnPdfZoomIn').addEventListener('click', function () {
+      state.viewZoom = Math.min(300, state.viewZoom + 20);
+      applyPdfZoom();
+    });
+    byId('btnPdfZoomFit').addEventListener('click', fitPdfZoom);
 
     global.document.querySelectorAll('.pdf-tool-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.tool = btn.dataset.pdftool;
-        global.document.querySelectorAll('.pdf-tool-btn').forEach(function (b) {
-          b.classList.toggle('active', b === btn);
-        });
+        setPdfTool(btn.dataset.pdftool);
         redrawOverlays();
       });
+    });
+
+    byId('btnPdfPickPaper').addEventListener('click', function () {
+      setPdfTool('pick-paper');
+      EWE.ui.showToast('কাগজের যেকোনো খালি জায়গায় ট্যাপ করে রঙ তুলুন');
+    });
+    byId('btnPdfPickInk').addEventListener('click', function () {
+      setPdfTool('pick-ink');
+      EWE.ui.showToast('PDF-এর যেকোনো অক্ষরের ওপর ট্যাপ করে কালার তুলুন');
+    });
+
+    // Selected PDF Item Contextual Controls
+    var getSelItem = function () {
+      var list = getPageOverlays(state.currentPage);
+      return (state.selectedItemIdx >= 0 && list[state.selectedItemIdx]) ? list[state.selectedItemIdx] : null;
+    };
+
+    byId('btnPdfItemEdit').addEventListener('click', function () {
+      var it = getSelItem();
+      if (it && it.type === 'text') openAddOrEditTextModal({ existingItem: it });
+    });
+    byId('selPdfItemFont').addEventListener('change', function (e) {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.fontFamily = e.target.value;
+      measureTextBox(it, byId('pdfOverlayCanvas').getContext('2d'));
+      redrawOverlays();
+    });
+    byId('btnPdfItemDec').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it) return;
+      it.fontSize = Math.max(8, (it.fontSize || 16) - 1);
+      if (it.type === 'text') measureTextBox(it, byId('pdfOverlayCanvas').getContext('2d'));
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('btnPdfItemInc').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it) return;
+      it.fontSize = Math.min(96, (it.fontSize || 16) + 1);
+      if (it.type === 'text') measureTextBox(it, byId('pdfOverlayCanvas').getContext('2d'));
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('btnPdfItemBold').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.bold = !it.bold;
+      measureTextBox(it, byId('pdfOverlayCanvas').getContext('2d'));
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('btnPdfItemItalic').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.italic = !it.italic;
+      measureTextBox(it, byId('pdfOverlayCanvas').getContext('2d'));
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('btnPdfItemUnder').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.underline = !it.underline;
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('inpPdfItemColor').addEventListener('input', function (e) {
+      var it = getSelItem();
+      if (!it) return;
+      it.color = e.target.value;
+      redrawOverlays();
+    });
+    byId('chkPdfItemHasBg').addEventListener('change', function (e) {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.hasBg = e.target.checked;
+      redrawOverlays();
+    });
+    byId('inpPdfItemBg').addEventListener('input', function (e) {
+      var it = getSelItem();
+      if (!it || it.type !== 'text') return;
+      it.bgColor = e.target.value;
+      it.hasBg = true;
+      byId('chkPdfItemHasBg').checked = true;
+      redrawOverlays();
+    });
+    byId('btnPdfItemDup').addEventListener('click', function () {
+      var it = getSelItem();
+      if (!it) return;
+      var list = getPageOverlays(state.currentPage);
+      var copy = Object.assign({}, it, { x: it.x + 14, y: it.y + 14 });
+      list.push(copy);
+      state.selectedItemIdx = list.length - 1;
+      redrawOverlays();
+      syncSelectedBar();
+    });
+    byId('btnPdfItemDel').addEventListener('click', function () {
+      var list = getPageOverlays(state.currentPage);
+      if (state.selectedItemIdx >= 0 && list[state.selectedItemIdx]) {
+        list.splice(state.selectedItemIdx, 1);
+        state.selectedItemIdx = -1;
+        redrawOverlays();
+        syncSelectedBar();
+      }
     });
 
     byId('btnPdfInsertImage').addEventListener('click', function () {
@@ -509,16 +988,12 @@
           img.onload = function () {
             var w = Math.min(200, img.width);
             var h = Math.round(w * (img.height / Math.max(1, img.width)));
-            getPageOverlays(state.currentPage).push({
-              type: 'image',
-              x: 40,
-              y: 40,
-              w: w,
-              h: h,
-              imgEl: img,
-              dataUrl: r.result
-            });
+            var list = getPageOverlays(state.currentPage);
+            list.push({ type: 'image', x: 40, y: 40, w: w, h: h, imgEl: img, dataUrl: r.result });
+            state.selectedItemIdx = list.length - 1;
+            setPdfTool('select');
             redrawOverlays();
+            syncSelectedBar();
           };
           img.src = r.result;
         };
@@ -534,6 +1009,7 @@
         list.pop();
         state.selectedItemIdx = -1;
         redrawOverlays();
+        syncSelectedBar();
       }
     });
 
