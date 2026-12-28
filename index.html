@@ -39,12 +39,13 @@
             <div class="card-icon">📄</div>
             <div class="card-body">
               <h2>New Document</h2>
-              <p>নতুন ডকুমেন্ট লিখুন (A4 / Legal / Court)</p>
+              <p>পছন্দের মাপে নতুন পেজ তৈরি করুন</p>
             </div>
             <div class="card-badges">
               <span class="mini-tag" data-quick-new="a4">A4</span>
               <span class="mini-tag" data-quick-new="legal">Legal</span>
-              <span class="mini-tag" data-quick-new="court">Court</span>
+              <span class="mini-tag" data-quick-new="letter">Letter</span>
+              <span class="mini-tag" data-quick-new="stamp">Stamp</span>
             </div>
           </button>
 
@@ -57,10 +58,10 @@
           </button>
 
           <button id="cardTemplates" class="dash-card" type="button">
-            <div class="card-icon">⚖️</div>
+            <div class="card-icon">📑</div>
             <div class="card-body">
               <h2>Templates</h2>
-              <p>রেডিমেড, কোর্ট ও নিজের বানানো টেমপ্লেট</p>
+              <p>রেডিমেড, স্ট্যাম্প ও নিজের বানানো টেমপ্লেট</p>
             </div>
           </button>
 
@@ -76,7 +77,7 @@
             <div class="card-icon">📝</div>
             <div class="card-body">
               <h2>PDF Edit Studio</h2>
-              <p>PDF-এর পুরোনো অক্ষর মুছা ও নতুন লেখা</p>
+              <p>PDF জুম, অক্ষর মুছা, অবিকল রঙে লেখা ও রিসাইজ</p>
             </div>
           </button>
 
@@ -84,7 +85,7 @@
             <div class="card-icon">🎨</div>
             <div class="card-body">
               <h2>Paint Studio</h2>
-              <p>MS Paint-এর মতো ছবি কেটে-সরিয়ে এডিট</p>
+              <p>ছবি কেটে-সরিয়ে এডিট ও লেখা মুভ/রিসাইজ</p>
             </div>
           </button>
 
@@ -127,7 +128,7 @@
         <div class="topbar-right">
           <button id="btnUndo" class="icon-btn" type="button" title="Undo (Ctrl+Z)">↶</button>
           <button id="btnRedo" class="icon-btn" type="button" title="Redo (Ctrl+Y)">↷</button>
-          <button id="btnToggleDualView" class="chip-btn" type="button" title="Mobile / Print View পরিবর্তন">📱 Mobile</button>
+          <button id="btnToggleDualView" class="chip-btn active" type="button" title="Mobile / Print View পরিবর্তন">📱 Mobile</button>
           <button id="btnToggleAvro" class="chip-btn" type="button" title="বিল্ট-ইন অভ্র বাংলা চালু/বন্ধ">অভ্র: OFF</button>
           <button id="btnVoiceType" class="icon-btn" type="button" title="ভয়েস টাইপিং">🎤</button>
           <button id="btnCollapseRibbon" class="icon-btn" type="button" title="রিবন ভাঁজ/খোলা">▴</button>
@@ -269,17 +270,21 @@
               <button id="btnOrientationToggle" class="tool-btn" type="button">🔄 Portrait</button>
             </div>
             <div class="tool-group">
+              <button id="btnEditHeader" class="tool-btn" type="button">📌 Header</button>
+              <button id="btnEditFooter" class="tool-btn" type="button">📍 Footer</button>
+              <button id="btnPageNumSetup" class="tool-btn tool-btn-accent" type="button">🔢 Page No.</button>
+              <button id="btnLeftMarginNote" class="tool-btn" type="button">📝 Left Margin</button>
+              <button id="btnHeaderFooterSetup" class="tool-btn" type="button">📑 H/F All</button>
+            </div>
+            <div class="tool-group">
               <button id="btnColumnsSetup" class="tool-btn" type="button">⫼ Columns (1/2/3)</button>
               <button id="btnInsertSideBlocks" class="tool-btn" type="button">▥ Side Blocks</button>
-              <button id="btnHeaderFooterSetup" class="tool-btn" type="button">📑 Header/Footer</button>
             </div>
             <div class="tool-group">
               <button id="btnPageBorder" class="tool-btn" type="button">▢ Page Border</button>
-              <button id="btnPageColor" class="tool-btn" type="button">🎨 Paper Tint</button>
+              <button id="btnPageColor" class="tool-btn" type="button">🎨 Page Color</button>
               <button id="btnWatermark" class="tool-btn" type="button">💧 Watermark</button>
-            </div>
-            <div class="tool-group">
-              <button id="btnOpenCourtTools" class="tool-btn tool-btn-accent" type="button">⚖️ Court Tools</button>
+              <button id="btnOpenCourtTools" class="tool-btn" type="button">📜 Stamp Gap</button>
             </div>
           </div>
 
@@ -300,7 +305,7 @@
           <!-- TAB 5: VIEW -->
           <div id="tab-view" class="ribbon-panel" role="tabpanel">
             <div class="tool-group">
-              <button id="btnViewMobile" class="tool-btn active" type="button">📱 Mobile Reflow</button>
+              <button id="btnViewMobile" class="tool-btn active" type="button">📱 Google Docs View</button>
               <button id="btnViewPrint" class="tool-btn" type="button">📄 Print Layout</button>
               <button id="btnViewFocus" class="tool-btn" type="button">👁️ Focus Mode</button>
             </div>
@@ -385,17 +390,18 @@
 
       <!-- Ruler + Editor Workspace -->
       <div id="editorWorkspaceWrap" class="editor-workspace-wrap">
+        <div id="marginToast" class="margin-toast" hidden></div>
         <div id="topRuler" class="ruler top-ruler" aria-hidden="true">
           <div id="topRulerScale" class="ruler-scale"></div>
-          <div id="rulerLeftHandle" class="margin-handle margin-handle-h" data-margin="left" title="বাম মার্জিন টেনে সেট করুন">⋮</div>
-          <div id="rulerRightHandle" class="margin-handle margin-handle-h" data-margin="right" title="ডান মার্জিন টেনে সেট করুন">⋮</div>
+          <div id="rulerLeftHandle" class="margin-handle margin-handle-h" data-margin="left" title="বাম মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋮</div>
+          <div id="rulerRightHandle" class="margin-handle margin-handle-h" data-margin="right" title="ডান মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋮</div>
         </div>
 
         <div class="workspace-body">
           <div id="leftRuler" class="ruler left-ruler" aria-hidden="true">
             <div id="leftRulerScale" class="ruler-scale-v"></div>
-            <div id="rulerTopHandle" class="margin-handle margin-handle-v" data-margin="top" title="উপরের মার্জিন টেনে সেট করুন">⋯</div>
-            <div id="rulerBottomHandle" class="margin-handle margin-handle-v" data-margin="bottom" title="নিচের মার্জিন টেনে সেট করুন">⋯</div>
+            <div id="rulerTopHandle" class="margin-handle margin-handle-v" data-margin="top" title="উপরের মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋯</div>
+            <div id="rulerBottomHandle" class="margin-handle margin-handle-v" data-margin="bottom" title="নিচের মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋯</div>
           </div>
 
           <div id="editorViewport" class="editor-viewport">
@@ -464,12 +470,12 @@
       </header>
       <div id="templateFilterTabs" class="folder-tabs">
         <button class="folder-tab active" data-tcat="all" type="button">All Templates</button>
-        <button class="folder-tab" data-tcat="court" type="button">Bangladesh Court</button>
+        <button class="folder-tab" data-tcat="court" type="button">Application &amp; Legal</button>
         <button class="folder-tab" data-tcat="general" type="button">General / Official</button>
         <button class="folder-tab" data-tcat="custom" type="button">My Saved Templates</button>
       </div>
       <div class="disclaimer-banner">
-        ⚖️ রেডিমেড নমুনাগুলো সম্পূর্ণ সম্পাদনাযোগ্য; ব্যবহারের পূর্বে আপনার প্রয়োজন ও প্রচলিত আইন অনুযায়ী যাচাই করে নিন।
+        📝 রেডিমেড নমুনাগুলো সম্পূর্ণ সম্পাদনাযোগ্য; ব্যবহারের পূর্বে আপনার প্রয়োজন অনুযায়ী যাচাই করে নিন।
       </div>
       <div id="templatesGrid" class="templates-grid"></div>
     </section>
@@ -524,12 +530,12 @@
     </section>
 
     <!-- ===================================================================
-         VIEW 6: PDF EDIT & WHITE-OUT STUDIO
+         VIEW 6: PDF EDIT & WHITE-OUT STUDIO (WITH ZOOM, DRAG RESIZE & EYEDROPPER)
          =================================================================== -->
     <section id="view-pdf-editor" class="app-view" aria-label="PDF Edit Studio">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
-        <h2>PDF Edit &amp; White-out Studio</h2>
+        <h2>PDF Edit Studio</h2>
         <div class="subview-actions">
           <button id="btnPdfImport" class="btn btn-primary btn-sm" type="button">📂 Open PDF</button>
           <button id="btnPdfExportEdited" class="btn btn-accent btn-sm" type="button">💾 Save PDF</button>
@@ -539,19 +545,28 @@
       <div class="pdf-toolbar glass-panel">
         <div class="tool-group">
           <button id="btnPdfPrevPage" class="tool-btn" type="button">◀</button>
-          <span id="pdfPageIndicator" class="zoom-readout">Page 0 / 0</span>
+          <span id="pdfPageIndicator" class="zoom-readout">0 / 0</span>
           <button id="btnPdfNextPage" class="tool-btn" type="button">▶</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn pdf-tool-btn active" data-pdftool="select" type="button">👆 Select</button>
+          <button id="btnPdfZoomOut" class="tool-btn" type="button" title="Zoom Out">🔍−</button>
+          <span id="pdfZoomLabel" class="zoom-readout">100%</span>
+          <button id="btnPdfZoomIn" class="tool-btn" type="button" title="Zoom In">🔍+</button>
+          <button id="btnPdfZoomFit" class="tool-btn" type="button" title="Fit Screen">Fit</button>
+        </div>
+        <div class="tool-group">
+          <button class="tool-btn pdf-tool-btn active" data-pdftool="select" type="button">👆 Select / Move</button>
+          <button class="tool-btn pdf-tool-btn" data-pdftool="replace" type="button" title="পুরোনো লেখায় ট্যাপ করে অবিকল স্টাইলে বদলান">✏️ Replace</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="whiteout" type="button">▭ White-out</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="text" type="button">T Add Text</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="check" type="button">✓ Tick</button>
-          <button class="tool-btn pdf-tool-btn" data-pdftool="sign" type="button">✒️ Sign/Seal</button>
+          <button class="tool-btn pdf-tool-btn" data-pdftool="sign" type="button">✒️ Sign</button>
           <button id="btnPdfInsertImage" class="tool-btn" type="button">🖼️ Image</button>
         </div>
         <div class="tool-group">
+          <button id="btnPdfPickPaper" class="tool-btn" type="button" title="কাগজের আসল রঙ তুলুন">💉 Paper</button>
           <input id="inpPdfWhiteColor" type="color" value="#ffffff" title="White-out মাস্ক রঙ" />
+          <button id="btnPdfPickInk" class="tool-btn" type="button" title="PDF-এর আসল লেখার রঙ তুলুন">💉 Ink</button>
           <input id="inpPdfTextColor" type="color" value="#111827" title="টেক্সট রঙ" />
           <select id="selPdfFontSize" class="tool-select tool-select-sm">
             <option value="12">12px</option>
@@ -566,6 +581,31 @@
         </div>
       </div>
 
+      <!-- Contextual Selected PDF Item Toolbar -->
+      <div id="contextPdfItemBar" class="context-bar glass-panel" hidden>
+        <span class="ctx-label">Selected:</span>
+        <button id="btnPdfItemEdit" class="tool-btn" type="button">✏️ Edit Text</button>
+        <select id="selPdfItemFont" class="tool-select tool-select-sm">
+          <option value="Kalpurush, Noto Sans Bengali, sans-serif">Kalpurush</option>
+          <option value="Nikosh, Noto Serif Bengali, serif">Nikosh</option>
+          <option value="Noto Sans Bengali, sans-serif">Noto Sans</option>
+          <option value="Tinos, Times New Roman, serif">Times New Roman</option>
+          <option value="Arimo, Arial, sans-serif">Arial</option>
+          <option value="Courier New, monospace">Courier New</option>
+        </select>
+        <button id="btnPdfItemDec" class="tool-btn" type="button">A−</button>
+        <span id="pdfItemSizeLabel" class="zoom-readout">16px</span>
+        <button id="btnPdfItemInc" class="tool-btn" type="button">A+</button>
+        <button id="btnPdfItemBold" class="tool-btn" type="button"><b>B</b></button>
+        <button id="btnPdfItemItalic" class="tool-btn" type="button"><i>I</i></button>
+        <button id="btnPdfItemUnder" class="tool-btn" type="button"><u>U</u></button>
+        <input id="inpPdfItemColor" type="color" value="#111827" title="লেখা/বক্সের রঙ" />
+        <label class="checkbox-inline" title="পেছনে কাগজের রঙিন ব্যাকগ্রাউন্ড দিন"><input id="chkPdfItemHasBg" type="checkbox" /> BG</label>
+        <input id="inpPdfItemBg" type="color" value="#ffffff" title="ব্যাকগ্রাউন্ড রঙ" />
+        <button id="btnPdfItemDup" class="tool-btn" type="button">Copy</button>
+        <button id="btnPdfItemDel" class="tool-btn btn-danger-soft" type="button">Delete</button>
+      </div>
+
       <div id="pdfEditorCanvasArea" class="pdf-canvas-area">
         <div id="pdfStageWrap" class="pdf-stage-wrap">
           <canvas id="pdfBgCanvas"></canvas>
@@ -576,7 +616,7 @@
     </section>
 
     <!-- ===================================================================
-         VIEW 7: MS PAINT STUDIO
+         VIEW 7: MS PAINT STUDIO (WITH MOVABLE & DRAG-RESIZABLE FLOATING TEXT)
          =================================================================== -->
     <section id="view-paint-studio" class="app-view" aria-label="Paint Studio">
       <header class="subview-header glass-panel">
@@ -662,6 +702,24 @@
         </div>
       </div>
 
+      <!-- Paint Floating Text Edit Bar -->
+      <div id="paintTextBar" class="context-bar glass-panel" hidden>
+        <span class="ctx-label">Text:</span>
+        <button id="btnPaintTextEdit" class="tool-btn" type="button">✏️ Edit</button>
+        <select id="selPaintTextFont" class="tool-select tool-select-sm">
+          <option value="Kalpurush, Noto Sans Bengali, sans-serif">Kalpurush</option>
+          <option value="Nikosh, Noto Serif Bengali, serif">Nikosh</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="Times New Roman, serif">Times New Roman</option>
+        </select>
+        <button id="btnPaintTextSmaller" class="tool-btn" type="button">A−</button>
+        <button id="btnPaintTextBigger" class="tool-btn" type="button">A+</button>
+        <button id="btnPaintTextBold" class="tool-btn" type="button"><b>B</b></button>
+        <button id="btnPaintTextItalic" class="tool-btn" type="button"><i>I</i></button>
+        <input id="inpPaintTextColor" type="color" value="#111827" title="টেক্সট রঙ" />
+        <button id="btnPaintTextApply" class="tool-btn tool-btn-accent" type="button">✓ Place</button>
+      </div>
+
       <div id="paintWorkspace" class="paint-workspace">
         <div id="paintCanvasStage" class="paint-canvas-stage">
           <canvas id="paintMainCanvas" width="1080" height="720"></canvas>
@@ -733,6 +791,7 @@
               <option value="legal">Legal (215.9 × 355.6 mm)</option>
               <option value="letter">Letter (215.9 × 279.4 mm)</option>
               <option value="foolscap">Foolscap (215.9 × 330.2 mm)</option>
+              <option value="stamp">Stamp Paper (স্ট্যাম্পের মাপে)</option>
             </select>
           </label>
           <div class="setting-actions">
