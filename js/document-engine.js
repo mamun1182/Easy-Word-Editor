@@ -12,6 +12,7 @@
     legal: { label: 'Legal (215.9 × 355.6 mm)', widthMm: 215.9, heightMm: 355.6 },
     letter: { label: 'Letter (215.9 × 279.4 mm)', widthMm: 215.9, heightMm: 279.4 },
     foolscap: { label: 'Foolscap (215.9 × 330.2 mm)', widthMm: 215.9, heightMm: 330.2 },
+    stamp: { label: 'Stamp Paper (215.9 × 355.6 mm)', widthMm: 215.9, heightMm: 355.6 },
     custom: { label: 'Custom (mm)', widthMm: 210, heightMm: 297 }
   };
 
@@ -35,13 +36,14 @@
   function createDefaultDocument(options) {
     var opts = options || {};
     var paperKey = opts.paper || 'a4';
-    var dim = PAPER_SIZES[paperKey] || PAPER_SIZES.a4;
-    var isCourt = paperKey === 'court' || !!opts.court;
-    if (paperKey === 'court') dim = PAPER_SIZES.legal;
+    var isStamp = paperKey === 'stamp' || (Number(opts.stampGapMm) > 0);
+    var actualPaper = paperKey === 'stamp' ? 'legal' : (PAPER_SIZES[paperKey] ? paperKey : 'a4');
+    var dim = PAPER_SIZES[actualPaper] || PAPER_SIZES.a4;
+    var stampGap = opts.stampGapMm !== undefined ? Number(opts.stampGapMm) : (isStamp ? 95 : 0);
 
     return {
       id: opts.id || uid(),
-      title: opts.title || (isCourt ? 'Court Document' : 'Untitled Document'),
+      title: opts.title || (isStamp ? 'Stamp Document' : 'Untitled Document'),
       folder: opts.folder || 'Drafts',
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -49,17 +51,31 @@
       passwordHash: '',
       lockedPages: [],
       pageSetup: {
-        paper: paperKey === 'court' ? 'legal' : paperKey,
+        paper: actualPaper,
         widthMm: dim.widthMm,
         heightMm: dim.heightMm,
         orientation: 'portrait',
         margins: {
-          top: isCourt ? 20 : 25.4,
+          top: isStamp ? 12 : 25.4,
           bottom: 25.4,
-          left: isCourt ? 38 : 25.4,
-          right: 20,
+          left: 25.4,
+          right: 25.4,
           gutter: 0,
           unit: 'mm'
+        },
+        stampGapMm: stampGap,
+        leftMarginEnabled: false,
+        leftMarginText: '',
+        headerEnabled: false,
+        headerText: '',
+        footerEnabled: false,
+        footerText: '',
+        pageNumber: {
+          enabled: false,
+          position: 'bottom-right', // top-left | top-center | top-right | bottom-left | bottom-center | bottom-right
+          format: 'page-x-of-n',    // page-x-of-n | bn-x-of-n | 1 | bn-1 | roman
+          startFrom: 1,
+          diffFirstPage: false
         },
         pageBorder: {
           enabled: false,
@@ -74,19 +90,10 @@
           imageData: '',
           opacity: 0.12
         },
-        headerText: '',
-        footerText: '',
-        pageNumberFormat: 'page-x-of-n',
         columns: {
           count: 1,
           gapMm: 8,
           divider: false
-        },
-        court: {
-          enabled: isCourt,
-          stampGapMm: isCourt ? 95 : 0,
-          leftNoteMarginMm: isCourt ? 24 : 0,
-          leftNoteText: isCourt ? 'মামলা নং:\nতারিখ:' : ''
         }
       },
       defaultFont: opts.defaultFont || "'Kalpurush', 'Noto Sans Bengali', sans-serif",
@@ -98,12 +105,28 @@
   function loadDocument(doc) {
     var base = createDefaultDocument();
     var merged = Object.assign({}, base, doc || {});
-    merged.pageSetup = Object.assign({}, base.pageSetup, (doc && doc.pageSetup) || {});
-    merged.pageSetup.margins = Object.assign({}, base.pageSetup.margins, (doc && doc.pageSetup && doc.pageSetup.margins) || {});
-    merged.pageSetup.pageBorder = Object.assign({}, base.pageSetup.pageBorder, (doc && doc.pageSetup && doc.pageSetup.pageBorder) || {});
-    merged.pageSetup.watermark = Object.assign({}, base.pageSetup.watermark, (doc && doc.pageSetup && doc.pageSetup.watermark) || {});
-    merged.pageSetup.columns = Object.assign({}, base.pageSetup.columns, (doc && doc.pageSetup && doc.pageSetup.columns) || {});
-    merged.pageSetup.court = Object.assign({}, base.pageSetup.court, (doc && doc.pageSetup && doc.pageSetup.court) || {});
+    var srcPs = (doc && doc.pageSetup) || {};
+    merged.pageSetup = Object.assign({}, base.pageSetup, srcPs);
+    merged.pageSetup.margins = Object.assign({}, base.pageSetup.margins, srcPs.margins || {});
+    merged.pageSetup.pageBorder = Object.assign({}, base.pageSetup.pageBorder, srcPs.pageBorder || {});
+    merged.pageSetup.watermark = Object.assign({}, base.pageSetup.watermark, srcPs.watermark || {});
+    merged.pageSetup.columns = Object.assign({}, base.pageSetup.columns, srcPs.columns || {});
+    merged.pageSetup.pageNumber = Object.assign({}, base.pageSetup.pageNumber, srcPs.pageNumber || {});
+
+    // Migrate legacy court fields cleanly if present in older saved drafts
+    if (srcPs.court) {
+      if (srcPs.court.stampGapMm && !merged.pageSetup.stampGapMm) {
+        merged.pageSetup.stampGapMm = srcPs.court.stampGapMm;
+      }
+      if (srcPs.court.leftNoteText && !merged.pageSetup.leftMarginText) {
+        merged.pageSetup.leftMarginText = srcPs.court.leftNoteText;
+        merged.pageSetup.leftMarginEnabled = true;
+      }
+    }
+    if (srcPs.pageNumberFormat && !srcPs.pageNumber) {
+      merged.pageSetup.pageNumber.enabled = srcPs.pageNumberFormat !== 'none';
+      merged.pageSetup.pageNumber.format = srcPs.pageNumberFormat === 'none' ? 'page-x-of-n' : srcPs.pageNumberFormat;
+    }
     if (!Array.isArray(merged.lockedPages)) merged.lockedPages = [];
 
     state.current = merged;
@@ -130,7 +153,6 @@
       contentHtml: state.current.contentHtml,
       pageSetup: clone(state.current.pageSetup)
     };
-    // Avoid pushing identical consecutive snapshot
     var cur = state.history[state.historyIndex];
     if (cur && cur.contentHtml === snap.contentHtml && JSON.stringify(cur.pageSetup) === JSON.stringify(snap.pageSetup) && cur.title === snap.title) {
       return;
@@ -145,13 +167,8 @@
     state.historyIndex = state.history.length - 1;
   }
 
-  function canUndo() {
-    return state.historyIndex > 0;
-  }
-
-  function canRedo() {
-    return state.historyIndex >= 0 && state.historyIndex < state.history.length - 1;
-  }
+  function canUndo() { return state.historyIndex > 0; }
+  function canRedo() { return state.historyIndex >= 0 && state.historyIndex < state.history.length - 1; }
 
   function applyHistoryEntry(idx) {
     if (idx < 0 || idx >= state.history.length || !state.current) return false;
@@ -176,12 +193,7 @@
 
   function getHistoryList() {
     return state.history.map(function (h, i) {
-      return {
-        index: i,
-        label: h.label,
-        timestamp: h.timestamp,
-        active: i === state.historyIndex
-      };
+      return { index: i, label: h.label, timestamp: h.timestamp, active: i === state.historyIndex };
     });
   }
 
@@ -202,16 +214,13 @@
     }
   }
 
-  /* ========================================================================
-     Reliable Selection Save / Restore across Mobile Modals & Toolbars
-     ======================================================================== */
   function saveSelection() {
     var sel = global.getSelection && global.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     var range = sel.getRangeAt(0);
     var container = range.commonAncestorContainer;
     var el = container.nodeType === 1 ? container : container.parentElement;
-    if (el && el.closest && el.closest('.doc-page-body')) {
+    if (el && el.closest && el.closest('.doc-page-body, .doc-header-text, .doc-footer-text, .doc-left-margin-note')) {
       state.savedRange = range.cloneRange();
     }
   }
@@ -235,8 +244,8 @@
       var node = sel.anchorNode;
       var el = node && (node.nodeType === 1 ? node : node.parentElement);
       if (el && el.closest) {
-        var body = el.closest('.doc-page-body');
-        if (body) return body;
+        var editable = el.closest('.doc-page-body, .doc-header-text, .doc-footer-text, .doc-left-margin-note');
+        if (editable) return editable;
       }
     }
     return global.document.querySelector('.doc-page-body');
