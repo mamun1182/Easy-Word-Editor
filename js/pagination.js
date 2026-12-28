@@ -1,5 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Auto Multi-Page Pagination, Dual View, Rulers & Zoom
+   EASY WORD EDITOR - Auto Pagination, Google Docs Mobile View, 0mm Margins,
+   Header/Footer/Left Margin Editing & 6-Position Page Numbers
    Shared Namespace: window.EWE.pagination
    ========================================================================== */
 (function (global) {
@@ -10,7 +11,7 @@
   var MM_TO_PX = 96 / 25.4;
 
   var state = {
-    mode: 'mobile', // 'mobile' | 'print'
+    mode: 'mobile', // 'mobile' (Google Docs Reflow) | 'print' (A4/Legal/Stamp Layout)
     zoom: 100,
     isComposing: false,
     reflowTimer: null,
@@ -31,37 +32,41 @@
     var wMm = ps.orientation === 'landscape' ? ps.heightMm : ps.widthMm;
     var hMm = ps.orientation === 'landscape' ? ps.widthMm : ps.heightMm;
     var m = ps.margins;
-    var leftTotalMm = Number(m.left || 0) + Number(m.gutter || 0);
-    if (ps.court && ps.court.enabled && ps.court.leftNoteMarginMm > 0) {
-      leftTotalMm = Math.max(leftTotalMm, Number(ps.court.leftNoteMarginMm) + 8);
-    }
 
     return {
       widthMm: wMm,
       heightMm: hMm,
       widthPx: mmToPx(wMm),
       heightPx: mmToPx(hMm),
-      topMm: Number(m.top || 0),
-      bottomMm: Number(m.bottom || 0),
-      leftMm: leftTotalMm,
-      rightMm: Number(m.right || 0),
-      stampGapMm: (ps.court && ps.court.enabled) ? Number(ps.court.stampGapMm || 0) : 0
+      topMm: Math.max(0, Number(m.top || 0)),
+      bottomMm: Math.max(0, Number(m.bottom || 0)),
+      leftMm: Math.max(0, Number(m.left || 0) + Number(m.gutter || 0)),
+      rightMm: Math.max(0, Number(m.right || 0)),
+      stampGapMm: Math.max(0, Number(ps.stampGapMm || 0))
     };
   }
 
-  function formatPageNumber(fmt, pageIdx, totalPages) {
-    if (fmt === 'none') return '';
-    if (fmt === '1') return String(pageIdx);
+  function formatPageNumber(pnCfg, pageIdx, totalPages) {
+    if (!pnCfg || !pnCfg.enabled) return '';
+    if (pnCfg.diffFirstPage && pageIdx === 1) return '';
+
+    var offset = (Number(pnCfg.startFrom) || 1) - 1;
+    var displayNum = pageIdx + offset;
+    var displayTotal = totalPages + offset;
+    var fmt = pnCfg.format || 'page-x-of-n';
+
+    if (fmt === '1') return String(displayNum);
+    if (fmt === 'bn-1') return EWE.avro ? EWE.avro.toBanglaDigits(displayNum) : String(displayNum);
     if (fmt === 'bn-x-of-n') {
-      var bnCur = EWE.avro ? EWE.avro.toBanglaDigits(pageIdx) : pageIdx;
-      var bnTot = EWE.avro ? EWE.avro.toBanglaDigits(totalPages) : totalPages;
+      var bnCur = EWE.avro ? EWE.avro.toBanglaDigits(displayNum) : displayNum;
+      var bnTot = EWE.avro ? EWE.avro.toBanglaDigits(displayTotal) : displayTotal;
       return 'পৃষ্ঠা ' + bnCur + ' / ' + bnTot;
     }
     if (fmt === 'roman') {
       var romans = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx'];
-      return romans[pageIdx] || String(pageIdx);
+      return romans[displayNum] || String(displayNum);
     }
-    return 'Page ' + pageIdx + ' of ' + totalPages;
+    return 'Page ' + displayNum + ' of ' + displayTotal;
   }
 
   function applyBodyStyleToElement(bodyEl, doc) {
@@ -79,8 +84,31 @@
     }
   }
 
+  function makePageNumberBadge(pnCfg, pageNumber, totalPages) {
+    var pNum = global.document.createElement('span');
+    pNum.className = 'doc-page-number';
+    pNum.textContent = formatPageNumber(pnCfg, pageNumber, totalPages);
+    pNum.title = 'পেজ নম্বরের অবস্থান পরিবর্তন করতে ট্যাপ করুন';
+    pNum.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (EWE.layout && typeof EWE.layout.openPageNumberModal === 'function') {
+        EWE.layout.openPageNumberModal();
+      }
+    });
+    return pNum;
+  }
+
   function buildPageElement(pageNumber, totalPages, doc, metrics) {
     var ps = doc.pageSetup;
+    var pnCfg = ps.pageNumber || { enabled: false, position: 'bottom-right', format: 'page-x-of-n' };
+    var pnPos = pnCfg.position || 'bottom-right';
+    var pnInHeader = pnCfg.enabled && pnPos.indexOf('top-') === 0;
+    var pnInFooter = pnCfg.enabled && pnPos.indexOf('bottom-') === 0;
+    var hAlignClass = 'pn-pos-' + (pnPos.split('-')[1] || 'right');
+
+    // Sync global --paper-bg so Google Docs Mobile View workspace matches page color
+    global.document.documentElement.style.setProperty('--paper-bg', ps.pageColor || '#ffffff');
+
     var page = global.document.createElement('div');
     page.className = 'doc-page';
     page.dataset.pageIndex = String(pageNumber);
@@ -127,7 +155,7 @@
       page.appendChild(wm);
     }
 
-    // Margin Guide Box (auto-hides during typing or Focus Mode)
+    // Margin Guide Box (Print Mode only, auto-hides while typing or Focus Mode)
     if (state.mode === 'print') {
       var guide = global.document.createElement('div');
       guide.className = 'margin-guide-box';
@@ -138,41 +166,50 @@
       page.appendChild(guide);
     }
 
-    // Court Left Note Margin (Print Mode, First Page or all pages)
-    if (state.mode === 'print' && ps.court && ps.court.enabled && ps.court.leftNoteMarginMm > 0) {
+    // Left Margin Writing Area (Works on any document when enabled or left margin >= 10mm)
+    var showLeftMargin = !!ps.leftMarginEnabled || !!ps.leftMarginText;
+    if (showLeftMargin && (state.mode === 'mobile' || metrics.leftMm >= 8)) {
       var noteEl = global.document.createElement('div');
-      noteEl.className = 'doc-court-left-note';
-      noteEl.style.width = ps.court.leftNoteMarginMm + 'mm';
-      noteEl.style.top = metrics.topMm + 'mm';
-      noteEl.style.bottom = metrics.bottomMm + 'mm';
+      noteEl.className = 'doc-left-margin-note';
+      if (state.mode === 'print') {
+        noteEl.style.width = Math.max(6, metrics.leftMm - 3) + 'mm';
+        noteEl.style.top = metrics.topMm + 'mm';
+        noteEl.style.bottom = metrics.bottomMm + 'mm';
+      }
       noteEl.contentEditable = doc.locked ? 'false' : 'true';
-      noteEl.innerText = ps.court.leftNoteText || '';
-      noteEl.addEventListener('input', function () {
-        doc.pageSetup.court.leftNoteText = noteEl.innerText;
+      noteEl.innerText = ps.leftMarginText || '';
+      attachAvroEditable(noteEl, function () {
+        doc.pageSetup.leftMarginText = noteEl.innerText;
+        syncLeftMarginNotes(pageNumber);
         EWE.doc.markDirty();
       });
       page.appendChild(noteEl);
     }
 
-    // Synced Header Zone
-    if (ps.headerText || state.mode === 'print') {
+    // Header Zone (Visible if headerEnabled, headerText exists, or Page Number is at Top)
+    if (ps.headerEnabled || ps.headerText || pnInHeader) {
       var header = global.document.createElement('div');
-      header.className = 'doc-header-zone';
-      header.contentEditable = doc.locked ? 'false' : 'true';
-      header.textContent = ps.headerText || '';
-      if (!ps.headerText) header.style.display = 'none';
-      header.addEventListener('input', function () {
-        doc.pageSetup.headerText = header.textContent;
+      header.className = 'doc-header-zone' + (pnInHeader ? ' ' + hAlignClass : '');
+      var hText = global.document.createElement('div');
+      hText.className = 'doc-header-text';
+      hText.contentEditable = doc.locked ? 'false' : 'true';
+      hText.textContent = ps.headerText || '';
+      attachAvroEditable(hText, function () {
+        doc.pageSetup.headerText = hText.textContent;
         syncHeadersAndFooters(pageNumber);
         EWE.doc.markDirty();
       });
+      header.appendChild(hText);
+      if (pnInHeader) {
+        header.appendChild(makePageNumberBadge(pnCfg, pageNumber, totalPages));
+      }
       page.appendChild(header);
     }
 
-    // Court Stamp Gap on Page 1
+    // Stamp Paper Top Gap on Page 1 (in Print Layout)
     if (state.mode === 'print' && pageNumber === 1 && metrics.stampGapMm > 0) {
       var gap = global.document.createElement('div');
-      gap.className = 'doc-court-stamp-gap';
+      gap.className = 'doc-stamp-gap';
       gap.style.height = metrics.stampGapMm + 'mm';
       gap.textContent = 'স্ট্যাম্পের জন্য ফাঁকা স্থান (' + metrics.stampGapMm + ' mm)';
       page.appendChild(gap);
@@ -195,50 +232,73 @@
     bodyEl.setAttribute('spellcheck', 'true');
     bodyEl.style.flex = '1';
     applyBodyStyleToElement(bodyEl, doc);
-
     attachBodyListeners(bodyEl);
     page.appendChild(bodyEl);
 
-    // Synced Footer Zone + Page Number
-    var footer = global.document.createElement('div');
-    footer.className = 'doc-footer-zone';
-    var fText = global.document.createElement('span');
-    fText.className = 'doc-footer-text';
-    fText.contentEditable = doc.locked ? 'false' : 'true';
-    fText.textContent = ps.footerText || '';
-    fText.addEventListener('input', function () {
-      doc.pageSetup.footerText = fText.textContent;
-      syncHeadersAndFooters(pageNumber);
-      EWE.doc.markDirty();
-    });
-    var pNum = global.document.createElement('span');
-    pNum.className = 'doc-page-number';
-    pNum.textContent = formatPageNumber(ps.pageNumberFormat || 'page-x-of-n', pageNumber, totalPages);
-    footer.appendChild(fText);
-    footer.appendChild(pNum);
-    if (!ps.footerText && ps.pageNumberFormat === 'none') {
-      footer.style.display = 'none';
+    // Footer Zone (Visible if footerEnabled, footerText exists, or Page Number is at Bottom)
+    if (ps.footerEnabled || ps.footerText || pnInFooter) {
+      var footer = global.document.createElement('div');
+      footer.className = 'doc-footer-zone' + (pnInFooter ? ' ' + hAlignClass : '');
+      var fText = global.document.createElement('div');
+      fText.className = 'doc-footer-text';
+      fText.contentEditable = doc.locked ? 'false' : 'true';
+      fText.textContent = ps.footerText || '';
+      attachAvroEditable(fText, function () {
+        doc.pageSetup.footerText = fText.textContent;
+        syncHeadersAndFooters(pageNumber);
+        EWE.doc.markDirty();
+      });
+      footer.appendChild(fText);
+      if (pnInFooter) {
+        footer.appendChild(makePageNumberBadge(pnCfg, pageNumber, totalPages));
+      }
+      page.appendChild(footer);
     }
-    page.appendChild(footer);
 
     return page;
+  }
+
+  function attachAvroEditable(el, onInputCb) {
+    el.addEventListener('beforeinput', function (e) {
+      if (EWE.avro && EWE.avro.isEnabled() && e.inputType === 'insertText' && e.data) {
+        if (EWE.avro.handleSoftInputText(e.data)) e.preventDefault();
+      }
+    });
+    el.addEventListener('keydown', function (e) {
+      if (EWE.avro && EWE.avro.isEnabled()) {
+        if (EWE.avro.handleKeyDown(e)) return;
+      }
+    });
+    el.addEventListener('input', onInputCb);
+  }
+
+  function syncLeftMarginNotes(sourcePageIdx) {
+    var doc = EWE.doc.getCurrent();
+    var pages = global.document.querySelectorAll('#pagesContainer .doc-page');
+    pages.forEach(function (pg, i) {
+      if (i + 1 !== sourcePageIdx) {
+        var note = pg.querySelector('.doc-left-margin-note');
+        if (note) note.innerText = doc.pageSetup.leftMarginText || '';
+      }
+    });
   }
 
   function syncHeadersAndFooters(sourcePageIdx) {
     var doc = EWE.doc.getCurrent();
     var ps = doc.pageSetup;
+    var pnCfg = ps.pageNumber || { enabled: false };
     var pages = global.document.querySelectorAll('#pagesContainer .doc-page');
     var total = pages.length || 1;
     pages.forEach(function (pg, i) {
       var idx = i + 1;
       if (idx !== sourcePageIdx) {
-        var h = pg.querySelector('.doc-header-zone');
+        var h = pg.querySelector('.doc-header-text');
         if (h) h.textContent = ps.headerText || '';
         var ft = pg.querySelector('.doc-footer-text');
         if (ft) ft.textContent = ps.footerText || '';
       }
       var pn = pg.querySelector('.doc-page-number');
-      if (pn) pn.textContent = formatPageNumber(ps.pageNumberFormat || 'page-x-of-n', idx, total);
+      if (pn) pn.textContent = formatPageNumber(pnCfg, idx, total);
     });
   }
 
@@ -267,9 +327,7 @@
         EWE.app.notifyTypingActivity();
       }
       if (EWE.avro && EWE.avro.isEnabled() && !state.isComposing) {
-        if (EWE.avro.handleKeyDown(e)) {
-          return;
-        }
+        if (EWE.avro.handleKeyDown(e)) return;
       }
     });
 
@@ -345,14 +403,14 @@
   function computeAvailableBodyHeight(pageEl, bodyEl, metrics) {
     var header = pageEl.querySelector('.doc-header-zone');
     var footer = pageEl.querySelector('.doc-footer-zone');
-    var gap = pageEl.querySelector('.doc-court-stamp-gap');
+    var gap = pageEl.querySelector('.doc-stamp-gap');
     var topPad = mmToPx(metrics.topMm);
     var botPad = mmToPx(metrics.bottomMm);
     var used = topPad + botPad;
-    if (header && header.style.display !== 'none') used += header.offsetHeight + 8;
-    if (footer && footer.style.display !== 'none') used += footer.offsetHeight + 8;
+    if (header) used += header.offsetHeight + 8;
+    if (footer) used += footer.offsetHeight + 8;
     if (gap) used += gap.offsetHeight;
-    return Math.max(140, metrics.heightPx - used);
+    return Math.max(120, metrics.heightPx - used);
   }
 
   function renderDocument(preserveCaret) {
@@ -383,6 +441,7 @@
       var mobileBody = mobilePage.querySelector('.doc-page-body');
       mobileBody.innerHTML = doc.contentHtml || '<p><br></p>';
       container.appendChild(mobilePage);
+      container.style.transform = 'none';
       state.isReflowing = false;
       updateRulers(doc, metrics);
       updateStatusStats();
@@ -400,7 +459,6 @@
     for (var i = 0; i < blocks.length; i++) {
       var blk = blocks[i];
 
-      // Explicit Manual Page Break or Section Break
       if (blk.classList && (blk.classList.contains('ewe-page-break-marker') || blk.classList.contains('ewe-section-break'))) {
         currentBody.appendChild(blk);
         if (i < blocks.length - 1) {
@@ -415,9 +473,7 @@
 
       currentBody.appendChild(blk);
 
-      // Check overflow (and only move if there is already at least one other block on this page)
       if (currentBody.scrollHeight > maxH && currentBody.children.length > 1) {
-        // Keep-with-next protection for headings (h1, h2, h3)
         var prev = blk.previousElementSibling;
         currentBody.removeChild(blk);
 
@@ -462,9 +518,7 @@
             }
           }
         }
-      } catch (e) {
-        // Ignore caret restore fallback error
-      }
+      } catch (e) {}
     }
 
     state.isReflowing = false;
@@ -503,8 +557,62 @@
   }
 
   /* ========================================================================
-     Rulers & Draggable Margin Handles
+     Direct Focus Helpers for Header, Footer & Left Margin
      ======================================================================== */
+  function focusHeader() {
+    var doc = EWE.doc.getCurrent();
+    doc.pageSetup.headerEnabled = true;
+    renderDocument(false);
+    var el = global.document.querySelector('.doc-header-text');
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function focusFooter() {
+    var doc = EWE.doc.getCurrent();
+    doc.pageSetup.footerEnabled = true;
+    renderDocument(false);
+    var el = global.document.querySelector('.doc-footer-text');
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function toggleAndFocusLeftMargin() {
+    var doc = EWE.doc.getCurrent();
+    var ps = doc.pageSetup;
+    ps.leftMarginEnabled = !ps.leftMarginEnabled;
+    if (ps.leftMarginEnabled && state.mode === 'print' && ps.margins.left < 15) {
+      ps.margins.left = 25.4;
+      EWE.ui.showToast('বাম মার্জিন 25.4mm করা হয়েছে যাতে লেখার জায়গা থাকে');
+    }
+    renderDocument(false);
+    if (ps.leftMarginEnabled) {
+      var note = global.document.querySelector('.doc-left-margin-note');
+      if (note) note.focus();
+    }
+    EWE.doc.markDirty('Left Margin Note');
+  }
+
+  /* ========================================================================
+     Rulers & Draggable 0mm Margin Handles (All 4 Sides Down to 0.0mm)
+     ======================================================================== */
+  function showMarginToast(side, mm) {
+    var toast = global.document.getElementById('marginToast');
+    if (!toast) return;
+    var names = { left: 'বাম মার্জিন', right: 'ডান মার্জিন', top: 'উপর মার্জিন', bottom: 'নিচ মার্জিন' };
+    toast.textContent = (names[side] || side) + ': ' + mm.toFixed(1) + ' mm (' + (mm / 25.4).toFixed(2) + '")';
+    toast.hidden = false;
+  }
+
+  function hideMarginToast() {
+    var toast = global.document.getElementById('marginToast');
+    if (toast) toast.hidden = true;
+  }
+
   function updateRulers(doc, metrics) {
     var topScale = global.document.getElementById('topRulerScale');
     var leftScale = global.document.getElementById('leftRulerScale');
@@ -520,7 +628,7 @@
 
     topScale.style.width = wPx + 'px';
     topScale.innerHTML = '';
-    var unit = (EWE.app && EWE.app.settings && EWE.app.settings.rulerUnit) || 'cm';
+    var unit = (EWE.app && EWE.app.getSettings && EWE.app.getSettings().rulerUnit) || 'cm';
     var stepMm = unit === 'in' ? 25.4 : 10;
     var maxStepsX = Math.floor(metrics.widthMm / stepMm);
     for (var i = 0; i <= maxStepsX; i++) {
@@ -542,10 +650,11 @@
       leftScale.appendChild(tickV);
     }
 
-    if (leftHandle) leftHandle.style.left = Math.round(mmToPx(metrics.leftMm) * scaleFactor) + 'px';
-    if (rightHandle) rightHandle.style.left = Math.round((metrics.widthPx - mmToPx(metrics.rightMm)) * scaleFactor) + 'px';
-    if (topHandle) topHandle.style.top = Math.round(mmToPx(metrics.topMm) * scaleFactor) + 'px';
-    if (bottomHandle) bottomHandle.style.top = Math.round((metrics.heightPx - mmToPx(metrics.bottomMm)) * scaleFactor) + 'px';
+    // Clamp handle visual center safely so 0mm handles remain grabbable
+    if (leftHandle) leftHandle.style.left = Math.max(8, Math.round(mmToPx(metrics.leftMm) * scaleFactor)) + 'px';
+    if (rightHandle) rightHandle.style.left = Math.min(wPx - 8, Math.round((metrics.widthPx - mmToPx(metrics.rightMm)) * scaleFactor)) + 'px';
+    if (topHandle) topHandle.style.top = Math.max(8, Math.round(mmToPx(metrics.topMm) * scaleFactor)) + 'px';
+    if (bottomHandle) bottomHandle.style.top = Math.min(hPx - 8, Math.round((metrics.heightPx - mmToPx(metrics.bottomMm)) * scaleFactor)) + 'px';
   }
 
   function initRulerDragHandles() {
@@ -556,33 +665,40 @@
         e.preventDefault();
         var marginKey = handle.dataset.margin;
         var doc = EWE.doc.getCurrent();
-        var metrics = getPageMetrics(doc);
         var startX = e.clientX;
         var startY = e.clientY;
-        var startVal = doc.pageSetup.margins[marginKey];
+        var startVal = Number(doc.pageSetup.margins[marginKey] || 0);
         var scaleFactor = state.zoom / 100;
+        showMarginToast(marginKey, startVal);
 
         function onMove(ev) {
           var dxMm = pxToMm((ev.clientX - startX) / scaleFactor);
           var dyMm = pxToMm((ev.clientY - startY) / scaleFactor);
           var next = startVal;
-          if (marginKey === 'left') next = Math.max(5, Math.min(80, startVal + dxMm));
-          if (marginKey === 'right') next = Math.max(5, Math.min(80, startVal - dxMm));
-          if (marginKey === 'top') next = Math.max(5, Math.min(80, startVal + dyMm));
-          if (marginKey === 'bottom') next = Math.max(5, Math.min(80, startVal - dyMm));
-          doc.pageSetup.margins[marginKey] = Number(next.toFixed(1));
+          // 0 mm minimum allowed on ALL 4 sides!
+          if (marginKey === 'left') next = Math.max(0, Math.min(90, startVal + dxMm));
+          if (marginKey === 'right') next = Math.max(0, Math.min(90, startVal - dxMm));
+          if (marginKey === 'top') next = Math.max(0, Math.min(90, startVal + dyMm));
+          if (marginKey === 'bottom') next = Math.max(0, Math.min(90, startVal - dyMm));
+
+          next = Math.round(next * 2) / 2;
+          doc.pageSetup.margins[marginKey] = next;
+          showMarginToast(marginKey, next);
           updateRulers(doc, getPageMetrics(doc));
         }
 
         function onUp() {
           global.removeEventListener('pointermove', onMove);
           global.removeEventListener('pointerup', onUp);
+          global.removeEventListener('pointercancel', onUp);
+          hideMarginToast();
           EWE.doc.markDirty('Margin Drag');
           renderDocument(false);
         }
 
         global.addEventListener('pointermove', onMove);
         global.addEventListener('pointerup', onUp);
+        global.addEventListener('pointercancel', onUp);
       });
     });
   }
@@ -595,18 +711,14 @@
     var label = global.document.getElementById('zoomPercentLabel');
     var statusZ = global.document.getElementById('statusZoom');
     if (container) {
-      if (state.mode === 'print') {
-        container.style.transform = 'scale(' + (state.zoom / 100) + ')';
-      } else {
-        container.style.transform = 'none';
-      }
+      container.style.transform = state.mode === 'print' ? ('scale(' + (state.zoom / 100) + ')') : 'none';
     }
     if (label) label.textContent = state.zoom + '%';
     if (statusZ) statusZ.textContent = state.zoom + '%';
   }
 
   function setZoom(percent) {
-    state.zoom = Math.max(50, Math.min(250, Math.round(percent)));
+    state.zoom = Math.max(45, Math.min(250, Math.round(percent)));
     applyZoomToContainer();
     if (state.mode === 'print') {
       var doc = EWE.doc.getCurrent();
@@ -621,7 +733,7 @@
     var metrics = getPageMetrics(doc);
     var avail = Math.max(240, vp.clientWidth - 28);
     var pct = Math.floor((avail / metrics.widthPx) * 100);
-    setZoom(Math.max(50, Math.min(130, pct)));
+    setZoom(Math.max(45, Math.min(130, pct)));
   }
 
   function setMode(mode) {
@@ -630,19 +742,17 @@
     var btnToggle = global.document.getElementById('btnToggleDualView');
     var btnM = global.document.getElementById('btnViewMobile');
     var btnP = global.document.getElementById('btnViewPrint');
-    var stMode = global.document.getElementById('statusViewMode');
 
-    if (btnToggle) btnToggle.textContent = state.mode === 'print' ? '📄 Print' : '📱 Mobile';
+    if (btnToggle) {
+      btnToggle.textContent = state.mode === 'print' ? '📄 Print' : '📱 Mobile';
+      btnToggle.classList.toggle('active', state.mode === 'mobile');
+    }
     if (btnM) btnM.classList.toggle('active', state.mode === 'mobile');
     if (btnP) btnP.classList.toggle('active', state.mode === 'print');
-    if (stMode) stMode.textContent = state.mode === 'print' ? 'Print Layout' : 'Mobile View';
 
     EWE.doc.syncFromDom();
-    if (state.mode === 'print') {
-      fitZoom();
-    } else {
-      setZoom(100);
-    }
+    if (state.mode === 'print') fitZoom();
+    else setZoom(100);
     renderDocument(false);
   }
 
@@ -654,25 +764,19 @@
 
     vp.addEventListener('touchstart', function (e) {
       if (e.touches.length === 2 && state.mode === 'print') {
-        var dx = e.touches[0].clientX - e.touches[1].clientX;
-        var dy = e.touches[0].clientY - e.touches[1].clientY;
-        startDist = Math.hypot(dx, dy);
+        startDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         startZoom = state.zoom;
       }
     }, { passive: true });
 
     vp.addEventListener('touchmove', function (e) {
       if (e.touches.length === 2 && startDist > 0 && state.mode === 'print') {
-        var dx = e.touches[0].clientX - e.touches[1].clientX;
-        var dy = e.touches[0].clientY - e.touches[1].clientY;
-        var dist = Math.hypot(dx, dy);
+        var dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         setZoom(startZoom * (dist / startDist));
       }
     }, { passive: true });
 
-    vp.addEventListener('touchend', function () {
-      startDist = 0;
-    }, { passive: true });
+    vp.addEventListener('touchend', function () { startDist = 0; }, { passive: true });
   }
 
   function updateStatusStats() {
@@ -701,9 +805,13 @@
     mmToPx: mmToPx,
     pxToMm: pxToMm,
     getPageMetrics: getPageMetrics,
+    formatPageNumber: formatPageNumber,
     collectContentHtml: collectContentHtml,
     renderDocument: renderDocument,
     scheduleReflow: scheduleReflow,
+    focusHeader: focusHeader,
+    focusFooter: focusFooter,
+    toggleAndFocusLeftMargin: toggleAndFocusLeftMargin,
     setMode: setMode,
     getMode: function () { return state.mode; },
     setZoom: setZoom,
