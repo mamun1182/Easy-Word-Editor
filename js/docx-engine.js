@@ -1,0 +1,329 @@
+/* ==========================================================================
+   EASY WORD EDITOR - Native OpenXML (.docx) Export & Import Engine
+   Uses bundled docx@8.5.0 (window.docx) & mammoth@1.13.1 (window.mammoth)
+   Shared Namespace: window.EWE.docx
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var EWE = (global.EWE = global.EWE || {});
+
+  function mmToTwip(mm) {
+    return Math.round(Number(mm || 0) * 56.6929);
+  }
+
+  function dataUrlToUint8Array(dataUrl) {
+    try {
+      var parts = String(dataUrl).split(',');
+      var b64 = parts.length > 1 ? parts[1] : parts[0];
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return bytes;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function mapAlignment(cssAlign, AlignmentType) {
+    var a = String(cssAlign || '').toLowerCase();
+    if (a === 'center') return AlignmentType.CENTER;
+    if (a === 'right') return AlignmentType.RIGHT;
+    if (a === 'justify') return AlignmentType.JUSTIFIED;
+    return AlignmentType.LEFT;
+  }
+
+  function parseInlineRuns(node, inherited, docx) {
+    var runs = [];
+    var TextRun = docx.TextRun;
+    var ImageRun = docx.ImageRun;
+    var style = Object.assign({}, inherited || {});
+
+    if (node.nodeType === 3) {
+      var text = node.textContent;
+      if (text) {
+        runs.push(new TextRun({
+          text: text,
+          bold: !!style.bold,
+          italics: !!style.italics,
+          underline: style.underline ? {} : undefined,
+          strike: !!style.strike,
+          subScript: !!style.subScript,
+          superScript: !!style.superScript,
+          font: style.font || 'Kalpurush',
+          size: style.sizeHalfPt || 28,
+          color: style.color || undefined
+        }));
+      }
+      return runs;
+    }
+
+    if (node.nodeType !== 1) return runs;
+
+    var tag = node.tagName.toUpperCase();
+    if (tag === 'BR') {
+      runs.push(new TextRun({ break: 1 }));
+      return runs;
+    }
+
+    if (tag === 'IMG') {
+      var bytes = dataUrlToUint8Array(node.src);
+      if (bytes) {
+        var w = Math.min(480, Math.max(80, node.naturalWidth ? Math.min(420, node.naturalWidth) : 260));
+        var h = node.naturalHeight && node.naturalWidth
+          ? Math.round(w * (node.naturalHeight / node.naturalWidth))
+          : 180;
+        try {
+          runs.push(new ImageRun({
+            data: bytes,
+            transformation: { width: w, height: h },
+            type: node.src.indexOf('image/jpeg') !== -1 ? 'jpg' : 'png'
+          }));
+        } catch (e) {
+          // Fallback if ImageRun type differs
+          runs.push(new ImageRun({ data: bytes, transformation: { width: w, height: h } }));
+        }
+      }
+      return runs;
+    }
+
+    if (tag === 'B' || tag === 'STRONG') style.bold = true;
+    if (tag === 'I' || tag === 'EM') style.italics = true;
+    if (tag === 'U') style.underline = true;
+    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') style.strike = true;
+    if (tag === 'SUB') style.subScript = true;
+    if (tag === 'SUP') style.superScript = true;
+
+    if (node.style) {
+      if (node.style.fontWeight === 'bold' || Number(node.style.fontWeight) >= 600) style.bold = true;
+      if (node.style.fontStyle === 'italic') style.italics = true;
+      if (node.style.textDecoration && node.style.textDecoration.indexOf('underline') !== -1) style.underline = true;
+      if (node.style.fontFamily) {
+        style.font = node.style.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+      }
+      if (node.style.fontSize && node.style.fontSize.indexOf('pt') !== -1) {
+        var pt = parseFloat(node.style.fontSize);
+        if (!isNaN(pt)) style.sizeHalfPt = Math.round(pt * 2);
+      }
+      if (node.style.color && node.style.color.indexOf('#') === 0) {
+        style.color = node.style.color.replace('#', '');
+      }
+    }
+
+    Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+      runs = runs.concat(parseInlineRuns(child, style, docx));
+    });
+    return runs;
+  }
+
+  function convertTableElement(tblEl, baseStyle, docx) {
+    var rows = [];
+    Array.prototype.slice.call(tblEl.rows || []).forEach(function (tr) {
+      var cells = [];
+      Array.prototype.slice.call(tr.cells || []).forEach(function (td) {
+        var cellParas = [];
+        var innerRuns = parseInlineRuns(td, baseStyle, docx);
+        cellParas.push(new docx.Paragraph({
+          children: innerRuns.length ? innerRuns : [new docx.TextRun('')],
+          alignment: mapAlignment(td.style.textAlign, docx.AlignmentType)
+        }));
+        cells.push(new docx.TableCell({
+          columnSpan: td.colSpan > 1 ? td.colSpan : undefined,
+          children: cellParas
+        }));
+      });
+      if (cells.length) rows.push(new docx.TableRow({ children: cells }));
+    });
+
+    return new docx.Table({
+      rows: rows,
+      width: { size: 100, type: docx.WidthType.PERCENTAGE }
+    });
+  }
+
+  function htmlToDocxChildren(html, docModel, docx) {
+    var wrapper = global.document.createElement('div');
+    wrapper.innerHTML = html || '<p></p>';
+    var defaultFont = (docModel.defaultFont || 'Kalpurush').split(',')[0].replace(/['"]/g, '').trim();
+    var baseStyle = {
+      font: defaultFont,
+      sizeHalfPt: Math.round((docModel.defaultFontSizePt || 14) * 2)
+    };
+
+    var children = [];
+    var ps = docModel.pageSetup;
+    if (ps.court && ps.court.enabled && ps.court.stampGapMm > 0) {
+      children.push(new docx.Paragraph({
+        children: [new docx.TextRun('')],
+        spacing: { before: mmToTwip(ps.court.stampGapMm) }
+      }));
+    }
+
+    Array.prototype.slice.call(wrapper.childNodes).forEach(function (node) {
+      if (node.nodeType === 3) {
+        if (node.textContent && node.textContent.trim()) {
+          children.push(new docx.Paragraph({
+            children: [new docx.TextRun({ text: node.textContent, font: baseStyle.font, size: baseStyle.sizeHalfPt })]
+          }));
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+
+      var tag = node.tagName.toUpperCase();
+      if (node.classList && node.classList.contains('ewe-page-break-marker')) {
+        children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+        return;
+      }
+      if (tag === 'TABLE') {
+        children.push(convertTableElement(node, baseStyle, docx));
+        return;
+      }
+      if (tag === 'UL' || tag === 'OL') {
+        Array.prototype.slice.call(node.querySelectorAll('li')).forEach(function (li, idx) {
+          var prefix = tag === 'OL' ? (idx + 1) + '. ' : '• ';
+          var runs = [new docx.TextRun({ text: prefix, font: baseStyle.font, size: baseStyle.sizeHalfPt })]
+            .concat(parseInlineRuns(li, baseStyle, docx));
+          children.push(new docx.Paragraph({ children: runs }));
+        });
+        return;
+      }
+
+      var heading = undefined;
+      if (tag === 'H1') heading = docx.HeadingLevel.HEADING_1;
+      if (tag === 'H2') heading = docx.HeadingLevel.HEADING_2;
+      if (tag === 'H3') heading = docx.HeadingLevel.HEADING_3;
+
+      var paraRuns = parseInlineRuns(node, baseStyle, docx);
+      children.push(new docx.Paragraph({
+        heading: heading,
+        alignment: mapAlignment(node.style && node.style.textAlign, docx.AlignmentType),
+        children: paraRuns.length ? paraRuns : [new docx.TextRun('')]
+      }));
+    });
+
+    if (children.length === 0) {
+      children.push(new docx.Paragraph({ children: [new docx.TextRun('')] }));
+    }
+    return children;
+  }
+
+  function exportDocx() {
+    var docxLib = global.docx;
+    if (!docxLib || !docxLib.Document || !docxLib.Packer) {
+      EWE.ui.showToast('DOCX লাইব্রেরি লোড হয়নি');
+      return;
+    }
+
+    EWE.doc.syncFromDom();
+    var docModel = EWE.doc.getCurrent();
+    var ps = docModel.pageSetup;
+    var isLand = ps.orientation === 'landscape';
+    var wMm = isLand ? ps.heightMm : ps.widthMm;
+    var hMm = isLand ? ps.widthMm : ps.heightMm;
+
+    var headerObj = ps.headerText ? new docxLib.Header({
+      children: [new docxLib.Paragraph({ children: [new docxLib.TextRun(ps.headerText)] })]
+    }) : undefined;
+
+    var footerRuns = [];
+    if (ps.footerText) footerRuns.push(new docxLib.TextRun(ps.footerText + '   '));
+    if (ps.pageNumberFormat !== 'none') {
+      footerRuns.push(new docxLib.TextRun('Page '));
+      footerRuns.push(new docxLib.TextRun({ children: [docxLib.PageNumber.CURRENT] }));
+      footerRuns.push(new docxLib.TextRun(' of '));
+      footerRuns.push(new docxLib.TextRun({ children: [docxLib.PageNumber.TOTAL_PAGES] }));
+    }
+    var footerObj = footerRuns.length ? new docxLib.Footer({
+      children: [new docxLib.Paragraph({ alignment: docxLib.AlignmentType.RIGHT, children: footerRuns })]
+    }) : undefined;
+
+    var docxDocument = new docxLib.Document({
+      sections: [
+        {
+          properties: {
+            page: {
+              size: {
+                width: mmToTwip(wMm),
+                height: mmToTwip(hMm)
+              },
+              margin: {
+                top: mmToTwip(ps.margins.top),
+                bottom: mmToTwip(ps.margins.bottom),
+                left: mmToTwip(Number(ps.margins.left) + Number(ps.margins.gutter || 0)),
+                right: mmToTwip(ps.margins.right)
+              }
+            }
+          },
+          headers: headerObj ? { default: headerObj } : undefined,
+          footers: footerObj ? { default: footerObj } : undefined,
+          children: htmlToDocxChildren(docModel.contentHtml, docModel, docxLib)
+        }
+      ]
+    });
+
+    EWE.ui.showToast('MS Word (.docx) তৈরি হচ্ছে...');
+    docxLib.Packer.toBlob(docxDocument).then(function (blob) {
+      var safeName = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.docx';
+      var mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      return EWE.storage.saveExportFile(blob, safeName, mime, 'Word');
+    }).then(function (res) {
+      EWE.ui.showToast('সেভ হয়েছে: ' + (res.path || 'Word'));
+    }).catch(function (err) {
+      EWE.ui.showToast('DOCX Export ত্রুটি: ' + (err && err.message ? err.message : 'Error'));
+    });
+  }
+
+  function importDocxFile(arrayBuffer, fileName) {
+    if (!global.mammoth || typeof global.mammoth.convertToHtml !== 'function') {
+      EWE.ui.showToast('Mammoth DOCX ইমপোর্ট লাইব্রেরি পাওয়া যায়নি');
+      return;
+    }
+    EWE.ui.showToast('.docx ফাইল পড়া হচ্ছে...');
+    global.mammoth.convertToHtml({ arrayBuffer: arrayBuffer }).then(function (result) {
+      var cleanTitle = String(fileName || 'Imported Document').replace(/\.docx$/i, '');
+      var doc = EWE.doc.createDefaultDocument({
+        title: cleanTitle,
+        contentHtml: result.value || '<p><br></p>',
+        defaultFont: EWE.app.getSettings().defaultFont
+      });
+      EWE.app.openDocumentInEditor(doc);
+      EWE.storage.saveDocument(doc);
+      EWE.ui.showToast('DOCX ইমপোর্ট সফল হয়েছে');
+    }).catch(function (err) {
+      EWE.ui.showToast('DOCX ইমপোর্ট ব্যর্থ: ' + (err && err.message ? err.message : 'Invalid file'));
+    });
+  }
+
+  function triggerImportDocx() {
+    var inp = global.document.getElementById('hiddenDocxInput');
+    if (!inp) return;
+    inp.onchange = function () {
+      var file = inp.files && inp.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        importDocxFile(reader.result, file.name);
+      };
+      reader.readAsArrayBuffer(file);
+      inp.value = '';
+    };
+    inp.click();
+  }
+
+  function init() {
+    var expBtn = global.document.getElementById('btnExportDocx');
+    var impBtn = global.document.getElementById('btnImportDocx');
+    if (expBtn) expBtn.addEventListener('click', exportDocx);
+    if (impBtn) impBtn.addEventListener('click', triggerImportDocx);
+  }
+
+  EWE.docx = {
+    init: init,
+    exportDocx: exportDocx,
+    importDocxFile: importDocxFile,
+    triggerImportDocx: triggerImportDocx
+  };
+})(window);
