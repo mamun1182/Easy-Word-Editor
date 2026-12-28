@@ -2,7 +2,12 @@
   "appId": "com.easyword.editor",
   "appName": "EASY WORD EDITOR",
   "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": true,
+    "backgroundColor": "#121316"
   }
 }
