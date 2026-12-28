@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Bangladesh Court Document Toolkit & Templates Hub
+   EASY WORD EDITOR - Stamp Paper Gap, Templates Hub & Custom Templates
    Shared Namespace: window.EWE.court
    ========================================================================== */
 (function (global) {
@@ -7,161 +7,140 @@
 
   var EWE = (global.EWE = global.EWE || {});
 
+  var state = {
+    filterCat: 'all'
+  };
+
   var BUILTIN_TEMPLATES = [
     {
-      id: 'tpl_court_bail',
+      id: 'tpl_stamp_affidavit',
       category: 'court',
-      title: 'জামিনের দরখাস্ত (Bail Application)',
-      desc: 'ম্যাজিস্ট্রেট / দায়রা আদালতের ফৌজদারি জামিন আবেদন ফরম্যাট',
-      paper: 'legal',
-      court: { enabled: true, stampGapMm: 0, leftNoteMarginMm: 24, leftNoteText: 'মামলা নং:\nধারা:\nথানা:' },
+      title: 'স্ট্যাম্প হলফনামা (Stamp Affidavit)',
+      desc: '৯৫ মিমি স্ট্যাম্প ফাঁকা জায়গাসহ হলফনামার সম্পাদনাযোগ্য নমুনা',
+      paper: 'stamp',
+      stampGapMm: 95,
       html:
-        '<h3 style="text-align:center;">মোকাম বিজ্ঞ চীফ জুডিশিয়াল ম্যাজিস্ট্রেট আদালত, ঢাকা</h3>' +
-        '<p style="text-align:center;"><strong>সূত্র: সি.আর / জি.আর মামলা নং ............ / ২০২৬</strong><br/>ধারা: .................. পেনাল কোড, ১৮৬০</p>' +
-        '<p style="text-align:center;">রাষ্ট্র<br/>............ বনাম ............<br/>আসামি: .................................... (হাজতি / জামিনপ্রার্থী)</p>' +
-        '<p><strong>বিষয়: আসামির জামিনের প্রার্থনা।</strong></p>' +
-        '<p>মহোদয়,<br/>বিনীত নিবেদন এই যে, নিম্নস্বাক্ষরকারী আসামি একজন আইনমান্য ও শান্তিপ্রিয় নাগরিক। অত্র মামলায় উদ্দেশ্যপ্রণোদিতভাবে এবং হয়রানির উদ্দেশ্যে তাহাকে জড়ানো হইয়াছে।</p>' +
-        '<p>১। আসামির বিরুদ্ধে সুনির্দিষ্ট কোনো অভিযোগ নাই এবং তদন্তের স্বার্থে তাহাকে আর আটক রাখার প্রয়োজন নাই।<br/>২। জামিন পাইলে আসামি পলাতক হইবেন না এবং আদালতের সকল নির্দেশ মানিয়া চলিবেন।</p>' +
-        '<p>অতএব, বিজ্ঞ আদালতের নিকট আকুল আবেদন এই যে, আসামিকে অত্র মামলায় জামিনে মুক্তি দানের আদেশ প্রদান করিতে মর্জি হয়।</p>' +
-        '<p style="text-align:right;margin-top:24pt;">নিবেদক,<br/>............................<br/>অ্যাডভোকেট, আসামিপক্ষ</p>'
+        '<h2 style="text-align:center;"><u>হলফনামা</u></h2>' +
+        '<p>আমি ................................................, পিতা/স্বামী: ................................................, সাং: ................................................, থানা: ................................................, জেলা: ................................................, জাতীয়তা: বাংলাদেশি, ধর্ম: ইসলাম/অন্যান্য, বয়স: ........ বছর, পেশা: ....................।</p>' +
+        '<p>এতদ্বারা সজ্ঞানে ও সুস্থ মস্তিষ্কে প্রতিজ্ঞাপূর্বক ঘোষণা ও হলফপূর্বক বিবৃতি প্রদান করিতেছি যে—</p>' +
+        '<p>১। আমি উপরোল্লিখিত ঠিকানার একজন স্থায়ী বাসিন্দা এবং বাংলাদেশের নাগরিক।</p>' +
+        '<p>২। [এখানে আপনার মূল বক্তব্য লিখুন...]</p>' +
+        '<p>৩। অত্র হলফনামায় বর্ণিত যাবতীয় তথ্য আমার জ্ঞান ও বিশ্বাসমতে সত্য ও সঠিক।</p>' +
+        '<p><br></p>' +
+        '<p style="text-align:right;">হলফকারীর স্বাক্ষর<br/>তারিখ: ....................</p>'
     },
     {
-      id: 'tpl_court_petition',
+      id: 'tpl_petition_bn',
       category: 'court',
-      title: 'আবেদনপত্র (Court Petition)',
-      desc: 'যেকোনো দেওয়ানি বা ফৌজদারি আদালতে সাধারণ দরখাস্ত ফরম্যাট',
+      title: 'আবেদনপত্র (Petition Format)',
+      desc: 'আদালত/দপ্তরের সাধারণ আবেদনপত্রের সম্পাদনাযোগ্য নমুনা',
       paper: 'legal',
-      court: { enabled: true, stampGapMm: 0, leftNoteMarginMm: 24, leftNoteText: 'মামলা নং:\nতারিখ:' },
+      stampGapMm: 0,
       html:
-        '<h3 style="text-align:center;">মোকাম বিজ্ঞ সিনিয়র সহকারী জজ আদালত</h3>' +
-        '<p style="text-align:center;"><strong>দেওয়ানি মোকদ্দমা নং ............ / ২০২৬</strong></p>' +
-        '<p>বাদী: ....................................<br/>— বনাম —<br/>বিবাদী: ....................................</p>' +
-        '<p><strong>বিষয়: .................................... মঞ্জুরের আবেদন।</strong></p>' +
-        '<p>মহোদয়,<br/>বিনীত নিবেদন এই যে, অত্র মোকদ্দমার পরবর্তী ধার্য তারিখের পূর্বে নিম্নবর্ণিত কারণে অত্র দরখাস্ত দাখিল করা একান্ত আবশ্যক হইয়া পড়িয়াছে।</p>' +
-        '<p>অতএব, ন্যায়বিচারের স্বার্থে আবেদনটি মঞ্জুর করিতে বিজ্ঞ আদালতের মর্জি হয়।</p>' +
-        '<p style="text-align:right;margin-top:24pt;">বিনীত,<br/>............................<br/>অ্যাডভোকেট</p>'
+        '<p style="text-align:center;"><b>মোকাম বিজ্ঞ ........................................ আদালত, ....................</b></p>' +
+        '<p style="text-align:center;">সূত্র: .................... মামলা নং ........ / ২০২..</p>' +
+        '<p>.................................................. — বাদী / আবেদনকারী</p>' +
+        '<p style="text-align:center;">— বনাম —</p>' +
+        '<p>.................................................. — বিবাদী / প্রতিপক্ষ</p>' +
+        '<p><br></p>' +
+        '<p><b>বিষয়: ........................................................................ আবেদন।</b></p>' +
+        '<p>মহোদয়,</p>' +
+        '<p>বিনীত নিবেদন এই যে, ........................................................................</p>' +
+        '<p>অতএব, মহোদয় সমীপে বিনীত প্রার্থনা এই যে, ন্যায়বিচারের স্বার্থে উপরোক্ত আবেদনটি মঞ্জুর করিতে মর্জি হয়।</p>' +
+        '<p><br></p>' +
+        '<p style="text-align:right;">বিনীত নিবেদক<br/>........................................</p>'
     },
     {
-      id: 'tpl_court_plaint',
+      id: 'tpl_bail_app',
       category: 'court',
-      title: 'আরজি (Plaint — দেওয়ানি মোকদ্দমা)',
-      desc: 'বাদী-বিবাদী বিবরণ ও তফসিলসহ দেওয়ানি মামলার আরজি',
+      title: 'জামিনের দরখাস্ত (Bail Format)',
+      desc: 'জামিনের আবেদনের সম্পাদনাযোগ্য খসড়া কাঠামো',
       paper: 'legal',
-      court: { enabled: true, stampGapMm: 95, leftNoteMarginMm: 24, leftNoteText: 'দেওয়ানি নং:\nতাং:' },
+      stampGapMm: 0,
       html:
-        '<h3 style="text-align:center;">মোকাম বিজ্ঞ যুগ্ম জেলা জজ আদালত</h3>' +
-        '<p style="text-align:center;"><strong>দেওয়ানি মোকদ্দমা নং ............ / ২০২৬</strong><br/>মোকদ্দমার তায়দাদ মূল্য: ............ টাকা</p>' +
-        '<p>১। .................................... পিতা: .................... সাং: .................... (বাদী)<br/>— বনাম —<br/>১। .................................... পিতা: .................... সাং: .................... (বিবাদী)</p>' +
-        '<p><strong>নালিশের সংক্ষিপ্ত বিবরণ:</strong></p>' +
-        '<p>১। তফসিল বর্ণিত সম্পত্তির বৈধ মালিক ও দখলকার বাদী।<br/>২। বিবাদীপক্ষ বেআইনিভাবে দখলচ্যুত করার চেষ্টা করিতেছেন।</p>' +
-        '<p><strong>প্রার্থনা:</strong> বাদীর অনুকূলে ডিক্রি প্রদান করা হউক।</p>'
+        '<p style="text-align:center;"><b>মোকাম বিজ্ঞ ............................ আদালত</b></p>' +
+        '<p style="text-align:center;">মামলা নং: ............................ | ধারা: ............................</p>' +
+        '<p>আসামি / দরখাস্তকারী: ................................................</p>' +
+        '<p>পক্ষে: ................................................</p>' +
+        '<p><br></p>' +
+        '<p><b>বিষয়: জামিনের প্রার্থনায় আবেদন।</b></p>' +
+        '<p>১। দরখাস্তকারী অত্র মামলার একজন নিরীহ ও আইন মান্যকারী নাগরিক।</p>' +
+        '<p>২। [কারণ ও যুক্তিসমূহ লিখুন...]</p>' +
+        '<p>৩। জামিন পাইলে পলাতক হইবেন না এবং আদালতের ধার্য তারিখে নিয়মিত হাজির থাকিবেন।</p>' +
+        '<p><br></p>' +
+        '<p style="text-align:right;">দরখাস্তকারীর পক্ষে<br/>অ্যাডভোকেট</p>'
     },
     {
-      id: 'tpl_court_affidavit',
-      category: 'court',
-      title: 'হলফনামা (Affidavit — স্ট্যাম্প গ্যাপসহ)',
-      desc: 'নন-জুডিশিয়াল স্ট্যাম্পের ৯৫ মি.মি. ফাঁকা স্থানসহ হলফনামা',
-      paper: 'legal',
-      court: { enabled: true, stampGapMm: 95, leftNoteMarginMm: 0, leftNoteText: '' },
-      html:
-        '<h3 style="text-align:center;text-decoration:underline;">হলফনামা</h3>' +
-        '<p>আমি ...................................., পিতা/স্বামী: ...................................., মাতা: ...................................., সাং: ...................................., জাতীয় পরিচয়পত্র নং: ...................................., ধর্ম: ইসলাম, পেশা: ...................., জাতীয়তা: বাংলাদেশি— অত্র হলফনামার মাধ্যমে সজ্ঞানে ঘোষণা ও অঙ্গীকার করিতেছি যে:</p>' +
-        '<p>১। আমি বাংলাদেশের একজন স্থায়ী নাগরিক।<br/>২। আমার উপরোক্ত নাম, ঠিকানা ও বিবরণ সম্পূর্ণ সত্য ও সঠিক।<br/>৩। অত্র হলফনামায় বর্ণিত তথ্যাদি ভবিষ্যতে কোনো প্রকার অসত্য প্রমাণিত হইলে আমি আইনগতভাবে দায়ী থাকিব।</p>' +
-        '<p>উপরোক্ত বয়ান পড়িয়া এবং বুঝিয়া অত্র হলফনামায় নিজ নাম স্বাক্ষর করিলাম।</p>' +
-        '<p style="text-align:right;margin-top:26pt;">হলফকারীর স্বাক্ষর<br/>....................................</p>'
-    },
-    {
-      id: 'tpl_court_deed',
-      category: 'court',
-      title: 'চুক্তিপত্র (Agreement / Deed)',
-      desc: 'স্ট্যাম্প কাগজে লেখার উপযোগী দ্বিপাক্ষিক চুক্তিনামা',
-      paper: 'legal',
-      court: { enabled: true, stampGapMm: 102, leftNoteMarginMm: 0, leftNoteText: '' },
-      html:
-        '<h3 style="text-align:center;text-decoration:underline;">দ্বিপাক্ষিক চুক্তিপত্র</h3>' +
-        '<p>অদ্য ............ খ্রিস্টাব্দ তারিখে নিম্নবর্ণিত ১ম পক্ষ ও ২য় পক্ষের মধ্যে অত্র চুক্তিপত্র সম্পাদিত হইল:</p>' +
-        '<p><strong>১ম পক্ষ:</strong> .................................... পিতা: .................... সাং: ....................<br/><strong>২য় পক্ষ:</strong> .................................... পিতা: .................... সাং: ....................</p>' +
-        '<p><strong>শর্তাবলি:</strong><br/>১। উভয় পক্ষ অত্র চুক্তির সকল শর্ত মানিয়া চলিতে বাধ্য থাকিবেন।<br/>২। ....................................</p>' +
-        '<p style="margin-top:24pt;">১ম পক্ষের স্বাক্ষর: .................... &nbsp;&nbsp;&nbsp;&nbsp; ২য় পক্ষের স্বাক্ষর: ....................</p>' +
-        '<p>সাক্ষীগণের স্বাক্ষর:<br/>১। ....................<br/>২। ....................</p>'
-    },
-    {
-      id: 'tpl_gen_letter',
+      id: 'tpl_official_letter',
       category: 'general',
-      title: 'অফিসিয়াল আবেদন / চিঠি',
-      desc: 'দাপ্তরিক আবেদনপত্র ও নোটিশের পরিচ্ছন্ন A4 ফরম্যাট',
+      title: 'অফিসিয়াল আবেদনপত্র (Official Application)',
+      desc: 'স্কুল, কলেজ বা অফিসের দরখাস্তের স্ট্যান্ডার্ড ফরম্যাট',
       paper: 'a4',
-      court: { enabled: false, stampGapMm: 0, leftNoteMarginMm: 0, leftNoteText: '' },
+      stampGapMm: 0,
       html:
-        '<p>তারিখ: ....................</p>' +
-        '<p>বরাবর,<br/>....................................<br/>....................................</p>' +
-        '<p><strong>বিষয়: .................................... প্রসঙ্গে।</strong></p>' +
-        '<p>মহোদয়,<br/>যথাবিহিত সম্মানপূর্বক নিবেদন এই যে, ........................................................................</p>' +
-        '<p>অতএব, মহোদয়ের নিকট বিনীত অনুরোধ, বিষয়টি বিবেচনা করিয়া প্রয়োজনীয় ব্যবস্থা গ্রহণের মর্জি হয়।</p>' +
-        '<p style="margin-top:20pt;">বিনীত নিবেদক,<br/>নাম: ....................<br/>পদবি/মোবাইল: ....................</p>'
+        '<p style="text-align:right;">তারিখ: ....................</p>' +
+        '<p>বরাবর,<br/>........................................<br/>........................................</p>' +
+        '<p><b>বিষয়: ................................................................ সম্পর্কে আবেদন।</b></p>' +
+        '<p>জনাব,</p>' +
+        '<p>যথাবিহিত সম্মানপূর্বক বিনীত নিবেদন এই যে, ........................................................................</p>' +
+        '<p>অতএব, মহোদয় সমীপে আকুল আবেদন এই যে, আমার বিষয়টি সদয় বিবেচনা করিয়া বাধিত করিবেন।</p>' +
+        '<p><br></p>' +
+        '<p>বিনীত নিবেদক,<br/>নাম: ............................<br/>পদবি/পরিচয়: ............................<br/>মোবাইল: ............................</p>'
     },
     {
-      id: 'tpl_gen_cv',
+      id: 'tpl_two_party_agreement',
       category: 'general',
-      title: 'বায়োডাটা / সিভি (CV / Resume)',
-      desc: 'চাকরি বা পেশাদার প্রোফাইলের জন্য প্রস্তুত বায়োডাটা টেমপ্লেট',
-      paper: 'a4',
-      court: { enabled: false, stampGapMm: 0, leftNoteMarginMm: 0, leftNoteText: '' },
+      title: 'চুক্তিপত্র (Agreement Format)',
+      desc: 'দুই পক্ষের চুক্তিপত্র ও সাক্ষীর স্বাক্ষরের ঘর',
+      paper: 'stamp',
+      stampGapMm: 95,
       html:
-        '<h2 style="text-align:center;margin-bottom:2pt;">আপনার পূর্ণ নাম</h2>' +
-        '<p style="text-align:center;color:#475569;">ঠিকানা • মোবাইল: ০১XXXXXXXXX • Email: name@example.com</p><hr/>' +
-        '<h3>Career Objective</h3><p>To work in a challenging and growth-oriented environment where my skills contribute effectively.</p>' +
-        '<h3>Education</h3><table class="ewe-table"><tbody><tr><th>Exam</th><th>Board/University</th><th>Year</th><th>Result</th></tr><tr><td>Honours</td><td>National University</td><td>2024</td><td>CGPA 3.50</td></tr></tbody></table>' +
-        '<h3>Skills</h3><ul><li>MS Word &amp; Document Drafting</li><li>Bangla &amp; English Typing</li></ul>'
+        '<h2 style="text-align:center;"><u>চুক্তিপত্র / অঙ্গীকারনামা</u></h2>' +
+        '<p>১ম পক্ষ: ................................................, পিতা: ................................................, সাং: ................................................।</p>' +
+        '<p>২য় পক্ষ: ................................................, পিতা: ................................................, সাং: ................................................।</p>' +
+        '<p>অদ্য .................... তারিখে উভয় পক্ষ সজ্ঞানে নিম্নোক্ত শর্তাবলিতে আবদ্ধ হইলাম:</p>' +
+        '<p>১। ................................................</p>' +
+        '<p>২। ................................................</p>' +
+        '<p><br></p>' +
+        '<table style="width:100%;border-collapse:collapse;"><tr><td style="border:none;width:50%;">১ম পক্ষের স্বাক্ষর:<br/><br/>....................</td><td style="border:none;width:50%;text-align:right;">২য় পক্ষের স্বাক্ষর:<br/><br/>....................</td></tr></table>'
     }
   ];
 
-  var currentCategory = 'all';
-
-  function openCourtToolsModal() {
+  function openStampSetupModal() {
     var doc = EWE.doc.getCurrent();
-    var c = doc.pageSetup.court;
+    var ps = doc.pageSetup;
+    var curGap = (ps.stampGapMm !== undefined) ? ps.stampGapMm : 0;
 
     EWE.ui.openModal({
-      title: '⚖️ Bangladesh Court Toolkit',
+      title: '📜 স্ট্যাম্প পেপার মাপ (Stamp Gap)',
       html:
-        '<div class="disclaimer-banner" style="margin:0;">রেডিমেড নমুনাগুলো সম্পাদনাযোগ্য; ব্যবহারের পূর্বে প্রয়োজন অনুযায়ী যাচাই করে নিন।</div>' +
-        '<label class="checkbox-inline"><input id="ctEnable" type="checkbox"' + (c.enabled ? ' checked' : '') + ' /> Enable Court Stamp &amp; Margin Mode</label>' +
-        '<div class="field-group"><label class="field-label">উপরের স্ট্যাম্পের ফাঁকা জায়গা (mm)</label>' +
-          '<select id="ctGapPreset" class="form-select">' +
-            '<option value="0"' + (c.stampGapMm === 0 ? ' selected' : '') + '>0 mm (No Stamp Gap)</option>' +
-            '<option value="76"' + (c.stampGapMm === 76 ? ' selected' : '') + '>76 mm (3 inch)</option>' +
-            '<option value="95"' + (c.stampGapMm === 95 ? ' selected' : '') + '>95 mm (Non-Judicial Standard)</option>' +
-            '<option value="102"' + (c.stampGapMm === 102 ? ' selected' : '') + '>102 mm (4 inch Cartridge)</option>' +
-            '<option value="custom">Custom (mm)</option>' +
-          '</select>' +
-          '<input id="ctGapCustom" class="form-input" type="number" min="0" max="200" value="' + (c.stampGapMm || 0) + '" />' +
-        '</div>' +
+        '<p class="muted-note">নন-জুডিশিয়াল বা কার্ট্রিজ স্ট্যাম্পের উপরের ছাপানো অংশের জন্য ফাঁকা জায়গা নির্ধারণ করুন:</p>' +
         '<div class="modal-grid-2">' +
-          '<div class="field-group"><label class="field-label">Left Note Margin (mm)</label><input id="ctLeftW" class="form-input" type="number" min="0" max="60" value="' + (c.leftNoteMarginMm || 0) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Note Text</label><input id="ctNoteTxt" class="form-input" type="text" value="' + (c.leftNoteText || '').replace(/\n/g, ' | ').replace(/"/g, '&quot;') + '" /></div>' +
+          '<button class="btn btn-sm stp-pre" data-mm="95" type="button">নন-জুডিশিয়াল (95 mm)</button>' +
+          '<button class="btn btn-sm stp-pre" data-mm="102" type="button">বড় স্ট্যাম্প (102 mm)</button>' +
+          '<button class="btn btn-sm stp-pre" data-mm="76" type="button">কার্ট্রিজ পেপার (76 mm)</button>' +
+          '<button class="btn btn-sm stp-pre" data-mm="0" type="button">বন্ধ করুন (0 mm)</button>' +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' +
-          '<button id="btnCtInsertSign" class="btn btn-sm" type="button">+ স্বাক্ষর ব্লক</button>' +
-          '<button id="btnCtSaveTpl" class="btn btn-sm" type="button">⭐ Save as Template</button>' +
-          '<button id="btnCtBrowseTpls" class="btn btn-sm" type="button">📑 Templates</button>' +
-        '</div>',
+        '<div class="field-group" style="margin-top:6px;">' +
+          '<label class="field-label">কাস্টম ফাঁকা জায়গা: <strong id="stpValLbl">' + curGap + ' mm</strong></label>' +
+          '<input id="stpRange" type="range" min="0" max="150" value="' + curGap + '" />' +
+          '<input id="stpNum" class="form-input" type="number" min="0" max="170" value="' + curGap + '" />' +
+        '</div>' +
+        '<label class="checkbox-inline"><input id="stpSetLegal" type="checkbox"' + (ps.paper === 'legal' ? ' checked' : '') + ' /> Legal পেজ সাইজ সেট করুন</label>',
       buttons: [
         {
-          label: 'Apply Court Settings',
+          label: 'Apply',
           className: 'btn btn-primary',
           onClick: function () {
-            c.enabled = global.document.getElementById('ctEnable').checked;
-            c.stampGapMm = Number(global.document.getElementById('ctGapCustom').value) || 0;
-            c.leftNoteMarginMm = Number(global.document.getElementById('ctLeftW').value) || 0;
-            c.leftNoteText = global.document.getElementById('ctNoteTxt').value.replace(/\s*\|\s*/g, '\n');
-            if (c.enabled && doc.pageSetup.paper === 'a4') {
-              doc.pageSetup.paper = 'legal';
-              doc.pageSetup.widthMm = 215.9;
-              doc.pageSetup.heightMm = 355.6;
+            var mm = Math.max(0, Math.min(170, Number(global.document.getElementById('stpNum').value) || 0));
+            ps.stampGapMm = mm;
+            if (mm > 0 && global.document.getElementById('stpSetLegal').checked) {
+              ps.paper = 'legal';
+              ps.widthMm = 215.9;
+              ps.heightMm = 355.6;
             }
             EWE.ui.closeModal();
-            EWE.doc.markDirty('Court Settings');
+            EWE.doc.markDirty('Stamp Gap');
             if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
             else EWE.pagination.renderDocument(false);
           }
@@ -169,30 +148,37 @@
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
       ],
       onMount: function (body) {
-        body.querySelector('#ctGapPreset').addEventListener('change', function (e) {
-          if (e.target.value !== 'custom') {
-            body.querySelector('#ctGapCustom').value = e.target.value;
-          }
-        });
-        body.querySelector('#btnCtInsertSign').addEventListener('click', function () {
-          EWE.ui.closeModal();
-          EWE.doc.insertHtmlAtCaret(
-            '<div style="display:flex;justify-content:space-between;margin-top:26pt;">' +
-              '<div>দরখাস্তকারীর স্বাক্ষর<br/>...........................</div>' +
-              '<div style="text-align:right;">বিনীত,<br/>অ্যাডভোকেট<br/>...........................</div>' +
-            '</div><p><br></p>'
-          );
-        });
-        body.querySelector('#btnCtSaveTpl').addEventListener('click', function () {
-          EWE.ui.closeModal();
-          saveCurrentAsTemplate();
-        });
-        body.querySelector('#btnCtBrowseTpls').addEventListener('click', function () {
-          EWE.ui.closeModal();
-          EWE.app.switchView('templates');
+        var rng = body.querySelector('#stpRange');
+        var num = body.querySelector('#stpNum');
+        var lbl = body.querySelector('#stpValLbl');
+        var sync = function (v) {
+          var val = Math.max(0, Math.min(170, Number(v) || 0));
+          rng.value = Math.min(150, val);
+          num.value = val;
+          lbl.textContent = val + ' mm';
+        };
+        rng.addEventListener('input', function () { sync(rng.value); });
+        num.addEventListener('input', function () { sync(num.value); });
+        body.querySelectorAll('.stp-pre').forEach(function (b) {
+          b.addEventListener('click', function () { sync(b.dataset.mm); });
         });
       }
     });
+  }
+
+  function applyTemplate(tpl) {
+    var doc = EWE.doc.createDefaultDocument({
+      title: tpl.title || 'New Template Document',
+      paper: tpl.paper || 'a4',
+      stampGapMm: tpl.stampGapMm || 0,
+      contentHtml: tpl.html || '<p><br></p>',
+      defaultFont: EWE.app.getSettings().defaultFont
+    });
+    if (tpl.pageSetup) {
+      doc.pageSetup = Object.assign({}, doc.pageSetup, JSON.parse(JSON.stringify(tpl.pageSetup)));
+    }
+    EWE.app.openDocumentInEditor(doc);
+    EWE.storage.saveDocument(doc);
   }
 
   function saveCurrentAsTemplate() {
@@ -201,30 +187,28 @@
     EWE.ui.openModal({
       title: '⭐ টেমপ্লেট হিসেবে সংরক্ষণ করুন',
       html:
-        '<div class="field-group"><label class="field-label">টেমপ্লেটের নাম</label><input id="tplSaveName" class="form-input" type="text" value="' + (doc.title || 'My Template').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div class="field-group"><label class="field-label">ক্যাটাগরি</label>' +
-          '<select id="tplSaveCat" class="form-select"><option value="court">Bangladesh Court</option><option value="general">General / Official</option></select>' +
-        '</div>',
+        '<div class="field-group"><label class="field-label">টেমপ্লেটের নাম</label><input id="tplSaveTitle" class="form-input" type="text" value="' + (doc.title || 'My Template').replace(/"/g, '&quot;') + '" /></div>' +
+        '<div class="field-group"><label class="field-label">বিবরণ (ঐচ্ছিক)</label><input id="tplSaveDesc" class="form-input" type="text" value="আমার সংরক্ষিত নিজস্ব ফরম্যাট" /></div>',
       buttons: [
         {
           label: 'Save Template',
           className: 'btn btn-primary',
           onClick: function () {
-            var name = global.document.getElementById('tplSaveName').value.trim() || 'Custom Template';
-            var cat = global.document.getElementById('tplSaveCat').value;
+            var title = global.document.getElementById('tplSaveTitle').value.trim() || 'My Template';
+            var desc = global.document.getElementById('tplSaveDesc').value.trim() || 'Custom Template';
             var tpl = {
-              id: 'custom_' + Date.now(),
-              isCustom: true,
-              category: cat,
-              title: name,
-              desc: 'আপনার নিজস্ব তৈরি টেমপ্লেট',
-              paper: doc.pageSetup.paper,
+              id: 'custom_tpl_' + Date.now().toString(36),
+              category: 'custom',
+              title: title,
+              desc: desc,
+              paper: doc.pageSetup.paper || 'a4',
+              stampGapMm: doc.pageSetup.stampGapMm || 0,
               pageSetup: JSON.parse(JSON.stringify(doc.pageSetup)),
               html: doc.contentHtml
             };
             EWE.storage.saveCustomTemplate(tpl).then(function () {
               EWE.ui.closeModal();
-              EWE.ui.showToast('টেমপ্লেট সেভ হয়েছে: ' + name);
+              EWE.ui.showToast('টেমপ্লেট সেভ হয়েছে!');
             });
           }
         },
@@ -233,57 +217,38 @@
     });
   }
 
-  function useTemplate(tpl) {
-    var doc = EWE.doc.createDefaultDocument({
-      title: tpl.title,
-      paper: tpl.paper || 'a4',
-      court: !!(tpl.court && tpl.court.enabled),
-      contentHtml: tpl.html || '<p><br></p>'
-    });
-    if (tpl.pageSetup) {
-      doc.pageSetup = JSON.parse(JSON.stringify(tpl.pageSetup));
-    } else if (tpl.court) {
-      doc.pageSetup.court = Object.assign({}, doc.pageSetup.court, tpl.court);
-    }
-    EWE.app.openDocumentInEditor(doc);
-    EWE.storage.saveDocument(doc);
-    if (doc.pageSetup.court && doc.pageSetup.court.enabled) {
-      EWE.pagination.setMode('print');
-    }
-  }
-
   function renderTemplatesHub() {
     var grid = global.document.getElementById('templatesGrid');
     if (!grid) return;
 
-    EWE.storage.listCustomTemplates().then(function (customList) {
-      var all = BUILTIN_TEMPLATES.concat(customList || []);
+    EWE.storage.listCustomTemplates().then(function (customs) {
+      var all = BUILTIN_TEMPLATES.concat(customs || []);
       var filtered = all.filter(function (t) {
-        if (currentCategory === 'all') return true;
-        if (currentCategory === 'custom') return !!t.isCustom;
-        return t.category === currentCategory;
+        return state.filterCat === 'all' || t.category === state.filterCat;
       });
 
-      grid.innerHTML = '';
       if (filtered.length === 0) {
-        grid.innerHTML = '<div class="empty-hint">এই ক্যাটাগরিতে এখনো কোনো টেমপ্লেট নেই।</div>';
+        grid.innerHTML = '<div class="empty-hint">এই ক্যাটাগরিতে কোনো টেমপ্লেট নেই।</div>';
         return;
       }
 
+      grid.innerHTML = '';
       filtered.forEach(function (tpl) {
         var card = global.document.createElement('div');
         card.className = 'template-card';
+        var isCustom = tpl.category === 'custom';
         card.innerHTML =
           '<div>' +
-            '<h4>' + (tpl.category === 'court' ? '⚖️ ' : '📄 ') + tpl.title + '</h4>' +
+            '<h4>' + (isCustom ? '⭐ ' : '📄 ') + tpl.title + '</h4>' +
             '<p>' + (tpl.desc || '') + '</p>' +
           '</div>' +
-          '<div style="display:flex;gap:6px;margin-top:6px;">' +
-            '<button type="button" class="btn btn-primary btn-sm btn-use-tpl">Use Template</button>' +
-            (tpl.isCustom ? '<button type="button" class="btn btn-sm btn-danger-soft btn-del-tpl">Delete</button>' : '') +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button class="btn btn-sm btn-primary btn-use-tpl" type="button">Use Template</button>' +
+            (isCustom ? '<button class="btn btn-sm btn-danger-soft btn-del-tpl" type="button">Delete</button>' : '') +
           '</div>';
+
         card.querySelector('.btn-use-tpl').addEventListener('click', function () {
-          useTemplate(tpl);
+          applyTemplate(tpl);
         });
         var delBtn = card.querySelector('.btn-del-tpl');
         if (delBtn) {
@@ -297,17 +262,18 @@
   }
 
   function init() {
-    var ctBtn = global.document.getElementById('btnOpenCourtTools');
-    if (ctBtn) ctBtn.addEventListener('click', openCourtToolsModal);
+    var byId = function (id) { return global.document.getElementById(id); };
+    var stampBtn = byId('btnOpenCourtTools');
+    if (stampBtn) stampBtn.addEventListener('click', openStampSetupModal);
 
-    var tabs = global.document.getElementById('templateFilterTabs');
-    if (tabs) {
-      tabs.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-tcat]');
-        if (!b) return;
-        currentCategory = b.dataset.tcat;
-        tabs.querySelectorAll('.folder-tab').forEach(function (t) {
-          t.classList.toggle('active', t === b);
+    var filterTabs = byId('templateFilterTabs');
+    if (filterTabs) {
+      filterTabs.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-tcat]');
+        if (!btn) return;
+        state.filterCat = btn.dataset.tcat;
+        filterTabs.querySelectorAll('.folder-tab').forEach(function (b) {
+          b.classList.toggle('active', b === btn);
         });
         renderTemplatesHub();
       });
@@ -316,7 +282,7 @@
 
   EWE.court = {
     init: init,
-    openCourtToolsModal: openCourtToolsModal,
+    openStampSetupModal: openStampSetupModal,
     saveCurrentAsTemplate: saveCurrentAsTemplate,
     renderTemplatesHub: renderTemplatesHub
   };
