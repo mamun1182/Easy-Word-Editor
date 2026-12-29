@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Auto Pagination (Enter-to-Next-Page Caret Pin),
-   Smart Zoom-Only 4-Way Pan, 0.5-inch H/F Edge Gap & Multi-Color Page BG
+   EASY WORD EDITOR - Dual-Mode Auto Pagination (Mobile & Print),
+   Zoom-Only Panning, 0pt Line/Para Support, Live Typing Hook & Quick Bar
    Shared Namespace: window.EWE.pagination
    ========================================================================== */
 (function (global) {
@@ -18,7 +18,8 @@
     isReflowing: false,
     panLocked: false,
     activeHfZone: 'header',
-    activeHfPage: 1
+    activeHfPage: 1,
+    quickBarDismissed: false
   };
 
   function mmToPx(mm) {
@@ -48,6 +49,10 @@
     };
   }
 
+  function getMobileMaxBodyHeight(metrics) {
+    return Math.max(480, Math.min(620, Math.round((metrics ? metrics.heightPx : 1122) * 0.50)));
+  }
+
   function formatPageNumber(pnCfg, pageIdx, totalPages) {
     if (!pnCfg || !pnCfg.enabled) return '';
     if (pnCfg.diffFirstPage && pageIdx === 1) return '';
@@ -73,9 +78,18 @@
 
   function applyBodyStyleToElement(bodyEl, doc) {
     var ps = doc.pageSetup;
+    var lh = ps.lineHeight || '1.15';
+    var pBefore = ps.paraBeforePt !== undefined ? ps.paraBeforePt : 0;
+    var pAfter = ps.paraAfterPt !== undefined ? ps.paraAfterPt : 0;
+
+    global.document.documentElement.style.setProperty('--doc-lh', String(lh));
+    global.document.documentElement.style.setProperty('--p-before', pBefore + 'pt');
+    global.document.documentElement.style.setProperty('--p-after', pAfter + 'pt');
+
     bodyEl.style.fontFamily = doc.defaultFont || "'Kalpurush', sans-serif";
     bodyEl.style.fontSize = (doc.defaultFontSizePt || 14) + 'pt';
-    bodyEl.style.lineHeight = '1.45';
+    bodyEl.style.lineHeight = String(lh);
+
     bodyEl.classList.remove('cols-2', 'cols-3', 'cols-divider');
     if (ps.columns && ps.columns.count > 1) {
       bodyEl.classList.add('cols-' + ps.columns.count);
@@ -188,7 +202,6 @@
     page.style.background = bgCss;
 
     if (state.mode === 'print') {
-      // Keep Header/Footer ~0.5 inch (12.7mm) from top/bottom edge instead of leaving a huge empty gap
       var topPadMm = hasHeaderContent ? Math.min(metrics.topMm, 12.7) : metrics.topMm;
       var botPadMm = hasFooterContent ? Math.min(metrics.bottomMm, 12.7) : metrics.bottomMm;
 
@@ -355,8 +368,11 @@
       state.isComposing = true;
     });
 
-    bodyEl.addEventListener('compositionend', function () {
+    bodyEl.addEventListener('compositionend', function (e) {
       state.isComposing = false;
+      if (EWE.formatting && typeof EWE.formatting.onLiveTextCommitted === 'function') {
+        EWE.formatting.onLiveTextCommitted(e.data || '');
+      }
       EWE.doc.saveSelection();
       EWE.doc.markDirty();
       scheduleReflow();
@@ -379,11 +395,14 @@
       }
     });
 
-    bodyEl.addEventListener('input', function () {
+    bodyEl.addEventListener('input', function (e) {
       if (EWE.app && typeof EWE.app.notifyTypingActivity === 'function') {
         EWE.app.notifyTypingActivity();
       }
       if (state.isComposing || state.isReflowing) return;
+      if (e && e.data && EWE.formatting && typeof EWE.formatting.onLiveTextCommitted === 'function') {
+        EWE.formatting.onLiveTextCommitted(e.data);
+      }
       EWE.doc.saveSelection();
       EWE.doc.markDirty();
       scheduleReflow();
@@ -502,6 +521,9 @@
   }
 
   function computeAvailableBodyHeight(pageEl, bodyEl, metrics) {
+    if (state.mode === 'mobile') {
+      return getMobileMaxBodyHeight(metrics);
+    }
     var header = pageEl.querySelector('.doc-header-zone');
     var footer = pageEl.querySelector('.doc-footer-zone');
     var gap = pageEl.querySelector('.doc-stamp-gap');
@@ -537,26 +559,13 @@
     state.isReflowing = true;
     container.innerHTML = '';
 
-    if (state.mode === 'mobile') {
-      var mobilePage = buildPageElement(1, 1, doc, metrics);
-      var mobileBody = mobilePage.querySelector('.doc-page-body');
-      mobileBody.innerHTML = doc.contentHtml || '<p><br></p>';
-      container.appendChild(mobilePage);
-      if (hasPin) restoreCaretPinFromDom(container);
-      state.isReflowing = false;
-      updateRulers(doc, metrics);
-      applyZoomToContainer();
-      updateStatusStats();
-      return;
-    }
-
     var blocks = normalizeBlocksFromHtml(doc.contentHtml);
     var currentPageNum = 1;
     var currentPage = buildPageElement(currentPageNum, 1, doc, metrics);
     container.appendChild(currentPage);
     var currentBody = currentPage.querySelector('.doc-page-body');
     var maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
-    currentBody.style.maxHeight = maxH + 'px';
+    if (state.mode === 'print') currentBody.style.maxHeight = maxH + 'px';
 
     for (var i = 0; i < blocks.length; i++) {
       var blk = blocks[i];
@@ -569,7 +578,7 @@
           container.appendChild(currentPage);
           currentBody = currentPage.querySelector('.doc-page-body');
           maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
-          currentBody.style.maxHeight = maxH + 'px';
+          if (state.mode === 'print') currentBody.style.maxHeight = maxH + 'px';
         }
         continue;
       }
@@ -591,7 +600,7 @@
         container.appendChild(currentPage);
         currentBody = currentPage.querySelector('.doc-page-body');
         maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
-        currentBody.style.maxHeight = maxH + 'px';
+        if (state.mode === 'print') currentBody.style.maxHeight = maxH + 'px';
 
         if (movePrevToo) currentBody.appendChild(prev);
         currentBody.appendChild(blk);
@@ -612,10 +621,6 @@
   }
 
   function scheduleReflow() {
-    if (state.mode !== 'print') {
-      updateStatusStats();
-      return;
-    }
     if (state.isComposing) return;
     clearTimeout(state.reflowTimer);
     state.reflowTimer = setTimeout(function () {
@@ -628,7 +633,7 @@
       bodies.forEach(function (b, idx) {
         var pg = b.closest('.doc-page');
         var maxH = computeAvailableBodyHeight(pg, b, metrics);
-        if (b.scrollHeight > maxH + 4) needsReflow = true;
+        if (b.scrollHeight > maxH + 4 && b.children.length > 1) needsReflow = true;
         if (idx < bodies.length - 1 && b.scrollHeight < maxH - 48 && bodies[idx + 1].children.length > 0) {
           needsReflow = true;
         }
@@ -783,9 +788,6 @@
     });
   }
 
-  /* ========================================================================
-     Zoom & Pan ONLY when zoomed larger than viewport (No unwanted page drift)
-     ======================================================================== */
   function syncZoomBoxSize() {
     var container = global.document.getElementById('pagesContainer');
     var zoomBox = global.document.getElementById('pageZoomBox');
@@ -796,7 +798,10 @@
     if (state.mode === 'mobile' && state.zoom <= 100) {
       zoomBox.style.width = '';
       zoomBox.style.height = '';
-      if (vp) vp.classList.add('fit-no-hpan');
+      if (vp) {
+        vp.classList.remove('fit-no-pan');
+        vp.classList.add('fit-no-hpan');
+      }
       return;
     }
 
@@ -808,8 +813,15 @@
       zoomBox.style.width = scaledW + 'px';
       zoomBox.style.height = scaledH + 'px';
       if (vp) {
-        var fitsWidth = scaledW <= (vp.clientWidth - 4);
-        vp.classList.toggle('fit-no-hpan', fitsWidth);
+        var fitsW = scaledW <= (vp.clientWidth - 4);
+        var fitsH = scaledH <= (vp.clientHeight - 4);
+        if (state.mode === 'print' && fitsW && fitsH) {
+          vp.classList.add('fit-no-pan');
+          vp.classList.remove('fit-no-hpan');
+        } else {
+          vp.classList.remove('fit-no-pan');
+          vp.classList.toggle('fit-no-hpan', fitsW);
+        }
       }
     }
   }
@@ -930,14 +942,43 @@
     }, { passive: true });
   }
 
+  function syncSelectionQuickBar() {
+    var qBar = global.document.getElementById('selectionQuickBar');
+    if (!qBar) return;
+    var sel = global.getSelection && global.getSelection();
+    var hasRange = sel && sel.rangeCount > 0 && !sel.isCollapsed && sel.toString().length > 0;
+    var node = hasRange ? sel.anchorNode : null;
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    var inEditor = !!(el && el.closest && el.closest('.doc-page-body, .doc-hf-slot, .doc-left-margin-note'));
+
+    if (!hasRange || !inEditor) {
+      state.quickBarDismissed = false;
+      qBar.hidden = true;
+      return;
+    }
+    if (!state.quickBarDismissed) {
+      qBar.hidden = false;
+    }
+  }
+
   function initGlobalSelectionAndHfBar() {
     global.document.addEventListener('selectionchange', function () {
       if (global.document.body.getAttribute('data-view') !== 'editor') return;
       EWE.doc.saveSelection();
+      syncSelectionQuickBar();
       if (EWE.formatting && typeof EWE.formatting.refreshToolbarState === 'function') {
         EWE.formatting.refreshToolbarState();
       }
     });
+
+    var sqClose = global.document.getElementById('sqClose');
+    if (sqClose) {
+      sqClose.addEventListener('click', function () {
+        state.quickBarDismissed = true;
+        var qBar = global.document.getElementById('selectionQuickBar');
+        if (qBar) qBar.hidden = true;
+      });
+    }
 
     var container = global.document.getElementById('pagesContainer');
     if (container && typeof ResizeObserver !== 'undefined') {
