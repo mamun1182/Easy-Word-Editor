@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Interactive Insert Studio (Touch Move, Corner Resize,
-   Thickness Control, Table Studio, Image Studio, Shapes, Drawing & Elements)
+   Thickness Control, Type-After Fix, Table Studio, Image Studio, Shapes & Draw)
    Shared Namespace: window.EWE.insertTools
    ========================================================================== */
 (function (global) {
@@ -140,6 +140,63 @@
     syncObjectContextBar(obj);
   }
 
+  function placeCaretInsideParagraph(p, body) {
+    if (!p || !body) return;
+    body.focus();
+    var r = global.document.createRange();
+    r.setStart(p, 0);
+    r.collapse(true);
+    var sel = global.getSelection && global.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(r);
+      EWE.doc.saveSelection();
+    }
+  }
+
+  function typeAfterObj(obj) {
+    var body = (obj && obj.closest('.doc-page-body')) || EWE.doc.getActivePageBody();
+    if (!body) return;
+    var anchor = obj;
+    if (obj && obj.parentElement && obj.parentElement !== body) {
+      var parentBlk = obj.closest('p, div, h1, h2, h3, li');
+      if (parentBlk && parentBlk.parentElement === body) {
+        anchor = parentBlk;
+      }
+    }
+
+    selectObject(null);
+
+    var targetP = null;
+    if (anchor && anchor.nextElementSibling && /^(P|DIV|H[1-3])$/.test(anchor.nextElementSibling.tagName) && !anchor.nextElementSibling.classList.contains('ewe-insert-obj')) {
+      targetP = anchor.nextElementSibling;
+    } else {
+      targetP = global.document.createElement('p');
+      targetP.innerHTML = '<br>';
+      if (anchor && anchor.parentNode === body) {
+        body.insertBefore(targetP, anchor.nextSibling);
+      } else {
+        body.appendChild(targetP);
+      }
+    }
+    placeCaretInsideParagraph(targetP, body);
+    EWE.doc.markDirty('Type After Element');
+  }
+
+  function insertObjAndFocusNextLine(html) {
+    EWE.doc.insertHtmlAtCaret(html);
+    var body = EWE.doc.getActivePageBody();
+    if (body && body.classList.contains('doc-page-body')) {
+      var lastP = body.lastElementChild;
+      if (!lastP || lastP.classList.contains('ewe-insert-obj') || lastP.getAttribute('contenteditable') === 'false') {
+        var newP = global.document.createElement('p');
+        newP.innerHTML = '<br>';
+        body.appendChild(newP);
+        placeCaretInsideParagraph(newP, body);
+      }
+    }
+  }
+
   function toggleFloatObject(obj) {
     if (!obj) return;
     var body = obj.closest('.doc-page-body');
@@ -220,7 +277,7 @@
       var nw = Math.max(24, Math.round(d.startW + dx));
       obj.style.width = nw + 'px';
       if (d.objType === 'line') {
-        // Line width changes horizontally cleanly
+        // Horizontal width resize for line
       } else if (d.objType === 'image') {
         var img = obj.querySelector('img');
         if (img) img.style.height = 'auto';
@@ -423,7 +480,7 @@
   }
 
   /* ========================================================================
-     IMAGE STUDIO (Insert, Finger Move/Resize, Border Thickness, Crop, Filters)
+     IMAGE STUDIO
      ======================================================================== */
   function insertImageDataUrl(dataUrl) {
     if (!dataUrl) return;
@@ -431,7 +488,7 @@
       '<div class="ewe-insert-obj ewe-image-wrap" contenteditable="false" data-obj-type="image" data-border-w="0" data-rot="0" data-fliph="1" data-bright="100" data-contrast="100" data-sat="100" data-hue="0" data-opacity="100" style="width:220px;left:0px;top:0px;">' +
         '<img src="' + dataUrl + '" style="width:100%;display:block;" alt="Image" />' +
       '</div><p><br></p>';
-    EWE.doc.insertHtmlAtCaret(html);
+    insertObjAndFocusNextLine(html);
   }
 
   function pickImage(useCamera) {
@@ -574,6 +631,10 @@
   function handleImageAction(action) {
     var wrap = state.activeImageWrap || state.activeObj;
     if (!wrap) return;
+    if (action === 'typeAfter') {
+      typeAfterObj(wrap);
+      return;
+    }
     var img = wrap.querySelector('img');
     if (action === 'studio') {
       openImageStudioModal(wrap);
@@ -690,7 +751,7 @@
             var w = b.dataset.w || 100;
             var h = b.dataset.h || 70;
             EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret(
+            insertObjAndFocusNextLine(
               '<span class="ewe-insert-obj ewe-shape-box" contenteditable="false" data-obj-type="shape" data-rot="0" data-stroke-w="' + sw + '" data-fill="' + fill + '" data-stroke="' + stroke + '" style="width:' + w + 'px;height:' + h + 'px;left:0px;top:0px;">' + svg + '</span>&nbsp;'
             );
           });
@@ -712,6 +773,10 @@
   function handleShapeAction(act) {
     var box = state.activeShapeBox || state.activeObj;
     if (!box) return;
+    if (act === 'typeAfter') {
+      typeAfterObj(box);
+      return;
+    }
     if (act === 'thin' || act === 'thick') {
       var cur = Number(box.dataset.strokeW || 2.5);
       var next = stepThickness(cur, act === 'thick' ? 1 : -1);
@@ -772,18 +837,18 @@
   }
 
   /* ========================================================================
-     INTERACTIVE LINE STUDIO (Short / Medium / Full / Thick / Thin / Drag Move)
+     INTERACTIVE LINE STUDIO (Uses clean inline-block <span> + Type After!)
      ======================================================================== */
   function buildLineHtml(widthCss, thicknessPx, lineStyle, colorHex) {
     var t = thicknessPx || 1.5;
     var st = lineStyle || 'solid';
     var col = colorHex || '#111827';
     return (
-      '<div class="ewe-insert-obj ewe-line-box" contenteditable="false" data-obj-type="line" ' +
+      '<span class="ewe-insert-obj ewe-line-box" contenteditable="false" data-obj-type="line" ' +
       'data-thickness="' + t + '" data-line-style="' + st + '" data-color="' + col + '" data-rot="0" ' +
       'style="width:' + widthCss + ';left:0px;top:0px;">' +
-        '<div class="ewe-line-bar" style="border-top:' + t + 'px ' + st + ' ' + col + ';"></div>' +
-      '</div>'
+        '<span class="ewe-line-bar" style="display:block;border-top:' + t + 'px ' + st + ' ' + col + ';"></span>' +
+      '</span>'
     );
   }
 
@@ -793,6 +858,7 @@
     var col = lineBox.dataset.color || '#111827';
     var bar = lineBox.querySelector('.ewe-line-bar');
     if (bar) {
+      bar.style.display = 'block';
       bar.style.borderTop = t + 'px ' + st + ' ' + col;
     }
     var lbl = global.document.getElementById('lineThickLabel');
@@ -825,7 +891,7 @@
             var col = body.querySelector('#lnColorInp').value || '#111827';
             var w = b.dataset.w;
             EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret(buildLineHtml(w, t, st, col) + '<p><br></p>');
+            insertObjAndFocusNextLine(buildLineHtml(w, t, st, col) + '<p><br></p>');
           });
         });
       }
@@ -835,6 +901,10 @@
   function handleLineAction(act) {
     var box = state.activeObj;
     if (!box || getObjType(box) !== 'line') return;
+    if (act === 'typeAfter') {
+      typeAfterObj(box);
+      return;
+    }
     if (act === 'thin' || act === 'thick') {
       var cur = Number(box.dataset.thickness || 1.5);
       box.dataset.thickness = String(stepThickness(cur, act === 'thick' ? 1 : -1));
@@ -890,6 +960,10 @@
   function handleBoxAction(act) {
     var box = state.activeObj;
     if (!box || getObjType(box) !== 'box') return;
+    if (act === 'typeAfter') {
+      typeAfterObj(box);
+      return;
+    }
     if (act === 'thin' || act === 'thick') {
       var cur = Number(box.dataset.borderW || 1.5);
       var next = act === 'thick' ? Math.min(12, cur + 0.5) : Math.max(0, cur - 0.5);
@@ -1059,6 +1133,24 @@
         state.activeCell = td;
         global.document.getElementById('contextTableBar').hidden = false;
       }
+
+      // If user tapped on empty space of doc-page-body below a non-editable line/object,
+      // ensure there's an editable <p><br></p> at the bottom and place cursor there!
+      var body = e.target.closest('.doc-page-body');
+      if (body && body.contentEditable === 'true') {
+        var lastChild = body.lastElementChild;
+        if (!lastChild || lastChild.classList.contains('ewe-insert-obj') || lastChild.getAttribute('contenteditable') === 'false') {
+          var newP = global.document.createElement('p');
+          newP.innerHTML = '<br>';
+          body.appendChild(newP);
+          placeCaretInsideParagraph(newP, body);
+        } else if (e.target === body) {
+          var lastRect = lastChild.getBoundingClientRect();
+          if (e.clientY > lastRect.bottom + 4) {
+            placeCaretInsideParagraph(lastChild, body);
+          }
+        }
+      }
     });
 
     global.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
@@ -1080,7 +1172,7 @@
     byId('btnInsertSignature').addEventListener('click', function () { openDrawingPad(true); });
 
     byId('btnInsertTextBox').addEventListener('click', function () {
-      EWE.doc.insertHtmlAtCaret(
+      insertObjAndFocusNextLine(
         '<div class="ewe-insert-obj ewe-text-box" contenteditable="false" data-obj-type="box" data-border-w="1.5" data-border-color="#334155" data-bg-color="#ffffff" style="width:220px;left:0px;top:0px;">' +
           '<div class="ewe-box-content" contenteditable="true" style="outline:none;min-height:24px;">টেক্সট বক্সে লিখুন...</div>' +
         '</div><p><br></p>'
@@ -1088,7 +1180,7 @@
     });
     byId('btnInsertLine').addEventListener('click', openLineModal);
     byId('btnInsertNoticeBox').addEventListener('click', function () {
-      EWE.doc.insertHtmlAtCaret(
+      insertObjAndFocusNextLine(
         '<div class="ewe-insert-obj ewe-notice-box" contenteditable="false" data-obj-type="box" data-border-w="1.5" data-border-color="#1e293b" data-bg-color="#f8fafc" style="width:100%;left:0px;top:0px;">' +
           '<div class="ewe-box-content" contenteditable="true" style="outline:none;min-height:24px;"><strong>বিজ্ঞপ্তি / নোটিশ:</strong><br/>এখানে বিস্তারিত লিখুন...</div>' +
         '</div><p><br></p>'
