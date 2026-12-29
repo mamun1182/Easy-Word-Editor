@@ -1,6 +1,7 @@
 /* ==========================================================================
    EASY WORD EDITOR - Native OpenXML (.docx) Export & Import Engine
-   Preserves Margins, Page Color, Header/Footer, Page Number Position & Stamp Gap
+   Preserves Margins, Page Color, 3-Slot Header/Footer (Left/Center/Right),
+   Page Number Position & Stamp Gap
    Shared Namespace: window.EWE.docx
    ========================================================================== */
 (function (global) {
@@ -201,6 +202,42 @@
     ];
   }
 
+  function buildThreeSlotHfTable(docxLib, leftTxt, centerTxt, rightTxt, pnEnabled, pnCol) {
+    var none = { style: (docxLib.BorderStyle && docxLib.BorderStyle.NONE) || 'none', size: 0, color: 'auto' };
+    var noBorders = { top: none, bottom: none, left: none, right: none };
+
+    var makeCell = function (txt, colKey, align) {
+      var runs = [];
+      if (txt) runs.push(new docxLib.TextRun({ text: txt, size: 20, color: '4b5563' }));
+      if (pnEnabled && pnCol === colKey) {
+        if (runs.length) runs.push(new docxLib.TextRun('  '));
+        runs = runs.concat(buildPageNumberRuns(docxLib));
+      }
+      return new docxLib.TableCell({
+        borders: noBorders,
+        width: { size: 33, type: docxLib.WidthType.PERCENTAGE },
+        children: [new docxLib.Paragraph({
+          alignment: align,
+          children: runs.length ? runs : [new docxLib.TextRun('')]
+        })]
+      });
+    };
+
+    return new docxLib.Table({
+      width: { size: 100, type: docxLib.WidthType.PERCENTAGE },
+      borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+      rows: [
+        new docxLib.TableRow({
+          children: [
+            makeCell(leftTxt, 'left', docxLib.AlignmentType.LEFT),
+            makeCell(centerTxt, 'center', docxLib.AlignmentType.CENTER),
+            makeCell(rightTxt, 'right', docxLib.AlignmentType.RIGHT)
+          ]
+        })
+      ]
+    });
+  }
+
   function exportDocx() {
     var docxLib = global.docx;
     if (!docxLib || !docxLib.Document || !docxLib.Packer) {
@@ -219,20 +256,22 @@
     var pnPos = pn.position || 'bottom-right';
     var pnTop = pn.enabled && pnPos.indexOf('top-') === 0;
     var pnBot = pn.enabled && pnPos.indexOf('bottom-') === 0;
-    var pnAlign = mapAlignment(pnPos.split('-')[1] || 'right', docxLib.AlignmentType);
+    var pnCol = pnPos.split('-')[1] || 'right';
 
-    var hRuns = [];
-    if (ps.headerText) hRuns.push(new docxLib.TextRun(ps.headerText + (pnTop ? '   ' : '')));
-    if (pnTop) hRuns = hRuns.concat(buildPageNumberRuns(docxLib));
-    var headerObj = hRuns.length ? new docxLib.Header({
-      children: [new docxLib.Paragraph({ alignment: pnTop ? pnAlign : docxLib.AlignmentType.LEFT, children: hRuns })]
+    var hL = ps.headerLeft || ps.headerText || '';
+    var hC = ps.headerCenter || '';
+    var hR = ps.headerRight || '';
+    var hasHeader = !!(hL || hC || hR || pnTop);
+    var headerObj = hasHeader ? new docxLib.Header({
+      children: [buildThreeSlotHfTable(docxLib, hL, hC, hR, pnTop, pnCol)]
     }) : undefined;
 
-    var fRuns = [];
-    if (ps.footerText) fRuns.push(new docxLib.TextRun(ps.footerText + (pnBot ? '   ' : '')));
-    if (pnBot) fRuns = fRuns.concat(buildPageNumberRuns(docxLib));
-    var footerObj = fRuns.length ? new docxLib.Footer({
-      children: [new docxLib.Paragraph({ alignment: pnBot ? pnAlign : docxLib.AlignmentType.LEFT, children: fRuns })]
+    var fL = ps.footerLeft || ps.footerText || '';
+    var fC = ps.footerCenter || '';
+    var fR = ps.footerRight || '';
+    var hasFooter = !!(fL || fC || fR || pnBot);
+    var footerObj = hasFooter ? new docxLib.Footer({
+      children: [buildThreeSlotHfTable(docxLib, fL, fC, fR, pnBot, pnCol)]
     }) : undefined;
 
     var bgHex = (ps.pageColor && ps.pageColor.toLowerCase() !== '#ffffff')
@@ -274,7 +313,7 @@
       var mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       return EWE.storage.saveExportFile(blob, safeName, mime, 'Word');
     }).then(function (res) {
-      EWE.ui.showToast('সেভ হয়েছে: ' + (res.path || 'Word'));
+      EWE.ui.showToast('সেভ হয়েছে: ' + (res.path || 'Documents/EASY WORD EDITOR/Word'));
     }).catch(function (err) {
       EWE.ui.showToast('DOCX Export ত্রুটি: ' + (err && err.message ? err.message : 'Error'));
     });
@@ -294,8 +333,7 @@
         defaultFont: EWE.app.getSettings().defaultFont
       });
       EWE.app.openDocumentInEditor(doc);
-      EWE.storage.saveDocument(doc);
-      EWE.ui.showToast('DOCX ইমপোর্ট সফল হয়েছে');
+      EWE.ui.showToast('DOCX ইমপোর্ট সফল হয়েছে (সেভ করতে 💾 Save চাপুন)');
     }).catch(function (err) {
       EWE.ui.showToast('DOCX ইমপোর্ট ব্যর্থ: ' + (err && err.message ? err.message : 'Invalid file'));
     });
