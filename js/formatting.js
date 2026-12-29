@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Home Tab Formatting, Bulletproof Selection, Caret Exit
-   & Upgraded MS-Word Style WordArt Studio
+   EASY WORD EDITOR - Formatting, 40+ MS-Word Font Colors, 16-Color Live
+   Multi-Color Typing, Direct-on-Page WordArt, 0-3.0 Line Space & Quick Bar
    Shared Namespace: window.EWE.formatting
    ========================================================================== */
 (function (global) {
@@ -8,14 +8,61 @@
 
   var EWE = (global.EWE = global.EWE || {});
 
+  var RAINBOW_16 = [
+    '#dc2626', '#ea580c', '#d97706', '#ca8a04',
+    '#65a30d', '#16a34a', '#059669', '#0d9488',
+    '#0284c7', '#2563eb', '#4f46e5', '#7c3aed',
+    '#9333ea', '#c026d3', '#db2777', '#e11d48'
+  ];
+
+  var MS_WORD_COLORS = [
+    '#000000', '#1f2937', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#ffffff',
+    '#7f1d1d', '#991b1b', '#dc2626', '#ef4444', '#f87171', '#ea580c', '#f97316', '#fb923c',
+    '#78350f', '#b45309', '#d97706', '#f59e0b', '#eab308', '#ca8a04', '#65a30d', '#84cc16',
+    '#14532d', '#166534', '#16a34a', '#22c55e', '#059669', '#0d9488', '#0891b2', '#06b6d4',
+    '#1e3a8a', '#1d4ed8', '#2563eb', '#3b82f6', '#0284c7', '#4f46e5', '#6366f1', '#7c3aed',
+    '#581c87', '#7e22ce', '#9333ea', '#a855f7', '#c026d3', '#db2777', '#e11d48', '#be123c'
+  ];
+
   var state = {
     currentSizePt: 14,
-    painterStyle: null,
+    activeTextColor: '',
+    multiColorMode: 'off', // 'off' | 'letter' | 'word'
+    rainbowIdx: 0,
+    activeWordArtClass: '',
+    activeWordArtFont: "'Kalpurush', sans-serif",
+    activeWordArtSize: 24,
+    isApplyingLiveStyle: false,
     holdTimer: null,
     holdInterval: null
   };
 
   var QUICK_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72];
+
+  function nextRainbowColor() {
+    var c = RAINBOW_16[state.rainbowIdx % RAINBOW_16.length];
+    state.rainbowIdx = (state.rainbowIdx + 1) % RAINBOW_16.length;
+    return c;
+  }
+
+  function splitGraphemes(str) {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      return Array.from(new Intl.Segmenter('bn', { granularity: 'grapheme' }).segment(str), function (x) {
+        return x.segment;
+      });
+    }
+    return Array.from(str);
+  }
+
+  function buildMultiColorHtml(str, perLetter) {
+    if (!perLetter) {
+      return '<span style="color:' + nextRainbowColor() + ';">' + str.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+    }
+    return splitGraphemes(str).map(function (ch) {
+      if (/^\s+$/.test(ch)) return ch;
+      return '<span style="color:' + nextRainbowColor() + ';">' + ch.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+    }).join('');
+  }
 
   function isNodeInEditor(node) {
     if (!node) return false;
@@ -164,6 +211,11 @@
   function clearAllFormatting() {
     var doc = EWE.doc.getCurrent();
     if (doc.locked) return;
+    state.multiColorMode = 'off';
+    state.activeWordArtClass = '';
+    state.activeTextColor = '';
+    syncModeButtons();
+
     var sel = ensureActiveSelection();
     try {
       global.document.execCommand('removeFormat', false, null);
@@ -181,6 +233,7 @@
           tag.parentNode.replaceChild(span, tag);
         });
         clean.querySelectorAll('*').forEach(function (el) {
+          el.className = '';
           el.style.fontWeight = '';
           el.style.fontStyle = '';
           el.style.textDecoration = '';
@@ -220,23 +273,15 @@
 
     var range = sel.getRangeAt(0);
     if (range.collapsed) {
-      var block = getClosestBlock();
-      if (block) {
-        Object.keys(styleObj || {}).forEach(function (k) {
-          block.style[k] = styleObj[k];
-        });
-        if (className) block.classList.add(className);
-      } else {
-        var spanEmpty = global.document.createElement('span');
-        Object.keys(styleObj || {}).forEach(function (k) { spanEmpty.style[k] = styleObj[k]; });
-        if (className) spanEmpty.className = className;
-        spanEmpty.innerHTML = '&#8203;';
-        range.insertNode(spanEmpty);
-        range.selectNodeContents(spanEmpty);
-        range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
+      var spanEmpty = global.document.createElement('span');
+      Object.keys(styleObj || {}).forEach(function (k) { spanEmpty.style[k] = styleObj[k]; });
+      if (className) spanEmpty.className = className;
+      spanEmpty.innerHTML = '&#8203;';
+      range.insertNode(spanEmpty);
+      range.selectNodeContents(spanEmpty);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
     } else {
       var span = global.document.createElement('span');
       Object.keys(styleObj || {}).forEach(function (k) {
@@ -244,6 +289,11 @@
       });
       if (className) span.className = className;
       var extracted = range.extractContents();
+      if (styleObj && styleObj.color) {
+        extracted.querySelectorAll && extracted.querySelectorAll('*').forEach(function (ch) {
+          ch.style.color = styleObj.color;
+        });
+      }
       span.appendChild(extracted);
       range.insertNode(span);
       range.selectNodeContents(span);
@@ -271,7 +321,7 @@
     var clamped = Math.max(8, Math.min(72, Math.round(Number(pt) || 14)));
     state.currentSizePt = clamped;
     var readout = global.document.getElementById('btnFontSizePicker');
-    if (readout) readout.textContent = clamped + 'pt';
+    if (readout) readout.textContent = String(clamped);
 
     var sel = ensureActiveSelection();
     if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed) {
@@ -346,30 +396,169 @@
     });
   }
 
-  function applyMultiColor() {
+  function syncModeButtons() {
+    var mc1 = global.document.getElementById('btnMultiColor');
+    var mc2 = global.document.getElementById('sqMultiColor');
+    var wa1 = global.document.getElementById('btnOpenWordArt');
+    var wa2 = global.document.getElementById('btnInsertWordArt');
+    var bar1 = global.document.getElementById('textColorBar');
+    var bar2 = global.document.getElementById('sqColorBar');
+
+    if (mc1) mc1.classList.toggle('active', state.multiColorMode !== 'off');
+    if (mc2) mc2.classList.toggle('active', state.multiColorMode !== 'off');
+    if (wa1) {
+      wa1.classList.toggle('active', !!state.activeWordArtClass);
+      wa1.textContent = state.activeWordArtClass ? '✨ ON' : '✨ WordArt';
+    }
+    if (wa2) {
+      wa2.classList.toggle('active', !!state.activeWordArtClass);
+      wa2.textContent = state.activeWordArtClass ? '✨ ON' : '✨ WordArt';
+    }
+    if (bar1 && state.activeTextColor) bar1.style.background = state.activeTextColor;
+    if (bar2 && state.activeTextColor) bar2.style.background = state.activeTextColor;
+  }
+
+  /* ========================================================================
+     MS Word Huge Font Color Palette (Both Selected & Live Typing)
+     ======================================================================== */
+  function applyTextColorHex(hex) {
+    state.multiColorMode = 'off';
+    state.activeWordArtClass = '';
+    state.activeTextColor = hex;
+    syncModeButtons();
+
     var sel = ensureActiveSelection();
-    if (!sel || sel.rangeCount === 0 || sel.getRangeAt(0).collapsed) {
-      EWE.ui.showToast('প্রথমে যেকোনো লেখা সিলেক্ট করুন');
+    if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed) {
+      wrapSelectionWithSpanStyle({ color: hex });
+    } else {
+      wrapSelectionWithSpanStyle({ color: hex });
+      EWE.ui.showToast('এখন এই রঙে টাইপ হবে');
+    }
+  }
+
+  function openTextColorModal() {
+    EWE.doc.saveSelection();
+    var cells = MS_WORD_COLORS.map(function (hex) {
+      var selCls = (state.activeTextColor === hex) ? ' selected' : '';
+      return '<button type="button" class="ms-color-cell' + selCls + '" data-col="' + hex + '" style="background:' + hex + ';"></button>';
+    }).join('');
+
+    EWE.ui.openModal({
+      title: '🎨 ফন্ট কালার (MS Word প্যালেট)',
+      html:
+        '<p class="muted-note">যেকোনো রঙ বাছাই করলে সিলেক্ট করা লেখার রঙ বদলাবে অথবা সেই রঙে সরাসরি টাইপ হতে থাকবে:</p>' +
+        '<div class="ms-color-grid">' + cells + '</div>' +
+        '<div class="field-group" style="margin-top:6px;">' +
+          '<label class="field-label">কাস্টম রঙ বেছে নিন (যেকোনো শেড):</label>' +
+          '<input id="msCustomColPick" type="color" value="' + (state.activeTextColor || '#dc2626') + '" style="width:100%;height:42px;border:none;background:transparent;" />' +
+        '</div>',
+      buttons: [
+        {
+          label: 'কাস্টম রঙ ব্যবহার করুন',
+          className: 'btn btn-primary',
+          onClick: function () {
+            var val = global.document.getElementById('msCustomColPick').value;
+            EWE.ui.closeModal();
+            applyTextColorHex(val);
+          }
+        },
+        {
+          label: 'ডিফল্ট কালো (#111827)',
+          className: 'btn',
+          onClick: function () {
+            EWE.ui.closeModal();
+            applyTextColorHex('#111827');
+          }
+        }
+      ],
+      onMount: function (body) {
+        body.querySelectorAll('.ms-color-cell').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var hex = btn.dataset.col;
+            EWE.ui.closeModal();
+            applyTextColorHex(hex);
+          });
+        });
+      }
+    });
+  }
+
+  /* ========================================================================
+     16-Color Multi-Color (Live Typing + Selected Text)
+     ======================================================================== */
+  function openMultiColorModal() {
+    EWE.doc.saveSelection();
+    var sel = global.getSelection && global.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && isNodeInEditor(sel.anchorNode)) {
+      var html = buildMultiColorHtml(sel.toString(), true);
+      execFormat('insertHTML', html);
+      EWE.ui.showToast('১৬ রঙে লেখা রঙিন হয়েছে!');
       return;
     }
-    var palette = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2'];
-    var text = sel.toString();
-    var html = '';
-    for (var i = 0; i < text.length; i++) {
-      var ch = text[i];
-      if (ch === ' ') {
-        html += ' ';
-      } else {
-        var color = palette[i % palette.length];
-        html += '<span style="color:' + color + ';font-weight:600;">' + ch.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+
+    EWE.ui.openModal({
+      title: '🌈 ১৬-রঙের মাল্টিকালার টাইপিং',
+      html:
+        '<p class="muted-note">এখন থেকে আপনি যা টাইপ করবেন তা সরাসরি ১৬টি আলাদা রঙে লেখা হবে:</p>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;">' +
+          '<button type="button" class="btn btn-primary mc-opt" data-mc="letter">🌈 প্রতি অক্ষরে ১৬ রঙ (অক্ষর মোড)</button>' +
+          '<button type="button" class="btn mc-opt" data-mc="word">🎨 প্রতি শব্দে ১৬ রঙ (শব্দ মোড)</button>' +
+          '<button type="button" class="btn btn-danger-soft mc-opt" data-mc="off">✕ মাল্টিকালার বন্ধ করুন (সাধারণ লেখা)</button>' +
+        '</div>',
+      buttons: [{ label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }],
+      onMount: function (body) {
+        body.querySelectorAll('.mc-opt').forEach(function (b) {
+          b.addEventListener('click', function () {
+            state.multiColorMode = b.dataset.mc;
+            if (state.multiColorMode !== 'off') {
+              state.activeTextColor = '';
+              state.activeWordArtClass = '';
+            }
+            EWE.ui.closeModal();
+            syncModeButtons();
+            ensureActiveSelection();
+            EWE.ui.showToast(
+              state.multiColorMode === 'letter' ? 'প্রতি অক্ষরে ১৬-রঙ চালু!' :
+              (state.multiColorMode === 'word' ? 'প্রতি শব্দে ১৬-রঙ চালু!' : 'মাল্টিকালার বন্ধ হয়েছে')
+            );
+          });
+        });
       }
+    });
+  }
+
+  /* ========================================================================
+     Direct-on-Page WordArt (No text popup box — select style & type directly!)
+     ======================================================================== */
+  function applyWordArtDirect(cls, font, sizePt) {
+    state.multiColorMode = 'off';
+    state.activeTextColor = '';
+    state.activeWordArtClass = cls;
+    state.activeWordArtFont = font || "'Kalpurush', sans-serif";
+    state.activeWordArtSize = Number(sizePt) || 24;
+    syncModeButtons();
+
+    var sel = ensureActiveSelection();
+    if (!sel || sel.rangeCount === 0) return;
+
+    if (!cls) {
+      moveCaretOutsideInlineTags(['SPAN', 'B', 'STRONG', 'I', 'EM', 'U']);
+      EWE.ui.showToast('WordArt বন্ধ হয়েছে (সাধারণ লেখা)');
+      return;
     }
-    execFormat('insertHTML', html);
+
+    var styleObj = { fontSize: state.activeWordArtSize + 'pt', fontFamily: state.activeWordArtFont };
+    if (!sel.getRangeAt(0).collapsed) {
+      wrapSelectionWithSpanStyle(styleObj, cls);
+      EWE.ui.showToast('WordArt স্টাইল যুক্ত হয়েছে!');
+    } else {
+      wrapSelectionWithSpanStyle(styleObj, cls);
+      EWE.ui.showToast('এখন সরাসরি পেজে এই WordArt স্টাইলে টাইপ করুন!');
+    }
   }
 
   function openWordArtModal() {
     EWE.doc.saveSelection();
-    var selText = (global.getSelection && global.getSelection().toString()) || 'বাংলা স্টাইলিশ লেখা';
     var presets = [
       ['wordart-gradient', 'Gradient'],
       ['wordart-gold', 'Gold 3D'],
@@ -382,24 +571,15 @@
       ['wordart-banner', 'Banner'],
       ['wordart-ribbon', 'Ribbon']
     ];
-    var presetBtns = presets.map(function (p, i) {
-      return '<button type="button" class="btn btn-sm wa-preset' + (i === 0 ? ' btn-primary' : '') + '" data-cls="' + p[0] + '">' + p[1] + '</button>';
+    var presetBtns = presets.map(function (p) {
+      var act = state.activeWordArtClass === p[0] ? ' btn-primary' : '';
+      return '<button type="button" class="btn btn-sm wa-direct' + act + '" data-cls="' + p[0] + '" style="justify-content:center;background:#ffffff;color:#111827;"><span class="' + p[0] + '" style="font-size:15px;">' + p[1] + '</span></button>';
     }).join('');
 
     EWE.ui.openModal({
-      title: '✨ WordArt / স্টাইলিশ লেখা স্টুডিও',
+      title: '✨ WordArt (সিলেক্ট করে সরাসরি পেজে টাইপ করুন)',
       html:
-        '<div id="waPreviewBox" style="background:#ffffff;border-radius:8px;padding:12px;text-align:center;min-height:56px;display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
-          '<span id="waPreviewSpan" class="wordart-gradient" style="font-size:24pt;">' + selText.replace(/</g, '&lt;') + '</span>' +
-        '</div>' +
-        '<div class="field-group">' +
-          '<label class="field-label">টেক্সট লিখুন</label>' +
-          '<input id="waText" class="form-input" type="text" value="' + selText.replace(/"/g, '&quot;') + '" />' +
-        '</div>' +
-        '<div class="field-group">' +
-          '<label class="field-label">ডিজাইন স্টাইল বেছে নিন</label>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + presetBtns + '</div>' +
-        '</div>' +
+        '<p class="muted-note">যেকোনো স্টাইলে ট্যাপ করলেই সেই স্টাইলে সরাসরি পেজে টাইপ শুরু হবে (অথবা সিলেক্ট করা লেখায় বসবে):</p>' +
         '<div class="modal-grid-2">' +
           '<div class="field-group">' +
             '<label class="field-label">স্টাইলিশ ফন্ট</label>' +
@@ -414,97 +594,130 @@
           '</div>' +
           '<div class="field-group">' +
             '<label class="field-label">সাইজ (pt)</label>' +
-            '<input id="waSize" class="form-input" type="number" min="14" max="72" value="26" />' +
+            '<input id="waSize" class="form-input" type="number" min="14" max="72" value="' + state.activeWordArtSize + '" />' +
           '</div>' +
-        '</div>',
+        '</div>' +
+        '<div class="modal-grid-2" style="margin-top:4px;">' + presetBtns + '</div>',
       buttons: [
         {
-          label: 'Insert WordArt',
-          className: 'btn btn-primary',
+          label: '✕ Normal (স্টাইল বন্ধ)',
+          className: 'btn btn-danger-soft',
           onClick: function () {
-            var txt = global.document.getElementById('waText').value.trim();
-            var cls = global.document.getElementById('waPreviewSpan').className || 'wordart-gradient';
-            var font = global.document.getElementById('waFont').value;
-            var sz = global.document.getElementById('waSize').value || 26;
-            if (!txt) return;
             EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret('<span class="' + cls + '" style="font-size:' + sz + 'pt;font-family:' + font + ';">' + txt.replace(/</g, '&lt;') + '</span>&nbsp;');
+            applyWordArtDirect('', '', 14);
           }
         },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
       ],
       onMount: function (body) {
-        var curCls = 'wordart-gradient';
-        var prev = body.querySelector('#waPreviewSpan');
-        var txtInp = body.querySelector('#waText');
-        var fInp = body.querySelector('#waFont');
-        var sInp = body.querySelector('#waSize');
-        var syncPrev = function () {
-          prev.className = curCls;
-          prev.textContent = txtInp.value || 'WordArt';
-          prev.style.fontFamily = fInp.value;
-          prev.style.fontSize = Math.min(34, Number(sInp.value) || 26) + 'pt';
-        };
-        [txtInp, fInp, sInp].forEach(function (el) {
-          el.addEventListener('input', syncPrev);
-          el.addEventListener('change', syncPrev);
-        });
-        body.querySelectorAll('.wa-preset').forEach(function (b) {
+        body.querySelector('#waFont').value = state.activeWordArtFont;
+        body.querySelectorAll('.wa-direct').forEach(function (b) {
           b.addEventListener('click', function () {
-            curCls = b.dataset.cls;
-            body.querySelectorAll('.wa-preset').forEach(function (x) {
-              x.classList.toggle('btn-primary', x === b);
-            });
-            syncPrev();
+            var cls = b.dataset.cls;
+            var font = body.querySelector('#waFont').value;
+            var sz = body.querySelector('#waSize').value || 24;
+            EWE.ui.closeModal();
+            applyWordArtDirect(cls, font, sz);
           });
         });
       }
     });
   }
 
-  function toggleFormatPainter() {
-    var btn = global.document.getElementById('btnFormatPainter');
-    if (state.painterStyle) {
-      state.painterStyle = null;
-      if (btn) btn.classList.remove('active');
-      EWE.ui.showToast('Format Painter বন্ধ করা হয়েছে');
-      return;
-    }
-    var sel = ensureActiveSelection();
-    if (!sel || sel.rangeCount === 0) {
-      EWE.ui.showToast('যে লেখার স্টাইল কপি করতে চান সেখানে ট্যাপ করুন');
-      return;
-    }
-    var node = sel.anchorNode;
-    var el = node && (node.nodeType === 1 ? node : node.parentElement);
-    if (!el) return;
-    var cs = global.getComputedStyle(el);
-    state.painterStyle = {
-      fontFamily: cs.fontFamily,
-      fontSize: cs.fontSize,
-      fontWeight: cs.fontWeight,
-      fontStyle: cs.fontStyle,
-      color: cs.color,
-      backgroundColor: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '',
-      textDecoration: cs.textDecorationLine
-    };
-    if (btn) btn.classList.add('active');
-    EWE.ui.showToast('স্টাইল কপি হয়েছে! এবার অন্য লেখা সিলেক্ট করে ছাড়ুন');
+  /* ========================================================================
+     Live Typing Style Applicator (Multi-Color 16 + Active Color + WordArt)
+     ======================================================================== */
+  function onLiveTextCommitted(insertedText) {
+    if (state.isApplyingLiveStyle) return;
+    if (state.multiColorMode === 'off' && !state.activeTextColor && !state.activeWordArtClass) return;
+    if (!insertedText) return;
 
-    var container = global.document.getElementById('pagesContainer');
-    var applyOnce = function () {
-      if (!state.painterStyle) return;
-      var curSel = global.getSelection();
-      if (curSel && !curSel.isCollapsed) {
-        wrapSelectionWithSpanStyle(state.painterStyle);
-        state.painterStyle = null;
-        if (btn) btn.classList.remove('active');
-        container.removeEventListener('mouseup', applyOnce);
-        container.removeEventListener('touchend', applyOnce);
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
+    var range = sel.getRangeAt(0);
+    var node = range.startContainer;
+    var offset = range.startOffset;
+    if (!node || node.nodeType !== 3 || !isNodeInEditor(node)) return;
+
+    var len = insertedText.length;
+    if (len <= 0 || offset < len) return;
+
+    state.isApplyingLiveStyle = true;
+    try {
+      if (state.multiColorMode === 'letter') {
+        var r = global.document.createRange();
+        r.setStart(node, offset - len);
+        r.setEnd(node, offset);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        global.document.execCommand('insertHTML', false, buildMultiColorHtml(insertedText, true));
+      } else if (state.multiColorMode === 'word') {
+        var before = node.textContent.slice(0, offset);
+        var m = before.match(/([^\s]+)([\s,।.?!;:\-)])$/);
+        if (m) {
+          var wordStart = offset - m[1].length - m[2].length;
+          var rw = global.document.createRange();
+          rw.setStart(node, wordStart);
+          rw.setEnd(node, offset);
+          sel.removeAllRanges();
+          sel.addRange(rw);
+          global.document.execCommand('insertHTML', false, buildMultiColorHtml(m[1], false) + m[2]);
+        }
+      } else if (state.activeWordArtClass) {
+        var pEl = node.parentElement;
+        if (!pEl || !pEl.classList.contains(state.activeWordArtClass)) {
+          var rwa = global.document.createRange();
+          rwa.setStart(node, offset - len);
+          rwa.setEnd(node, offset);
+          sel.removeAllRanges();
+          sel.addRange(rwa);
+          var span = global.document.createElement('span');
+          span.className = state.activeWordArtClass;
+          span.style.fontSize = state.activeWordArtSize + 'pt';
+          span.style.fontFamily = state.activeWordArtFont;
+          span.textContent = insertedText;
+          rwa.deleteContents();
+          rwa.insertNode(span);
+          var nr = global.document.createRange();
+          nr.selectNodeContents(span);
+          nr.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(nr);
+        }
+      } else if (state.activeTextColor) {
+        var pCol = node.parentElement;
+        var hasSameCol = pElMatchesColor(pCol, state.activeTextColor);
+        if (!hasSameCol) {
+          var rc = global.document.createRange();
+          rc.setStart(node, offset - len);
+          rc.setEnd(node, offset);
+          var colSpan = global.document.createElement('span');
+          colSpan.style.color = state.activeTextColor;
+          colSpan.textContent = insertedText;
+          rc.deleteContents();
+          rc.insertNode(colSpan);
+          var nrc = global.document.createRange();
+          nrc.selectNodeContents(colSpan);
+          nrc.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(nrc);
+        }
       }
-    };
-    container.addEventListener('mouseup', applyOnce);
-    container.addEventListener('touchend', applyOnce);
+    } finally {
+      state.isApplyingLiveStyle = false;
+    }
+  }
+
+  function pElMatchesColor(el, targetHex) {
+    if (!el || !el.style || !el.style.color) return false;
+    var tmp = el.style.color.toLowerCase();
+    if (tmp === targetHex.toLowerCase()) return true;
+    var m = tmp.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+    if (!m) return false;
+    var hex = '#' + [Number(m[1]), Number(m[2]), Number(m[3])].map(function (v) {
+      return ('0' + v.toString(16)).slice(-2);
+    }).join('');
+    return hex.toLowerCase() === targetHex.toLowerCase();
   }
 
   function changeSelectionCase() {
@@ -537,58 +750,97 @@
     execFormat('insertText', converted);
   }
 
+  /* ========================================================================
+     Line Space (0 down to tightest MS Word spacing up to 3.0) & Para Gap 0pt
+     ======================================================================== */
   function openLineSpacingModal() {
     EWE.doc.saveSelection();
-    var blk = getClosestBlock();
-    var curLh = (blk && blk.style.lineHeight) || '1.45';
-    var curBefore = (blk && parseInt(blk.style.marginTop || '0', 10)) || 0;
-    var curAfter = (blk && parseInt(blk.style.marginBottom || '6', 10)) || 6;
+    var doc = EWE.doc.getCurrent();
+    var ps = doc.pageSetup;
+    var curLh = ps.lineHeight || '1.15';
+    var curBefore = ps.paraBeforePt !== undefined ? ps.paraBeforePt : 0;
+    var curAfter = ps.paraAfterPt !== undefined ? ps.paraAfterPt : 0;
+
+    var presets = [
+      ['0', '0 (একদম গায়ে গায়ে)'],
+      ['1.0', '1.0 (Single)'],
+      ['1.15', '1.15 (Normal)'],
+      ['1.5', '1.5'],
+      ['2.0', '2.0 (Double)'],
+      ['2.5', '2.5'],
+      ['3.0', '3.0']
+    ];
+    var pHtml = presets.map(function (p) {
+      return '<button type="button" class="btn btn-sm ls-pre" data-lh="' + p[0] + '">' + p[1] + '</button>';
+    }).join('');
 
     EWE.ui.openModal({
-      title: 'Line & Paragraph Spacing',
+      title: '↕ লাইন স্পেস (০ থেকে ৩.০ পর্যন্ত)',
       html:
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + pHtml + '</div>' +
         '<div class="field-group">' +
-          '<label class="field-label">Line Spacing</label>' +
-          '<select id="lsSelect" class="form-select">' +
-            '<option value="1.0">1.0 (Single)</option>' +
-            '<option value="1.15">1.15</option>' +
-            '<option value="1.35">1.35</option>' +
-            '<option value="1.5">1.5</option>' +
-            '<option value="2.0">2.0 (Double)</option>' +
-            '<option value="custom">Custom</option>' +
-          '</select>' +
-        '</div>' +
-        '<div class="field-group">' +
-          '<label class="field-label">Custom Line Height</label>' +
-          '<input id="lsCustom" class="form-input" type="number" step="0.05" min="0.8" max="4" value="' + curLh + '" />' +
+          '<label class="field-label">কাস্টম লাইন স্পেস (0 – 3.0): <strong id="lsValLbl">' + curLh + '</strong></label>' +
+          '<input id="lsRange" type="range" min="0" max="3" step="0.05" value="' + (curLh === '0.95' ? '0' : curLh) + '" />' +
+          '<input id="lsCustom" class="form-input" type="number" step="0.05" min="0" max="3.5" value="' + (curLh === '0.95' ? '0' : curLh) + '" />' +
         '</div>' +
         '<div class="modal-grid-2">' +
-          '<div class="field-group"><label class="field-label">Before (pt)</label><input id="lsBefore" class="form-input" type="number" min="0" max="60" value="' + curBefore + '" /></div>' +
-          '<div class="field-group"><label class="field-label">After (pt)</label><input id="lsAfter" class="form-input" type="number" min="0" max="60" value="' + curAfter + '" /></div>' +
+          '<div class="field-group"><label class="field-label">প্যারাগ্রাফের আগে ফাঁকা (pt)</label><input id="lsBefore" class="form-input" type="number" min="0" max="40" value="' + curBefore + '" /></div>' +
+          '<div class="field-group"><label class="field-label">Enter-এর পর ফাঁকা (pt)</label><input id="lsAfter" class="form-input" type="number" min="0" max="40" value="' + curAfter + '" /></div>' +
         '</div>',
       buttons: [
         {
-          label: 'Apply',
+          label: 'Apply Line Space',
           className: 'btn btn-primary',
           onClick: function () {
-            var val = global.document.getElementById('lsSelect').value;
-            var lh = val === 'custom' ? global.document.getElementById('lsCustom').value : val;
-            var b = global.document.getElementById('lsBefore').value || 0;
-            var a = global.document.getElementById('lsAfter').value || 0;
+            var rawVal = Number(global.document.getElementById('lsCustom').value);
+            var appliedLh = rawVal <= 0 ? '0.95' : String(Math.max(0.85, Math.min(3.5, rawVal)));
+            var b = Math.max(0, Number(global.document.getElementById('lsBefore').value) || 0);
+            var a = Math.max(0, Number(global.document.getElementById('lsAfter').value) || 0);
+            if (rawVal <= 0) { b = 0; a = 0; }
+
+            ps.lineHeight = appliedLh;
+            ps.paraBeforePt = b;
+            ps.paraAfterPt = a;
+
+            global.document.documentElement.style.setProperty('--doc-lh', appliedLh);
+            global.document.documentElement.style.setProperty('--p-before', b + 'pt');
+            global.document.documentElement.style.setProperty('--p-after', a + 'pt');
+
+            global.document.querySelectorAll('#pagesContainer .doc-page-body').forEach(function (body) {
+              body.style.lineHeight = appliedLh;
+              body.querySelectorAll('p,h1,h2,h3,li').forEach(function (el) {
+                el.style.lineHeight = appliedLh;
+                el.style.marginTop = b + 'pt';
+                el.style.marginBottom = a + 'pt';
+              });
+            });
+
             EWE.ui.closeModal();
-            EWE.doc.restoreSelection();
-            var target = getClosestBlock();
-            if (target) {
-              target.style.lineHeight = String(lh);
-              target.style.marginTop = b + 'pt';
-              target.style.marginBottom = a + 'pt';
-              EWE.doc.markDirty('Line Spacing');
-              EWE.pagination.scheduleReflow();
-            }
+            EWE.doc.markDirty('Line Spacing');
+            EWE.pagination.scheduleReflow();
           }
         },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
-      ]
+      ],
+      onMount: function (body) {
+        var rng = body.querySelector('#lsRange');
+        var num = body.querySelector('#lsCustom');
+        var lbl = body.querySelector('#lsValLbl');
+        var sync = function (v) {
+          rng.value = v;
+          num.value = v;
+          lbl.textContent = v;
+          if (Number(v) <= 0) {
+            body.querySelector('#lsBefore').value = '0';
+            body.querySelector('#lsAfter').value = '0';
+          }
+        };
+        rng.addEventListener('input', function () { sync(rng.value); });
+        num.addEventListener('input', function () { sync(num.value); });
+        body.querySelectorAll('.ls-pre').forEach(function (btn) {
+          btn.addEventListener('click', function () { sync(btn.dataset.lh); });
+        });
+      }
     });
   }
 
@@ -792,37 +1044,83 @@
       }
     }
 
-    toggle('btnBold', boldOn);
-    toggle('btnItalic', italicOn);
-    toggle('btnUnderline', underOn);
+    ['btnBold', 'sqBold'].forEach(function (id) { toggle(id, boldOn); });
+    ['btnItalic', 'sqItalic'].forEach(function (id) { toggle(id, italicOn); });
+    ['btnUnderline', 'sqUnderline'].forEach(function (id) { toggle(id, underOn); });
     toggle('btnStrike', q('strikeThrough'));
     toggle('btnSub', q('subscript'));
     toggle('btnSuper', q('superscript'));
-    toggle('btnAlignLeft', alignL);
-    toggle('btnAlignCenter', alignC);
-    toggle('btnAlignRight', alignR);
+    ['btnAlignLeft', 'sqAlignLeft'].forEach(function (id) { toggle(id, alignL); });
+    ['btnAlignCenter', 'sqAlignCenter'].forEach(function (id) { toggle(id, alignC); });
+    ['btnAlignRight', 'sqAlignRight'].forEach(function (id) { toggle(id, alignR); });
     toggle('btnAlignJustify', alignJ);
   }
 
   function preventToolbarFocusSteal() {
-    ['editorRibbon', 'editorTopBar', 'contextHfBar'].forEach(function (barId) {
+    ['editorRibbon', 'editorTopBar', 'contextHfBar', 'selectionQuickBar'].forEach(function (barId) {
       var bar = global.document.getElementById(barId);
       if (!bar) return;
-      bar.addEventListener('mousedown', function (e) {
-        var btn = e.target.closest('button');
-        if (btn && btn.id !== 'btnUndo' && btn.id !== 'btnRedo') {
-          e.preventDefault();
-        }
+      ['mousedown', 'pointerdown'].forEach(function (evName) {
+        bar.addEventListener(evName, function (e) {
+          var btn = e.target.closest('button');
+          if (btn && btn.id !== 'btnUndo' && btn.id !== 'btnRedo') {
+            e.preventDefault();
+          }
+        });
       });
     });
+  }
+
+  function performQuickClipboard(action) {
+    var sel = ensureActiveSelection();
+    if (action === 'copy' || action === 'cut') {
+      var txt = sel ? sel.toString() : '';
+      if (!txt) {
+        EWE.ui.showToast('আগে লেখা সিলেক্ট করুন');
+        return;
+      }
+      if (global.navigator.clipboard && global.navigator.clipboard.writeText) {
+        global.navigator.clipboard.writeText(txt).catch(function () {});
+      }
+      try { global.document.execCommand(action); } catch (e) {}
+      if (action === 'cut') {
+        EWE.doc.markDirty('Cut');
+        EWE.pagination.scheduleReflow();
+      }
+      EWE.ui.showToast(action === 'copy' ? 'কপি হয়েছে' : 'কাট হয়েছে');
+    } else if (action === 'paste') {
+      if (global.navigator.clipboard && global.navigator.clipboard.readText) {
+        global.navigator.clipboard.readText().then(function (clipText) {
+          if (clipText) EWE.doc.insertHtmlAtCaret(clipText.replace(/</g, '&lt;').replace(/\r?\n/g, '<br>'));
+        }).catch(function () {
+          try { global.document.execCommand('paste'); } catch (e) {}
+        });
+      } else {
+        try { global.document.execCommand('paste'); } catch (e) {}
+      }
+    }
+  }
+
+  function hookBuiltInAvroCommit() {
+    if (!EWE.avro || typeof EWE.avro.commitBuffer !== 'function' || EWE.avro._eweHooked) return;
+    var origCommit = EWE.avro.commitBuffer;
+    EWE.avro.commitBuffer = function (trailingChar) {
+      var committed = origCommit.call(EWE.avro, trailingChar);
+      if (committed) onLiveTextCommitted(committed);
+      return committed;
+    };
+    EWE.avro._eweHooked = true;
   }
 
   function init() {
     var byId = function (id) { return global.document.getElementById(id); };
     preventToolbarFocusSteal();
+    hookBuiltInAvroCommit();
 
     bindHoldStepper(byId('btnFontDec'), -1);
     bindHoldStepper(byId('btnFontInc'), 1);
+    bindHoldStepper(byId('sqFontDec'), -1);
+    bindHoldStepper(byId('sqFontInc'), 1);
     byId('btnFontSizePicker').addEventListener('click', openFontSizeModal);
 
     byId('selFontFamily').addEventListener('change', function (e) {
@@ -834,6 +1132,10 @@
     byId('btnBold').addEventListener('click', function () { execFormat('bold'); });
     byId('btnItalic').addEventListener('click', function () { execFormat('italic'); });
     byId('btnUnderline').addEventListener('click', function () { execFormat('underline'); });
+    byId('sqBold').addEventListener('click', function () { execFormat('bold'); });
+    byId('sqItalic').addEventListener('click', function () { execFormat('italic'); });
+    byId('sqUnderline').addEventListener('click', function () { execFormat('underline'); });
+
     byId('btnDoubleUnderline').addEventListener('click', function () {
       wrapSelectionWithSpanStyle({ textDecoration: 'underline double' });
     });
@@ -841,20 +1143,21 @@
     byId('btnSub').addEventListener('click', function () { execFormat('subscript'); });
     byId('btnSuper').addEventListener('click', function () { execFormat('superscript'); });
 
-    byId('inpTextColor').addEventListener('input', function (e) {
-      execFormat('foreColor', e.target.value);
-    });
+    byId('btnTextColorMenu').addEventListener('click', openTextColorModal);
+    byId('sqTextColorBtn').addEventListener('click', openTextColorModal);
     byId('inpHighlightColor').addEventListener('input', function (e) {
       execFormat('hiliteColor', e.target.value);
     });
-    byId('btnMultiColor').addEventListener('click', applyMultiColor);
+    byId('btnMultiColor').addEventListener('click', openMultiColorModal);
+    byId('sqMultiColor').addEventListener('click', openMultiColorModal);
+
     byId('btnOpenWordArt').addEventListener('click', openWordArtModal);
     if (byId('btnInsertWordArt')) {
       byId('btnInsertWordArt').addEventListener('click', openWordArtModal);
     }
-    byId('btnFormatPainter').addEventListener('click', toggleFormatPainter);
     byId('btnChangeCase').addEventListener('click', changeSelectionCase);
     byId('btnClearFormat').addEventListener('click', clearAllFormatting);
+    byId('sqClearFormat').addEventListener('click', clearAllFormatting);
 
     byId('selParaStyle').addEventListener('change', function (e) {
       var val = e.target.value;
@@ -872,7 +1175,11 @@
     byId('btnAlignLeft').addEventListener('click', function () { applyBlockAlignment('justifyLeft', 'left'); });
     byId('btnAlignCenter').addEventListener('click', function () { applyBlockAlignment('justifyCenter', 'center'); });
     byId('btnAlignRight').addEventListener('click', function () { applyBlockAlignment('justifyRight', 'right'); });
+    byId('sqAlignLeft').addEventListener('click', function () { applyBlockAlignment('justifyLeft', 'left'); });
+    byId('sqAlignCenter').addEventListener('click', function () { applyBlockAlignment('justifyCenter', 'center'); });
+    byId('sqAlignRight').addEventListener('click', function () { applyBlockAlignment('justifyRight', 'right'); });
     byId('btnAlignJustify').addEventListener('click', function () { applyBlockAlignment('justifyFull', 'justify'); });
+
     byId('btnLineSpacing').addEventListener('click', openLineSpacingModal);
     byId('btnOutdent').addEventListener('click', function () { execFormat('outdent'); });
     byId('btnIndent').addEventListener('click', function () { execFormat('indent'); });
@@ -890,6 +1197,15 @@
     byId('btnBulletList').addEventListener('click', function () { execFormat('insertUnorderedList'); });
     byId('btnNumberList').addEventListener('click', openNumberListModal);
     byId('btnChecklist').addEventListener('click', insertChecklist);
+
+    byId('sqCut').addEventListener('click', function () { performQuickClipboard('cut'); });
+    byId('sqCopy').addEventListener('click', function () { performQuickClipboard('copy'); });
+    byId('sqPaste').addEventListener('click', function () { performQuickClipboard('paste'); });
+    byId('sqToggleGoogleBar').addEventListener('click', function () {
+      if (EWE.app && typeof EWE.app.toggleGoogleSelectionBar === 'function') {
+        EWE.app.toggleGoogleSelectionBar();
+      }
+    });
   }
 
   EWE.formatting = {
@@ -898,6 +1214,7 @@
     setFontSizePt: setFontSizePt,
     stepFontSize: stepFontSize,
     refreshToolbarState: refreshToolbarState,
-    addCustomFontsToDropdown: addCustomFontsToDropdown
+    addCustomFontsToDropdown: addCustomFontsToDropdown,
+    onLiveTextCommitted: onLiveTextCommitted
   };
 })(window);
