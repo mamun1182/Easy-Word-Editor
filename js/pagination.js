@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Dual-Mode Auto Pagination (Mobile & Print),
-   Header/Footer Toggle, Left & Right Margin Notes, Backspace Page Merge
+   Header/Footer Toggle, Default Editable Left/Right Margins, Backspace Merge
    Shared Namespace: window.EWE.pagination
    ========================================================================== */
 (function (global) {
@@ -255,10 +255,12 @@
       page.appendChild(guide);
     }
 
-    var showLeftMargin = !!ps.leftMarginEnabled;
-    if (showLeftMargin && (state.mode === 'mobile' || metrics.leftMm >= 8)) {
+    // Left & Right Margins — Always writable by default in Print Layout (transparent, same color as page)
+    var showLeftMargin = (state.mode === 'print' && metrics.leftMm >= 5) || !!(ps.leftMarginText && ps.leftMarginText.trim());
+    if (showLeftMargin) {
       var noteEl = global.document.createElement('div');
       noteEl.className = 'doc-left-margin-note';
+      noteEl.style.fontFamily = doc.defaultFont || "'Kalpurush', sans-serif";
       if (state.mode === 'print') {
         noteEl.style.width = Math.max(6, metrics.leftMm - 3) + 'mm';
         noteEl.style.top = metrics.topMm + 'mm';
@@ -268,16 +270,19 @@
       noteEl.innerText = ps.leftMarginText || '';
       attachAvroEditable(noteEl, function () {
         doc.pageSetup.leftMarginText = noteEl.innerText;
+        doc.pageSetup.leftMarginEnabled = !!noteEl.innerText.trim();
         syncLeftMarginNotes(pageNumber);
         EWE.doc.markDirty();
       });
       page.appendChild(noteEl);
     }
 
-    var showRightMargin = !!ps.rightMarginEnabled;
-    if (showRightMargin && (state.mode === 'mobile' || metrics.rightMm >= 8)) {
-      var rNoteEl = global.document.createElement('div');
+    var showRightMargin = (state.mode === 'print' && metrics.rightMm >= 5) || !!(ps.rightMarginText && ps.rightMarginText.trim());
+    var rNoteEl = null;
+    if (showRightMargin) {
+      rNoteEl = global.document.createElement('div');
       rNoteEl.className = 'doc-right-margin-note';
+      rNoteEl.style.fontFamily = doc.defaultFont || "'Kalpurush', sans-serif";
       if (state.mode === 'print') {
         rNoteEl.style.width = Math.max(6, metrics.rightMm - 3) + 'mm';
         rNoteEl.style.top = metrics.topMm + 'mm';
@@ -287,13 +292,12 @@
       rNoteEl.innerText = ps.rightMarginText || '';
       attachAvroEditable(rNoteEl, function () {
         doc.pageSetup.rightMarginText = rNoteEl.innerText;
+        doc.pageSetup.rightMarginEnabled = !!rNoteEl.innerText.trim();
         syncRightMarginNotes(pageNumber);
         EWE.doc.markDirty();
       });
       if (state.mode === 'print') {
         page.appendChild(rNoteEl);
-      } else {
-        page.dataset.hasMobileRightNote = '1';
       }
     }
 
@@ -401,7 +405,7 @@
     if (!bodyEl) return true;
     var txt = (bodyEl.innerText || bodyEl.textContent || '').replace(/[\u200B\u00a0\s]/g, '');
     if (txt.length > 0) return false;
-    if (bodyEl.querySelector('img, table, hr, svg')) return false;
+    if (bodyEl.querySelector('img, table, hr, svg, .ewe-insert-obj')) return false;
     return true;
   }
 
@@ -417,7 +421,7 @@
     var frag = preRange.cloneContents();
     var txt = (frag.textContent || '').replace(/[\u200B\u00a0\s]/g, '');
     if (txt.length > 0) return false;
-    if (frag.querySelector && frag.querySelector('img, table, hr, svg')) return false;
+    if (frag.querySelector && frag.querySelector('img, table, hr, svg, .ewe-insert-obj')) return false;
 
     var blocksBefore = frag.querySelectorAll ? frag.querySelectorAll('p, div, h1, h2, h3, li, br') : [];
     if (blocksBefore.length > 1) return false;
@@ -461,7 +465,6 @@
     var prevBody = bodies[idx - 1];
     var doc = EWE.doc.getCurrent();
 
-    // Remove trailing page-break or section-break marker on previous page if present
     while (prevBody.lastElementChild && prevBody.lastElementChild.classList &&
           (prevBody.lastElementChild.classList.contains('ewe-page-break-marker') ||
            prevBody.lastElementChild.classList.contains('ewe-section-break'))) {
@@ -470,7 +473,6 @@
 
     if (isBodyEmpty(bodyEl)) {
       var pageEl = bodyEl.closest('.doc-page');
-      // If current empty page had multiple empty blocks, remove only the first empty line first
       var emptyChildren = bodyEl.querySelectorAll('p, div, h1, h2, h3');
       if (emptyChildren.length > 1) {
         return false;
@@ -487,9 +489,7 @@
       return true;
     }
 
-    // Current page has content, and user pressed Backspace at its very start:
-    // Move caret to end of previous page and let reflow re-pack if there's space
-    if (prevBody.lastElementChild && /^(P|DIV|H[1-3])$/.test(prevBody.lastElementChild.tagName)) {
+    if (prevBody.lastElementChild && /^(P|DIV|H[1-3])$/.test(prevBody.lastElementChild.tagName) && !prevBody.lastElementChild.classList.contains('ewe-insert-obj')) {
       var lastTxt = (prevBody.lastElementChild.innerText || '').replace(/[\u200B\u00a0\s]/g, '');
       if (lastTxt === '' && !prevBody.lastElementChild.querySelector('img, table, hr, svg')) {
         prevBody.lastElementChild.remove();
@@ -619,12 +619,17 @@
     if (!bodies.length) {
       return EWE.doc.getCurrent().contentHtml || '<p><br></p>';
     }
-    var html = '';
+    var tmp = global.document.createElement('div');
     bodies.forEach(function (b) {
-      html += b.innerHTML;
+      tmp.innerHTML += b.innerHTML;
     });
-    html = html.replace(/<span[^>]*data-ewe-caret-pin="1"[^>]*><\/span>/gi, '');
-    return html || '<p><br></p>';
+    tmp.querySelectorAll('[data-ewe-caret-pin="1"], .ewe-obj-handle').forEach(function (el) {
+      el.remove();
+    });
+    tmp.querySelectorAll('.selected').forEach(function (el) {
+      el.classList.remove('selected');
+    });
+    return tmp.innerHTML || '<p><br></p>';
   }
 
   function insertCaretPinInDom() {
@@ -705,12 +710,7 @@
     if (preserveCaret) {
       hasPin = insertCaretPinInDom();
       if (hasPin) {
-        var bodies = global.document.querySelectorAll('#pagesContainer .doc-page-body');
-        if (bodies.length) {
-          var raw = '';
-          bodies.forEach(function (b) { raw += b.innerHTML; });
-          doc.contentHtml = raw;
-        }
+        doc.contentHtml = collectContentHtml();
       }
     }
 
@@ -854,45 +854,8 @@
     }
   }
 
-  function focusHeader() {
-    toggleHeader();
-  }
-
-  function focusFooter() {
-    toggleFooter();
-  }
-
-  function toggleAndFocusLeftMargin() {
-    var doc = EWE.doc.getCurrent();
-    var ps = doc.pageSetup;
-    ps.leftMarginEnabled = !ps.leftMarginEnabled;
-    if (ps.leftMarginEnabled && state.mode === 'print' && ps.margins.left < 15) {
-      ps.margins.left = 25.4;
-      EWE.ui.showToast('বাম মার্জিন 25.4mm করা হয়েছে যাতে লেখার জায়গা থাকে');
-    }
-    renderDocument(false);
-    if (ps.leftMarginEnabled) {
-      var note = global.document.querySelector('.doc-left-margin-note');
-      if (note) note.focus();
-    }
-    EWE.doc.markDirty('Left Margin Note');
-  }
-
-  function toggleAndFocusRightMargin() {
-    var doc = EWE.doc.getCurrent();
-    var ps = doc.pageSetup;
-    ps.rightMarginEnabled = !ps.rightMarginEnabled;
-    if (ps.rightMarginEnabled && state.mode === 'print' && ps.margins.right < 15) {
-      ps.margins.right = 25.4;
-      EWE.ui.showToast('ডান মার্জিন 25.4mm করা হয়েছে যাতে লেখার জায়গা থাকে');
-    }
-    renderDocument(false);
-    if (ps.rightMarginEnabled) {
-      var note = global.document.querySelector('.doc-right-margin-note');
-      if (note) note.focus();
-    }
-    EWE.doc.markDirty('Right Margin Note');
-  }
+  function focusHeader() { toggleHeader(); }
+  function focusFooter() { toggleFooter(); }
 
   function showMarginToast(side, mm) {
     var toast = global.document.getElementById('marginToast');
@@ -1247,8 +1210,6 @@
     toggleHeader: toggleHeader,
     toggleFooter: toggleFooter,
     focusHeaderFooterSlot: focusHeaderFooterSlot,
-    toggleAndFocusLeftMargin: toggleAndFocusLeftMargin,
-    toggleAndFocusRightMargin: toggleAndFocusRightMargin,
     setMode: setMode,
     getMode: function () { return state.mode; },
     setZoom: setZoom,
