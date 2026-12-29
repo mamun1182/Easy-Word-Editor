@@ -123,7 +123,7 @@
   }
 
   /* ========================================================================
-     Tier 1 & 2: Documents, Snapshots & Crash Recovery
+     Tier 1 & 2: Manual Save Documents, Snapshots & Crash Recovery
      ======================================================================== */
   function saveDocument(doc) {
     if (!doc || !doc.id) return Promise.reject(new Error('Invalid document'));
@@ -138,7 +138,7 @@
         pageSetup: doc.pageSetup
       }));
     } catch (e) {
-      // Ignore quota errors on localStorage mirror
+      // Ignore quota errors
     }
     return putOne('documents', doc);
   }
@@ -350,7 +350,7 @@
   }
 
   /* ========================================================================
-     Native Android Bridge & Browser Fallback Saving
+     Native Android Bridge (Documents/EASY WORD EDITOR/) & Web Fallback
      ======================================================================== */
   function isAndroidNative() {
     return !!(global.AndroidOffice && typeof global.AndroidOffice.saveToDownloads === 'function');
@@ -376,14 +376,17 @@
       return p.then(function (b64) {
         var raw = global.AndroidOffice.saveToDownloads(b64, fileName, mimeType, folder);
         try {
-          return JSON.parse(raw);
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.ok === false) {
+            return Promise.reject(new Error(parsed.error || 'Export failed'));
+          }
+          return parsed;
         } catch (e) {
-          return { ok: true, fileName: fileName, path: 'Downloads/EasyWordEditor/' + folder + '/' + fileName };
+          return { ok: true, fileName: fileName, path: 'Documents/EASY WORD EDITOR/' + folder + '/' + fileName };
         }
       });
     }
 
-    // Browser / Web fallback using FileSaver.js or anchor download
     if (typeof blobOrBase64 === 'string') {
       var arr = blobOrBase64.split(',');
       var bstr = atob(arr.length > 1 ? arr[1] : arr[0]);
@@ -402,7 +405,7 @@
       a.click();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
     }
-    return Promise.resolve({ ok: true, fileName: fileName, path: 'Downloads/' + fileName });
+    return Promise.resolve({ ok: true, fileName: fileName, path: 'Documents/EASY WORD EDITOR/' + folder + '/' + fileName });
   }
 
   EWE.storage = {
