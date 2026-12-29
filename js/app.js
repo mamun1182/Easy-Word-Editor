@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Main Application Controller (Manual Save Only)
+   EASY WORD EDITOR - Main Application Controller (Manual Save & Compact Home)
    Shared Namespace: window.EWE.app & window.EWE.ui
    ========================================================================== */
 (function (global) {
@@ -10,7 +10,8 @@
   var state = {
     settings: Object.assign({}, EWE.storage ? EWE.storage.DEFAULT_SETTINGS : {}),
     typingTimer: null,
-    focusLevel: 0
+    focusLevel: 0,
+    homeMoreOpen: false
   };
 
   function showToast(msg, duration) {
@@ -109,6 +110,17 @@
     if (exitBtn) exitBtn.hidden = state.focusLevel !== 2;
     if (focusBtn) focusBtn.classList.toggle('active', state.focusLevel === 2);
     if (colBtn) colBtn.textContent = state.focusLevel >= 1 ? '▾' : '▴';
+  }
+
+  function syncHomeMoreRow(activeTab) {
+    var row = global.document.getElementById('homeMoreRow');
+    var btn = global.document.getElementById('btnHomeMore');
+    var show = (activeTab === 'home') && state.homeMoreOpen;
+    if (row) row.hidden = !show;
+    if (btn) {
+      btn.classList.toggle('active', state.homeMoreOpen);
+      btn.textContent = state.homeMoreOpen ? '✕ কম' : '⋯ আরও';
+    }
   }
 
   function notifyTypingActivity() {
@@ -249,7 +261,6 @@
       stampGapMm: preset === 'stamp' ? 95 : 0,
       defaultFont: state.settings.defaultFont
     });
-    // Manual save only: do NOT auto-save blank document into storage
     openDocumentInEditor(doc, true);
   }
 
@@ -283,7 +294,6 @@
     if (r) r.disabled = !EWE.doc.canRedo();
   }
 
-  // Manual Save Only: typing only updates Unsaved badge and Undo/Redo state
   function onDocumentChanged() {
     setSaveBadge(false);
     updateUndoRedoButtons();
@@ -438,6 +448,11 @@
     byId('btnViewFocus').addEventListener('click', function () { setFocusLevel(2); });
     byId('focusExitBtn').addEventListener('click', function () { setFocusLevel(0); });
 
+    byId('btnHomeMore').addEventListener('click', function () {
+      state.homeMoreOpen = !state.homeMoreOpen;
+      syncHomeMoreRow('home');
+    });
+
     global.document.querySelectorAll('.ribbon-tab').forEach(function (tabBtn) {
       tabBtn.addEventListener('click', function () {
         if (state.focusLevel === 1) setFocusLevel(0);
@@ -448,10 +463,10 @@
         global.document.querySelectorAll('.ribbon-panel').forEach(function (p) {
           p.classList.toggle('active', p.id === 'tab-' + target);
         });
+        syncHomeMoreRow(target);
       });
     });
 
-    // Zoom works in BOTH Mobile (Google Docs) View & Print View
     byId('btnZoomIn').addEventListener('click', function () {
       EWE.pagination.setZoom(EWE.pagination.getZoom() + 15);
     });
