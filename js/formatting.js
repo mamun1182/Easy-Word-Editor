@@ -1,5 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Home Tab Formatting, Bulletproof Selection & Caret Exit
+   EASY WORD EDITOR - Home Tab Formatting, Bulletproof Selection, Caret Exit
+   & Upgraded MS-Word Style WordArt Studio
    Shared Namespace: window.EWE.formatting
    ========================================================================== */
 (function (global) {
@@ -368,28 +369,52 @@
 
   function openWordArtModal() {
     EWE.doc.saveSelection();
-    var selText = (global.getSelection && global.getSelection().toString()) || 'EASY WORD ART';
+    var selText = (global.getSelection && global.getSelection().toString()) || 'বাংলা স্টাইলিশ লেখা';
+    var presets = [
+      ['wordart-gradient', 'Gradient'],
+      ['wordart-gold', 'Gold 3D'],
+      ['wordart-fire', 'Fire'],
+      ['wordart-rainbow', 'Rainbow'],
+      ['wordart-3d', 'Blue 3D'],
+      ['wordart-neon', 'Neon Glow'],
+      ['wordart-outline', 'Outline'],
+      ['wordart-emboss', 'Emboss'],
+      ['wordart-banner', 'Banner'],
+      ['wordart-ribbon', 'Ribbon']
+    ];
+    var presetBtns = presets.map(function (p, i) {
+      return '<button type="button" class="btn btn-sm wa-preset' + (i === 0 ? ' btn-primary' : '') + '" data-cls="' + p[0] + '">' + p[1] + '</button>';
+    }).join('');
+
     EWE.ui.openModal({
-      title: '✨ WordArt / Text Design Studio',
+      title: '✨ WordArt / স্টাইলিশ লেখা স্টুডিও',
       html:
+        '<div id="waPreviewBox" style="background:#ffffff;border-radius:8px;padding:12px;text-align:center;min-height:56px;display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
+          '<span id="waPreviewSpan" class="wordart-gradient" style="font-size:24pt;">' + selText.replace(/</g, '&lt;') + '</span>' +
+        '</div>' +
         '<div class="field-group">' +
           '<label class="field-label">টেক্সট লিখুন</label>' +
           '<input id="waText" class="form-input" type="text" value="' + selText.replace(/"/g, '&quot;') + '" />' +
         '</div>' +
+        '<div class="field-group">' +
+          '<label class="field-label">ডিজাইন স্টাইল বেছে নিন</label>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + presetBtns + '</div>' +
+        '</div>' +
         '<div class="modal-grid-2">' +
           '<div class="field-group">' +
-            '<label class="field-label">ডিজাইন স্টাইল</label>' +
-            '<select id="waStyle" class="form-select">' +
-              '<option value="wordart-gradient">Gradient Text</option>' +
-              '<option value="wordart-outline">Outline / Hollow</option>' +
-              '<option value="wordart-3d">3D Shadow</option>' +
-              '<option value="wordart-glow">Glow Text</option>' +
-              '<option value="wordart-banner">Banner Title</option>' +
+            '<label class="field-label">স্টাইলিশ ফন্ট</label>' +
+            '<select id="waFont" class="form-select">' +
+              '<option value="\'Kalpurush\', sans-serif">Kalpurush</option>' +
+              '<option value="\'Tiro Bangla\', serif">Tiro Bangla</option>' +
+              '<option value="\'Hind Siliguri\', sans-serif">Hind Siliguri</option>' +
+              '<option value="\'Nikosh\', serif">Nikosh</option>' +
+              '<option value="\'Courgette\', cursive">Courgette (Cursive)</option>' +
+              '<option value="\'Merriweather\', serif">Merriweather</option>' +
             '</select>' +
           '</div>' +
           '<div class="field-group">' +
             '<label class="field-label">সাইজ (pt)</label>' +
-            '<input id="waSize" class="form-input" type="number" min="14" max="72" value="28" />' +
+            '<input id="waSize" class="form-input" type="number" min="14" max="72" value="26" />' +
           '</div>' +
         '</div>',
       buttons: [
@@ -398,15 +423,42 @@
           className: 'btn btn-primary',
           onClick: function () {
             var txt = global.document.getElementById('waText').value.trim();
-            var cls = global.document.getElementById('waStyle').value;
-            var sz = global.document.getElementById('waSize').value || 28;
+            var cls = global.document.getElementById('waPreviewSpan').className || 'wordart-gradient';
+            var font = global.document.getElementById('waFont').value;
+            var sz = global.document.getElementById('waSize').value || 26;
             if (!txt) return;
             EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret('<span class="' + cls + '" style="font-size:' + sz + 'pt;">' + txt.replace(/</g, '&lt;') + '</span>&nbsp;');
+            EWE.doc.insertHtmlAtCaret('<span class="' + cls + '" style="font-size:' + sz + 'pt;font-family:' + font + ';">' + txt.replace(/</g, '&lt;') + '</span>&nbsp;');
           }
         },
         { label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }
-      ]
+      ],
+      onMount: function (body) {
+        var curCls = 'wordart-gradient';
+        var prev = body.querySelector('#waPreviewSpan');
+        var txtInp = body.querySelector('#waText');
+        var fInp = body.querySelector('#waFont');
+        var sInp = body.querySelector('#waSize');
+        var syncPrev = function () {
+          prev.className = curCls;
+          prev.textContent = txtInp.value || 'WordArt';
+          prev.style.fontFamily = fInp.value;
+          prev.style.fontSize = Math.min(34, Number(sInp.value) || 26) + 'pt';
+        };
+        [txtInp, fInp, sInp].forEach(function (el) {
+          el.addEventListener('input', syncPrev);
+          el.addEventListener('change', syncPrev);
+        });
+        body.querySelectorAll('.wa-preset').forEach(function (b) {
+          b.addEventListener('click', function () {
+            curCls = b.dataset.cls;
+            body.querySelectorAll('.wa-preset').forEach(function (x) {
+              x.classList.toggle('btn-primary', x === b);
+            });
+            syncPrev();
+          });
+        });
+      }
     });
   }
 
@@ -797,6 +849,9 @@
     });
     byId('btnMultiColor').addEventListener('click', applyMultiColor);
     byId('btnOpenWordArt').addEventListener('click', openWordArtModal);
+    if (byId('btnInsertWordArt')) {
+      byId('btnInsertWordArt').addEventListener('click', openWordArtModal);
+    }
     byId('btnFormatPainter').addEventListener('click', toggleFormatPainter);
     byId('btnChangeCase').addEventListener('click', changeSelectionCase);
     byId('btnClearFormat').addEventListener('click', clearAllFormatting);
