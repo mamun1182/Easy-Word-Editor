@@ -221,63 +221,122 @@ jobs:
           })();
           NODE_FONTS
 
-      - name: Generate Custom App Icon (512x512 + Android Mipmaps)
+      - name: Generate Unique Custom App Logo (512x512 + Android Mipmaps)
         run: |
           python3 - << 'PY_ICON'
-          import os
+          import os, math
           from PIL import Image, ImageDraw
 
           os.makedirs("www/assets", exist_ok=True)
           os.makedirs("/tmp/icons", exist_ok=True)
 
+          RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
+
+          def rot_pt(cx, cy, dx, dy, deg):
+              rad = math.radians(deg)
+              c, s = math.cos(rad), math.sin(rad)
+              return (cx + dx * c - dy * s, cy + dx * s + dy * c)
+
           def make_icon(size):
-              img = Image.new("RGBA", (size, size), (18, 19, 22, 255))
-              draw = ImageDraw.Draw(img)
+              S = max(256, size * 4)
+              img = Image.new("RGBA", (S, S), (10, 15, 30, 255))
+              draw = ImageDraw.Draw(img, "RGBA")
 
-              pad = int(size * 0.08)
-              radius = int(size * 0.22)
+              # ১. প্রিমিয়াম মিডনাইট-নীল ও টিল গ্রেডিয়েন্ট ব্যাকগ্রাউন্ড
+              for y in range(S):
+                  t = y / max(1, S - 1)
+                  r = int(10 + (18 - 10) * t)
+                  g = int(18 + (36 - 18) * t)
+                  b = int(38 + (66 - 38) * t)
+                  draw.line([(0, y), (S, y)], fill=(r, g, b, 255))
+
+              # পেছনে নরম সাফায়ার-সায়ান হ্যালো গ্লো
+              draw.ellipse([int(S * 0.12), int(S * 0.12), int(S * 0.88), int(S * 0.88)], fill=(14, 165, 233, 30))
+              draw.ellipse([int(S * 0.20), int(S * 0.20), int(S * 0.80), int(S * 0.80)], fill=(59, 130, 246, 28))
+
+              # ২. পেছনের নীল ব্যাক-কার্ড (৩ডি লেয়ারিং)
+              rad = int(S * 0.05)
               draw.rounded_rectangle(
-                  [pad, pad, size - pad, size - pad],
-                  radius=radius,
-                  fill=(28, 30, 36, 255),
-                  outline=(74, 144, 226, 255),
-                  width=max(2, int(size * 0.025))
+                  [int(S * 0.27), int(S * 0.22), int(S * 0.78), int(S * 0.80)],
+                  radius=rad,
+                  fill=(37, 99, 235, 230)
               )
 
-              doc_l = int(size * 0.24)
-              doc_t = int(size * 0.19)
-              doc_r = int(size * 0.76)
-              doc_b = int(size * 0.81)
-              draw.rounded_rectangle(
-                  [doc_l, doc_t, doc_r, doc_b],
-                  radius=max(4, int(size * 0.06)),
-                  fill=(248, 250, 252, 255)
-              )
+              # ৩. সামনের মুক্তাসাদা কাগজ (Folded Corner Sheet)
+              dl, dt = int(S * 0.21), int(S * 0.19)
+              dr, db = int(S * 0.71), int(S * 0.77)
+              fold = int(S * 0.11)
+              sh = int(S * 0.022)
+              draw.rounded_rectangle([dl + sh, dt + sh, dr + sh, db + sh], radius=rad, fill=(0, 0, 0, 100))
 
-              draw.rectangle(
-                  [doc_l, doc_t, doc_r, int(doc_t + (doc_b - doc_t) * 0.22)],
-                  fill=(37, 99, 235, 255)
-              )
+              pts = [
+                  (dl + rad, dt),
+                  (dr - fold, dt),
+                  (dr, dt + fold),
+                  (dr, db - rad),
+                  (dr - rad, db),
+                  (dl + rad, db),
+                  (dl, db - rad),
+                  (dl, dt + rad)
+              ]
+              draw.polygon(pts, fill=(248, 250, 252, 255))
+              draw.ellipse([dl, dt, dl + rad * 2, dt + rad * 2], fill=(248, 250, 252, 255))
+              draw.ellipse([dl, db - rad * 2, dl + rad * 2, db], fill=(248, 250, 252, 255))
+              draw.ellipse([dr - rad * 2, db - rad * 2, dr, db], fill=(248, 250, 252, 255))
+              draw.polygon([(dr - fold, dt), (dr, dt + fold), (dr - fold, dt + fold)], fill=(125, 211, 252, 255))
 
-              line_x1 = int(size * 0.31)
-              line_x2 = int(size * 0.69)
-              lh = max(2, int(size * 0.032))
-              for idx, y_frac in enumerate([0.42, 0.52, 0.62, 0.71]):
-                  y = int(size * y_frac)
-                  end_x = line_x2 if idx != 3 else int(size * 0.56)
-                  draw.rounded_rectangle([line_x1, y, end_x, y + lh], radius=max(1, lh // 2), fill=(51, 65, 85, 255))
+              # ৪. কাগজের ভেতরে আধুনিক 'W' / কলমের দাগ + নীল লাইন
+              wx = S * 0.28
+              wy = S * 0.28
+              ww = S * 0.26
+              wh = S * 0.16
+              stroke = max(3, int(S * 0.032))
+              w_pts = [
+                  (wx, wy),
+                  (wx + ww * 0.25, wy + wh),
+                  (wx + ww * 0.50, wy + wh * 0.36),
+                  (wx + ww * 0.75, wy + wh),
+                  (wx + ww, wy)
+              ]
+              draw.line(w_pts, fill=(29, 78, 216, 255), width=stroke, joint="curve")
 
-              cx, cy = int(size * 0.72), int(size * 0.72)
-              r = max(6, int(size * 0.13))
-              draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(245, 158, 11, 255), outline=(18, 19, 22, 255), width=max(1, int(size * 0.018)))
-              draw.polygon([
-                  (cx - int(r * 0.35), cy + int(r * 0.35)),
-                  (cx + int(r * 0.38), cy - int(r * 0.38)),
-                  (cx + int(r * 0.12), cy - int(r * 0.45)),
-                  (cx - int(r * 0.45), cy + int(r * 0.12))
-              ], fill=(18, 19, 22, 255))
+              # পরিষ্কার টেক্সট লাইন
+              lh = max(2, int(S * 0.025))
+              for idx, frac in enumerate([0.52, 0.59, 0.66]):
+                  end_x = int(S * 0.62) if idx < 2 else int(S * 0.48)
+                  draw.rounded_rectangle([int(S * 0.28), int(S * frac), end_x, int(S * frac) + lh], radius=lh // 2, fill=(100, 116, 139, 255))
 
-              return img
+              # ৫. নিচের ডান কোনায় চকচকে সোনালি ফাউন্টেন পেন নিব
+              cx, cy = S * 0.69, S * 0.67
+              ang = -45
+              p_tip = rot_pt(cx, cy, 0, -S * 0.19, ang)
+              p_lsh = rot_pt(cx, cy, -S * 0.08, -S * 0.02, ang)
+              p_rsh = rot_pt(cx, cy, S * 0.08, -S * 0.02, ang)
+              p_lb = rot_pt(cx, cy, -S * 0.045, S * 0.08, ang)
+              p_rb = rot_pt(cx, cy, S * 0.045, S * 0.08, ang)
+              p_cb = rot_pt(cx, cy, 0, S * 0.08, ang)
+
+              draw.polygon([p_tip, p_lsh, p_lb, p_cb], fill=(253, 224, 71, 255))
+              draw.polygon([p_tip, p_cb, p_rb, p_rsh], fill=(217, 119, 6, 255))
+
+              p_hole = rot_pt(cx, cy, 0, -S * 0.035, ang)
+              draw.line([p_tip, p_hole], fill=(15, 23, 42, 255), width=max(2, int(S * 0.008)))
+              hr = S * 0.016
+              draw.ellipse([p_hole[0] - hr, p_hole[1] - hr, p_hole[0] + hr, p_hole[1] + hr], fill=(15, 23, 42, 255))
+
+              c1 = rot_pt(cx, cy, -S * 0.055, S * 0.08, ang)
+              c2 = rot_pt(cx, cy, S * 0.055, S * 0.08, ang)
+              c3 = rot_pt(cx, cy, S * 0.055, S * 0.125, ang)
+              c4 = rot_pt(cx, cy, -S * 0.055, S * 0.125, ang)
+              draw.polygon([c1, c2, c3, c4], fill=(226, 232, 240, 255))
+
+              h1 = rot_pt(cx, cy, -S * 0.048, S * 0.125, ang)
+              h2 = rot_pt(cx, cy, S * 0.048, S * 0.125, ang)
+              h3 = rot_pt(cx, cy, S * 0.042, S * 0.24, ang)
+              h4 = rot_pt(cx, cy, -S * 0.042, S * 0.24, ang)
+              draw.polygon([h1, h2, h3, h4], fill=(15, 23, 42, 255))
+
+              return img.resize((size, size), RESAMPLE)
 
           make_icon(512).save("www/assets/icon-512.png")
 
@@ -295,7 +354,7 @@ jobs:
               im.save(os.path.join(out_dir, "ic_launcher.png"))
               im.save(os.path.join(out_dir, "ic_launcher_round.png"))
               im.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
-          print("Icons generated successfully.")
+          print("New unique app icons generated successfully.")
           PY_ICON
 
       - name: Install Capacitor & Initialize Android Project
@@ -357,7 +416,7 @@ jobs:
           console.log('Updated file_paths.xml and AndroidManifest.xml');
           NODE_ANDROID_CFG
 
-      - name: Inject Native Java Bridge (MainActivity.java -> window.AndroidOffice)
+      - name: Inject Native Java Bridge (Saves to Documents/EASY WORD EDITOR/)
         run: |
           node - << 'NODE_JAVA'
           const fs = require('fs');
@@ -411,6 +470,8 @@ jobs:
           import java.util.ArrayList;
 
           public class MainActivity extends BridgeActivity {
+
+              private static final String APP_FOLDER_NAME = "EASY WORD EDITOR";
 
               private final ActivityResultLauncher<Intent> voiceLauncher =
                   registerForActivityResult(
@@ -484,30 +545,37 @@ jobs:
               }
 
               private File getLegacyFolder(String safeSub) {
-                  File base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                  File folder = new File(new File(base, "EasyWordEditor"), safeSub);
+                  File base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+                  File folder = new File(new File(base, APP_FOLDER_NAME), safeSub);
                   if (!folder.exists()) {
                       folder.mkdirs();
                   }
                   return folder;
               }
 
+              private Uri getMediaCollectionUri() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      return MediaStore.Files.getContentUri("external");
+                  }
+                  return null;
+              }
+
               private Uri findMediaStoreUri(String safeSub, String safeName) {
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
                   ContentResolver resolver = getContentResolver();
-                  String relPath = Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + safeSub + "/";
-                  String selection = MediaStore.Downloads.DISPLAY_NAME + "=? AND "
-                      + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?";
+                  String relPath = Environment.DIRECTORY_DOCUMENTS + "/" + APP_FOLDER_NAME + "/" + safeSub + "/";
+                  String selection = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                      + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
                   String[] args = new String[]{safeName, relPath + "%"};
                   try (Cursor cursor = resolver.query(
-                          MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                          new String[]{MediaStore.Downloads._ID},
+                          getMediaCollectionUri(),
+                          new String[]{MediaStore.MediaColumns._ID},
                           selection,
                           args,
-                          MediaStore.Downloads.DATE_MODIFIED + " DESC")) {
+                          MediaStore.MediaColumns.DATE_MODIFIED + " DESC")) {
                       if (cursor != null && cursor.moveToFirst()) {
                           long id = cursor.getLong(0);
-                          return ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id);
+                          return ContentUris.withAppendedId(getMediaCollectionUri(), id);
                       }
                   } catch (Exception ignored) {
                   }
@@ -569,16 +637,33 @@ jobs:
                               ContentResolver resolver = getContentResolver();
                               Uri existing = findMediaStoreUri(safeSub, safeName);
                               if (existing != null) {
-                                  resolver.delete(existing, null, null);
+                                  try { resolver.delete(existing, null, null); } catch (Exception ignored) {}
                               }
+                              String docRelPath = Environment.DIRECTORY_DOCUMENTS + "/" + APP_FOLDER_NAME + "/" + safeSub;
                               ContentValues values = new ContentValues();
-                              values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                              values.put(MediaStore.Downloads.MIME_TYPE, finalMime);
-                              values.put(MediaStore.Downloads.RELATIVE_PATH,
-                                  Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + safeSub);
-                              values.put(MediaStore.Downloads.IS_PENDING, 1);
+                              values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                              values.put(MediaStore.MediaColumns.MIME_TYPE, finalMime);
+                              values.put(MediaStore.MediaColumns.RELATIVE_PATH, docRelPath);
+                              values.put(MediaStore.MediaColumns.IS_PENDING, 1);
 
-                              Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                              Uri uri = null;
+                              String savedPath = "Documents/" + APP_FOLDER_NAME + "/" + safeSub + "/" + safeName;
+                              try {
+                                  uri = resolver.insert(getMediaCollectionUri(), values);
+                              } catch (IllegalArgumentException imgEx) {
+                                  // Strict Android 11+ ROM fallback if image/* mime is restricted in Documents/
+                                  if (finalMime.startsWith("image/")) {
+                                      ContentValues dlVals = new ContentValues();
+                                      dlVals.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                                      dlVals.put(MediaStore.MediaColumns.MIME_TYPE, finalMime);
+                                      dlVals.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + APP_FOLDER_NAME);
+                                      dlVals.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                                      uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, dlVals);
+                                      savedPath = "Pictures/" + APP_FOLDER_NAME + "/" + safeName;
+                                  } else {
+                                      throw imgEx;
+                                  }
+                              }
                               if (uri == null) {
                                   throw new RuntimeException("MediaStore insert failed");
                               }
@@ -587,14 +672,14 @@ jobs:
                                   os.write(bytes);
                                   os.flush();
                               }
-                              values.clear();
-                              values.put(MediaStore.Downloads.IS_PENDING, 0);
-                              resolver.update(uri, values, null, null);
+                              ContentValues doneVals = new ContentValues();
+                              doneVals.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                              resolver.update(uri, doneVals, null, null);
 
                               res.put("ok", true);
                               res.put("fileName", safeName);
                               res.put("subFolder", safeSub);
-                              res.put("path", "Downloads/EasyWordEditor/" + safeSub + "/" + safeName);
+                              res.put("path", savedPath);
                               res.put("uri", uri.toString());
                           } else {
                               ensureLegacyStoragePermission();
@@ -626,18 +711,18 @@ jobs:
                           String safeSub = sanitizeSubFolder(subFolder);
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                               ContentResolver resolver = getContentResolver();
-                              String relPath = Environment.DIRECTORY_DOWNLOADS + "/EasyWordEditor/" + safeSub + "/";
+                              String relPath = Environment.DIRECTORY_DOCUMENTS + "/" + APP_FOLDER_NAME + "/" + safeSub + "/";
                               try (Cursor cursor = resolver.query(
-                                      MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                                      getMediaCollectionUri(),
                                       new String[]{
-                                          MediaStore.Downloads.DISPLAY_NAME,
-                                          MediaStore.Downloads.SIZE,
-                                          MediaStore.Downloads.DATE_MODIFIED,
-                                          MediaStore.Downloads.MIME_TYPE
+                                          MediaStore.MediaColumns.DISPLAY_NAME,
+                                          MediaStore.MediaColumns.SIZE,
+                                          MediaStore.MediaColumns.DATE_MODIFIED,
+                                          MediaStore.MediaColumns.MIME_TYPE
                                       },
-                                      MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                                      MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
                                       new String[]{relPath + "%"},
-                                      MediaStore.Downloads.DATE_MODIFIED + " DESC")) {
+                                      MediaStore.MediaColumns.DATE_MODIFIED + " DESC")) {
                                   if (cursor != null) {
                                       while (cursor.moveToNext()) {
                                           JSONObject item = new JSONObject();
