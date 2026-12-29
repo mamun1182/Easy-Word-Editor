@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Multi-Page PDF, HD ~300 DPI PNG/JPG, TXT/HTML & Print
-   Preserves Page Color & Clean Headers/Footers/Left Margin Notes
+   Preserves Page Color & Clean 3-Slot Headers/Footers/Left Margin Notes
    Shared Namespace: window.EWE.pdf
    ========================================================================== */
 (function (global) {
@@ -32,7 +32,7 @@
     clone.querySelectorAll('.doc-header-zone, .doc-footer-zone').forEach(function (el) {
       el.style.border = 'none';
     });
-    clone.querySelectorAll('.doc-header-text, .doc-footer-text, .doc-left-margin-note').forEach(function (el) {
+    clone.querySelectorAll('.doc-hf-slot, .doc-header-text, .doc-footer-text, .doc-left-margin-note').forEach(function (el) {
       if (!el.textContent.trim()) {
         el.style.visibility = 'hidden';
       }
@@ -117,7 +117,7 @@
       return EWE.storage.saveExportFile(blob, fname, 'application/pdf', 'PDF');
     }).then(function (res) {
       if (prep.prevMode !== 'print') EWE.pagination.setMode(prep.prevMode);
-      EWE.ui.showToast('PDF সেভ হয়েছে: ' + (res.path || 'PDF'));
+      EWE.ui.showToast('PDF সেভ হয়েছে: ' + (res.path || 'Documents/EASY WORD EDITOR/PDF'));
     }).catch(function (err) {
       if (prep.prevMode !== 'print') EWE.pagination.setMode(prep.prevMode);
       EWE.ui.showToast('PDF Export ত্রুটি: ' + (err && err.message ? err.message : 'Error'));
@@ -153,7 +153,7 @@
 
     chain.then(function () {
       if (prep.prevMode !== 'print') EWE.pagination.setMode(prep.prevMode);
-      EWE.ui.showToast('HD ইমেজ সেভ হয়েছে: Downloads/EasyWordEditor/Images');
+      EWE.ui.showToast('HD ইমেজ সেভ হয়েছে: Documents/EASY WORD EDITOR/Images');
     }).catch(function (err) {
       if (prep.prevMode !== 'print') EWE.pagination.setMode(prep.prevMode);
       EWE.ui.showToast('Image Export ব্যর্থ: ' + (err && err.message ? err.message : 'Error'));
@@ -169,7 +169,7 @@
     var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.txt';
     EWE.storage.saveExportFile(blob, fname, 'text/plain', 'Other').then(function () {
-      EWE.ui.showToast('TXT সেভ হয়েছে');
+      EWE.ui.showToast('TXT সেভ হয়েছে: Documents/EASY WORD EDITOR/Other');
     });
   }
 
@@ -185,7 +185,7 @@
     var blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.html';
     EWE.storage.saveExportFile(blob, fname, 'text/html', 'Other').then(function () {
-      EWE.ui.showToast('HTML সেভ হয়েছে');
+      EWE.ui.showToast('HTML সেভ হয়েছে: Documents/EASY WORD EDITOR/Other');
     });
   }
 
@@ -196,7 +196,7 @@
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.json';
     EWE.storage.saveExportFile(blob, fname, 'application/json', 'Backups').then(function () {
-      EWE.ui.showToast('JSON ব্যাকআপ সেভ হয়েছে');
+      EWE.ui.showToast('JSON ব্যাকআপ সেভ হয়েছে: Documents/EASY WORD EDITOR/Backups');
     });
   }
 
