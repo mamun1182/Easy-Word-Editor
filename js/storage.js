@@ -15,6 +15,7 @@
     theme: 'graphite',
     defaultIme: 'system', // 'system' | 'avro'
     avroDigits: true,
+    hideGoogleSelBar: false,
     autoHideGuides: true,
     autoFocusTyping: false,
     defaultFont: "'Kalpurush', 'Noto Sans Bengali', sans-serif",
@@ -122,9 +123,6 @@
     });
   }
 
-  /* ========================================================================
-     Tier 1 & 2: Manual Save Documents, Snapshots & Crash Recovery
-     ======================================================================== */
   function saveDocument(doc) {
     if (!doc || !doc.id) return Promise.reject(new Error('Invalid document'));
     doc.updatedAt = Date.now();
@@ -137,9 +135,7 @@
         contentHtml: doc.contentHtml,
         pageSetup: doc.pageSetup
       }));
-    } catch (e) {
-      // Ignore quota errors
-    }
+    } catch (e) {}
     return putOne('documents', doc);
   }
 
@@ -195,14 +191,9 @@
   function clearCrashDraft() {
     try {
       global.localStorage.removeItem('ewe_crash_draft');
-    } catch (e) {
-      // Ignore
-    }
+    } catch (e) {}
   }
 
-  /* ========================================================================
-     Custom Folders & Templates
-     ======================================================================== */
   function listFolders() {
     return getAll('folders').then(function (items) {
       var names = ['Drafts'];
@@ -232,9 +223,6 @@
     return deleteOne('templates', id);
   }
 
-  /* ========================================================================
-     Settings & KV
-     ======================================================================== */
   function loadSettings() {
     return getOne('kv', 'settings').then(function (row) {
       var saved = row && row.value ? row.value : {};
@@ -253,17 +241,12 @@
     var merged = Object.assign({}, DEFAULT_SETTINGS, settings || {});
     try {
       global.localStorage.setItem('ewe_settings', JSON.stringify(merged));
-    } catch (e) {
-      // Ignore
-    }
+    } catch (e) {}
     return putOne('kv', { key: 'settings', value: merged }).then(function () {
       return merged;
     });
   }
 
-  /* ========================================================================
-     Custom User Fonts (.ttf / .otf / .woff2)
-     ======================================================================== */
   function registerFontInDom(name, dataUrl) {
     if (!global.FontFace) return Promise.resolve();
     try {
@@ -301,9 +284,6 @@
     });
   }
 
-  /* ========================================================================
-     Tier 3: Full JSON Backup & Restore
-     ======================================================================== */
   function exportFullBackup() {
     return Promise.all([
       listDocuments(),
@@ -349,9 +329,6 @@
     });
   }
 
-  /* ========================================================================
-     Native Android Bridge (Documents/EASY WORD EDITOR/) & Web Fallback
-     ======================================================================== */
   function isAndroidNative() {
     return !!(global.AndroidOffice && typeof global.AndroidOffice.saveToDownloads === 'function');
   }
