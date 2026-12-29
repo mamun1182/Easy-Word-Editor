@@ -1,5 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Main Application Controller (Manual Save & Compact Home)
+   EASY WORD EDITOR - Main Application Controller
+   (Save Format Modal, Google Selection Bar Toggle, Manual Save & Compact Home)
    Shared Namespace: window.EWE.app & window.EWE.ui
    ========================================================================== */
 (function (global) {
@@ -98,6 +99,39 @@
     });
   }
 
+  function applyGoogleSelectionBarSetting(hide) {
+    state.settings.hideGoogleSelBar = !!hide;
+    var chk = global.document.getElementById('setHideGoogleSelBar');
+    if (chk) chk.checked = !!hide;
+    var sqBtn = global.document.getElementById('sqToggleGoogleBar');
+    if (sqBtn) {
+      sqBtn.classList.toggle('active', !!hide);
+      sqBtn.textContent = hide ? '✓ বার বন্ধ' : '✕ বার';
+    }
+    if (global.AndroidOffice && typeof global.AndroidOffice.setHideSelectionBar === 'function') {
+      global.AndroidOffice.setHideSelectionBar(!!hide);
+    }
+  }
+
+  function toggleGoogleSelectionBar() {
+    var next = !state.settings.hideGoogleSelBar;
+    applyGoogleSelectionBarSetting(next);
+    EWE.storage.saveSettings(state.settings);
+    if (next) {
+      if (global.AndroidOffice && typeof global.AndroidOffice.closeSelectionBarNow === 'function') {
+        global.AndroidOffice.closeSelectionBarNow();
+      }
+      setTimeout(function () {
+        if (EWE.doc && typeof EWE.doc.restoreSelection === 'function') {
+          EWE.doc.restoreSelection();
+        }
+      }, 60);
+      showToast('গুগলের কপি/কাট বার বন্ধ করা হয়েছে');
+    } else {
+      showToast('গুগলের কপি/কাট বার আবার চালু করা হয়েছে');
+    }
+  }
+
   function setFocusLevel(level) {
     state.focusLevel = Math.max(0, Math.min(2, Number(level) || 0));
     global.document.body.setAttribute('data-focus', String(state.focusLevel));
@@ -119,7 +153,7 @@
     if (row) row.hidden = !show;
     if (btn) {
       btn.classList.toggle('active', state.homeMoreOpen);
-      btn.textContent = state.homeMoreOpen ? '✕ কম' : '⋯ আরও';
+      btn.textContent = state.homeMoreOpen ? '✕' : '⋯';
     }
   }
 
@@ -143,7 +177,7 @@
     var btn = global.document.getElementById('btnToggleAvro');
     var st = global.document.getElementById('statusImeMode');
     if (btn) {
-      btn.textContent = enabled ? 'অভ্র: ON' : 'অভ্র: OFF';
+      btn.textContent = enabled ? 'অভ্র:ON' : 'অভ্র';
       btn.classList.toggle('active', !!enabled);
     }
     if (st) st.textContent = enabled ? 'IME: Built-in অভ্র' : 'IME: System Keyboard';
@@ -309,6 +343,63 @@
     });
   }
 
+  function openSaveFormatModal() {
+    var doc = EWE.doc.getCurrent();
+    var curTitle = (global.document.getElementById('docTitleInput').value || doc.title || 'Untitled Document').trim();
+
+    openModal({
+      title: '💾 সেভ ও এক্সপোর্ট (ফরম্যাট বেছে নিন)',
+      html:
+        '<div class="field-group">' +
+          '<label class="field-label">ফাইলের নাম</label>' +
+          '<input id="saveModalDocTitle" class="form-input" type="text" value="' + curTitle.replace(/"/g, '&quot;') + '" />' +
+        '</div>' +
+        '<p class="muted-note">এক্সপোর্ট ফাইলসমূহ ফোনের Documents/EASY WORD EDITOR ফোল্ডারে সেভ হবে:</p>' +
+        '<div style="display:flex;flex-direction:column;gap:7px;">' +
+          '<button type="button" class="btn btn-primary sv-fmt" data-fmt="draft" style="justify-content:flex-start;">📝 অ্যাপে সেভ করুন (Draft — পরে এডিটের জন্য)</button>' +
+          '<button type="button" class="btn sv-fmt" data-fmt="docx" style="justify-content:flex-start;">📘 MS Word ফাইল (.DOCX)</button>' +
+          '<button type="button" class="btn sv-fmt" data-fmt="pdf" style="justify-content:flex-start;">📕 PDF ফাইল (.PDF)</button>' +
+          '<div class="modal-grid-2">' +
+            '<button type="button" class="btn sv-fmt" data-fmt="png">🖼️ HD PNG ছবি</button>' +
+            '<button type="button" class="btn sv-fmt" data-fmt="jpg">🖼️ HD JPG ছবি</button>' +
+            '<button type="button" class="btn sv-fmt" data-fmt="txt">📃 Text (.TXT)</button>' +
+            '<button type="button" class="btn sv-fmt" data-fmt="html">🌐 Web (.HTML)</button>' +
+          '</div>' +
+        '</div>',
+      buttons: [{ label: 'Cancel', className: 'btn', onClick: closeModal }],
+      onMount: function (body) {
+        var applyName = function () {
+          var t = body.querySelector('#saveModalDocTitle').value.trim() || 'Untitled Document';
+          doc.title = t;
+          var topInp = global.document.getElementById('docTitleInput');
+          if (topInp) topInp.value = t;
+        };
+        body.querySelectorAll('.sv-fmt').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var fmt = b.dataset.fmt;
+            applyName();
+            closeModal();
+            if (fmt === 'draft') {
+              saveNow();
+            } else if (fmt === 'docx' && EWE.docx) {
+              saveNow().then(function () { EWE.docx.exportDocx(); });
+            } else if (fmt === 'pdf' && EWE.pdf) {
+              saveNow().then(function () { EWE.pdf.exportMultiPagePdf(); });
+            } else if (fmt === 'png' && EWE.pdf) {
+              saveNow().then(function () { EWE.pdf.exportHdImages('png'); });
+            } else if (fmt === 'jpg' && EWE.pdf) {
+              saveNow().then(function () { EWE.pdf.exportHdImages('jpg'); });
+            } else if (fmt === 'txt' && EWE.pdf) {
+              EWE.pdf.exportPlainText();
+            } else if (fmt === 'html' && EWE.pdf) {
+              EWE.pdf.exportStandaloneHtml();
+            }
+          });
+        });
+      }
+    });
+  }
+
   function handleBackHome() {
     if (!EWE.doc.isDirty()) {
       switchView('dashboard');
@@ -410,7 +501,7 @@
     });
 
     byId('btnBackHome').addEventListener('click', handleBackHome);
-    byId('btnTopSave').addEventListener('click', function () { saveNow(); });
+    byId('btnTopSave').addEventListener('click', openSaveFormatModal);
     byId('docTitleInput').addEventListener('input', function (e) {
       var doc = EWE.doc.getCurrent();
       doc.title = e.target.value || 'Untitled Document';
@@ -500,7 +591,7 @@
     });
 
     byId('btnFileNew').addEventListener('click', openNewDocumentPicker);
-    byId('btnFileSave').addEventListener('click', function () { saveNow(); });
+    byId('btnFileSave').addEventListener('click', openSaveFormatModal);
     byId('btnSaveAsTemplate').addEventListener('click', function () {
       if (EWE.court) EWE.court.saveCurrentAsTemplate();
     });
@@ -527,6 +618,12 @@
       EWE.avro.setAutoDigits(e.target.checked);
       EWE.storage.saveSettings(state.settings);
     });
+    if (byId('setHideGoogleSelBar')) {
+      byId('setHideGoogleSelBar').addEventListener('change', function (e) {
+        applyGoogleSelectionBarSetting(e.target.checked);
+        EWE.storage.saveSettings(state.settings);
+      });
+    }
     byId('setAutoHideGuides').addEventListener('change', function (e) {
       state.settings.autoHideGuides = e.target.checked;
       EWE.storage.saveSettings(state.settings);
@@ -595,6 +692,7 @@
     EWE.storage.loadSettings().then(function (loaded) {
       state.settings = loaded;
       applyTheme(loaded.theme);
+      applyGoogleSelectionBarSetting(!!loaded.hideGoogleSelBar);
       global.document.body.setAttribute('data-ruler', loaded.rulerVisible ? '1' : '0');
 
       var byId = function (id) { return global.document.getElementById(id); };
@@ -635,6 +733,8 @@
     openNewDocumentPicker: openNewDocumentPicker,
     onDocumentChanged: onDocumentChanged,
     saveNow: saveNow,
+    openSaveFormatModal: openSaveFormatModal,
+    toggleGoogleSelectionBar: toggleGoogleSelectionBar,
     setFocusLevel: setFocusLevel,
     notifyTypingActivity: notifyTypingActivity,
     setAvroMode: setAvroMode,
