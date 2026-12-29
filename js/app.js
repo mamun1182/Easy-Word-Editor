@@ -1,5 +1,5 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Main Application Controller
+   EASY WORD EDITOR - Main Application Controller (Manual Save Only)
    Shared Namespace: window.EWE.app & window.EWE.ui
    ========================================================================== */
 (function (global) {
@@ -9,8 +9,6 @@
 
   var state = {
     settings: Object.assign({}, EWE.storage ? EWE.storage.DEFAULT_SETTINGS : {}),
-    autoSaveTimer: null,
-    snapshotTimer: null,
     typingTimer: null,
     focusLevel: 0
   };
@@ -218,12 +216,24 @@
     showToast('Voice error: ' + (err || 'Unavailable'));
   };
 
-  function openDocumentInEditor(doc) {
+  function setSaveBadge(saved) {
+    var badge = global.document.getElementById('saveStatusBadge');
+    var topSave = global.document.getElementById('btnTopSave');
+    if (badge) {
+      badge.textContent = saved ? 'Saved' : 'Unsaved';
+      badge.classList.toggle('unsaved', !saved);
+    }
+    if (topSave) {
+      topSave.classList.toggle('active', !saved);
+    }
+  }
+
+  function openDocumentInEditor(doc, isUnsavedNew) {
     EWE.doc.loadDocument(doc);
     var titleInput = global.document.getElementById('docTitleInput');
     if (titleInput) titleInput.value = doc.title || 'Untitled Document';
 
-    setSaveBadge(true);
+    setSaveBadge(!isUnsavedNew);
     switchView('editor');
     EWE.pagination.setMode(EWE.pagination.getMode());
     updateUndoRedoButtons();
@@ -239,8 +249,8 @@
       stampGapMm: preset === 'stamp' ? 95 : 0,
       defaultFont: state.settings.defaultFont
     });
-    openDocumentInEditor(doc);
-    EWE.storage.saveDocument(doc);
+    // Manual save only: do NOT auto-save blank document into storage
+    openDocumentInEditor(doc, true);
   }
 
   function openNewDocumentPicker() {
@@ -266,13 +276,6 @@
     });
   }
 
-  function setSaveBadge(saved) {
-    var badge = global.document.getElementById('saveStatusBadge');
-    if (!badge) return;
-    badge.textContent = saved ? 'Saved' : 'Saving...';
-    badge.classList.toggle('unsaved', !saved);
-  }
-
   function updateUndoRedoButtons() {
     var u = global.document.getElementById('btnUndo');
     var r = global.document.getElementById('btnRedo');
@@ -280,18 +283,10 @@
     if (r) r.disabled = !EWE.doc.canRedo();
   }
 
+  // Manual Save Only: typing only updates Unsaved badge and Undo/Redo state
   function onDocumentChanged() {
     setSaveBadge(false);
     updateUndoRedoButtons();
-    clearTimeout(state.autoSaveTimer);
-    state.autoSaveTimer = setTimeout(function () {
-      var doc = EWE.doc.getCurrent();
-      EWE.doc.syncFromDom();
-      EWE.storage.saveDocument(doc).then(function () {
-        EWE.doc.clearDirty();
-        setSaveBadge(true);
-      });
-    }, 800);
   }
 
   function saveNow() {
@@ -304,6 +299,39 @@
     });
   }
 
+  function handleBackHome() {
+    if (!EWE.doc.isDirty()) {
+      switchView('dashboard');
+      return;
+    }
+    openModal({
+      title: '💾 পরিবর্তনগুলো সেভ করবেন?',
+      html: '<p class="muted-note">ডকুমেন্টে নতুন কিছু পরিবর্তন আছে যা এখনো সেভ করা হয়নি।</p>',
+      buttons: [
+        {
+          label: '💾 Save & Exit',
+          className: 'btn btn-primary',
+          onClick: function () {
+            saveNow().then(function () {
+              closeModal();
+              switchView('dashboard');
+            });
+          }
+        },
+        {
+          label: 'সেভ ছাড়াই বের হন',
+          className: 'btn btn-danger-soft',
+          onClick: function () {
+            EWE.doc.clearDirty();
+            closeModal();
+            switchView('dashboard');
+          }
+        },
+        { label: 'Cancel', className: 'btn', onClick: closeModal }
+      ]
+    });
+  }
+
   function refreshDashboard() {
     EWE.storage.listDocuments().then(function (docs) {
       var listEl = global.document.getElementById('recentDocsList');
@@ -311,12 +339,12 @@
       if (resumeBtn) {
         resumeBtn.hidden = docs.length === 0;
         resumeBtn.onclick = function () {
-          if (docs[0]) openDocumentInEditor(docs[0]);
+          if (docs[0]) openDocumentInEditor(docs[0], false);
         };
       }
       if (!listEl) return;
       if (docs.length === 0) {
-        listEl.innerHTML = '<div class="empty-hint">এখনো কোনো ডকুমেন্ট তৈরি করা হয়নি। "New Document"-এ ট্যাপ করে শুরু করুন।</div>';
+        listEl.innerHTML = '<div class="empty-hint">এখনো কোনো ডকুমেন্ট সেভ করা হয়নি। "New Document"-এ ট্যাপ করে শুরু করুন।</div>';
         return;
       }
       listEl.innerHTML = '';
@@ -333,7 +361,7 @@
         m.textContent = (d.folder || 'Drafts') + ' • ' + new Date(d.updatedAt || Date.now()).toLocaleString();
         info.appendChild(t);
         info.appendChild(m);
-        info.addEventListener('click', function () { openDocumentInEditor(d); });
+        info.addEventListener('click', function () { openDocumentInEditor(d, false); });
 
         var act = global.document.createElement('div');
         act.className = 'doc-item-actions';
@@ -341,7 +369,7 @@
         openBtn.type = 'button';
         openBtn.className = 'btn btn-sm';
         openBtn.textContent = 'Open';
-        openBtn.addEventListener('click', function () { openDocumentInEditor(d); });
+        openBtn.addEventListener('click', function () { openDocumentInEditor(d, false); });
         act.appendChild(openBtn);
 
         row.appendChild(info);
@@ -371,9 +399,8 @@
       b.addEventListener('click', function () { switchView('dashboard'); });
     });
 
-    byId('btnBackHome').addEventListener('click', function () {
-      saveNow().then(function () { switchView('dashboard'); });
-    });
+    byId('btnBackHome').addEventListener('click', handleBackHome);
+    byId('btnTopSave').addEventListener('click', function () { saveNow(); });
     byId('docTitleInput').addEventListener('input', function (e) {
       var doc = EWE.doc.getCurrent();
       doc.title = e.target.value || 'Untitled Document';
@@ -424,18 +451,17 @@
       });
     });
 
+    // Zoom works in BOTH Mobile (Google Docs) View & Print View
     byId('btnZoomIn').addEventListener('click', function () {
-      if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
       EWE.pagination.setZoom(EWE.pagination.getZoom() + 15);
     });
     byId('btnZoomOut').addEventListener('click', function () {
-      if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
       EWE.pagination.setZoom(EWE.pagination.getZoom() - 15);
     });
     byId('btnZoomFit').addEventListener('click', function () {
-      if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
-      else EWE.pagination.fitZoom();
+      EWE.pagination.fitZoom();
     });
+
     byId('btnToggleRuler').addEventListener('click', function () {
       state.settings.rulerVisible = !state.settings.rulerVisible;
       global.document.body.setAttribute('data-ruler', state.settings.rulerVisible ? '1' : '0');
@@ -509,7 +535,7 @@
         var fname = 'EasyWordBackup_' + new Date().toISOString().slice(0, 10) + '.json';
         return EWE.storage.saveExportFile(blob, fname, 'application/json', 'Backups');
       }).then(function (res) {
-        showToast('ব্যাকআপ সেভ হয়েছে: ' + (res.path || 'Backups'));
+        showToast('ব্যাকআপ সেভ হয়েছে: ' + (res.path || 'Documents/EASY WORD EDITOR/Backups'));
       });
     });
 
@@ -550,37 +576,6 @@
     });
   }
 
-  function checkCrashRecovery() {
-    var draft = EWE.storage.getCrashDraft();
-    if (!draft || !draft.id || !draft.contentHtml) return;
-    EWE.storage.getDocument(draft.id).then(function (stored) {
-      if (!stored || (draft.updatedAt > (stored.updatedAt || 0) + 1500)) {
-        openModal({
-          title: '🔄 Crash Recovery পাওয়া গেছে',
-          html: '<p>সর্বশেষ সম্পাদিত ডকুমেন্ট <b>"' + (draft.title || 'Untitled') + '"</b>-এর একটি আনসেভড কপি পাওয়া গেছে। উদ্ধার করতে চান?</p>',
-          buttons: [
-            {
-              label: 'Recover করুন',
-              className: 'btn btn-primary',
-              onClick: function () {
-                closeModal();
-                var doc = EWE.doc.createDefaultDocument({ id: draft.id, title: draft.title, contentHtml: draft.contentHtml });
-                if (draft.pageSetup) doc.pageSetup = draft.pageSetup;
-                openDocumentInEditor(doc);
-                EWE.storage.clearCrashDraft();
-              }
-            },
-            {
-              label: 'বাদ দিন',
-              className: 'btn',
-              onClick: function () { EWE.storage.clearCrashDraft(); closeModal(); }
-            }
-          ]
-        });
-      }
-    });
-  }
-
   function bootstrap() {
     EWE.storage.loadSettings().then(function (loaded) {
       state.settings = loaded;
@@ -614,14 +609,6 @@
       });
 
       refreshDashboard();
-      checkCrashRecovery();
-
-      state.snapshotTimer = setInterval(function () {
-        if (global.document.body.getAttribute('data-view') === 'editor' && EWE.doc.isDirty()) {
-          EWE.doc.syncFromDom();
-          EWE.storage.saveSnapshot(EWE.doc.getCurrent());
-        }
-      }, 25000);
     });
   }
 
