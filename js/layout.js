@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Page Setup, 6-Position Page Numbers,
-   Header/Footer Toggle, Left & Right Margin Notes, Page Color & Watermark
+   Header/Footer Toggle, Page Color & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -39,14 +39,6 @@
     var fBtn = global.document.getElementById('btnEditFooter');
     if (fBtn) {
       fBtn.classList.toggle('active', !!ps.footerEnabled);
-    }
-    var lmBtn = global.document.getElementById('btnLeftMarginNote');
-    if (lmBtn) {
-      lmBtn.classList.toggle('active', !!ps.leftMarginEnabled);
-    }
-    var rmBtn = global.document.getElementById('btnRightMarginNote');
-    if (rmBtn) {
-      rmBtn.classList.toggle('active', !!ps.rightMarginEnabled);
     }
     global.document.documentElement.style.setProperty('--paper-bg', ps.pageBgCss || ps.pageColor || '#ffffff');
   }
@@ -598,16 +590,6 @@
       syncUiFromDoc();
     });
     byId('btnPageNumSetup').addEventListener('click', openPageNumberModal);
-    byId('btnLeftMarginNote').addEventListener('click', function () {
-      EWE.pagination.toggleAndFocusLeftMargin();
-      syncUiFromDoc();
-    });
-    if (byId('btnRightMarginNote')) {
-      byId('btnRightMarginNote').addEventListener('click', function () {
-        EWE.pagination.toggleAndFocusRightMargin();
-        syncUiFromDoc();
-      });
-    }
     byId('btnHeaderFooterSetup').addEventListener('click', openHeaderFooterModal);
     byId('btnColumnsSetup').addEventListener('click', openColumnsModal);
     byId('btnInsertSideBlocks').addEventListener('click', openSideBlocksModal);
