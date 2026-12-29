@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Auto Pagination, Dual-Mode Zoom & 4-Way Pan,
-   3-Slot Header/Footer (Left/Center/Right) & Selection Tracking
+   EASY WORD EDITOR - Auto Pagination (Enter-to-Next-Page Caret Pin),
+   Smart Zoom-Only 4-Way Pan, 0.5-inch H/F Edge Gap & Multi-Color Page BG
    Shared Namespace: window.EWE.pagination
    ========================================================================== */
 (function (global) {
@@ -11,13 +11,13 @@
   var MM_TO_PX = 96 / 25.4;
 
   var state = {
-    mode: 'mobile', // 'mobile' (Google Docs Reflow) | 'print' (A4/Legal/Stamp Layout)
+    mode: 'mobile', // 'mobile' | 'print'
     zoom: 100,
     isComposing: false,
     reflowTimer: null,
     isReflowing: false,
     panLocked: false,
-    activeHfZone: 'header', // 'header' | 'footer'
+    activeHfZone: 'header',
     activeHfPage: 1
   };
 
@@ -176,23 +176,33 @@
     var pnInHeader = pnCfg.enabled && pnPos.indexOf('top-') === 0;
     var pnInFooter = pnCfg.enabled && pnPos.indexOf('bottom-') === 0;
 
-    global.document.documentElement.style.setProperty('--paper-bg', ps.pageColor || '#ffffff');
+    var hasHeaderContent = !!(ps.headerEnabled || ps.headerLeft || ps.headerCenter || ps.headerRight || ps.headerText || pnInHeader);
+    var hasFooterContent = !!(ps.footerEnabled || ps.footerLeft || ps.footerCenter || ps.footerRight || ps.footerText || pnInFooter);
+
+    var bgCss = ps.pageBgCss || ps.pageColor || '#ffffff';
+    global.document.documentElement.style.setProperty('--paper-bg', bgCss);
 
     var page = global.document.createElement('div');
     page.className = 'doc-page';
     page.dataset.pageIndex = String(pageNumber);
-    page.style.background = ps.pageColor || '#ffffff';
+    page.style.background = bgCss;
 
     if (state.mode === 'print') {
+      // Keep Header/Footer ~0.5 inch (12.7mm) from top/bottom edge instead of leaving a huge empty gap
+      var topPadMm = hasHeaderContent ? Math.min(metrics.topMm, 12.7) : metrics.topMm;
+      var botPadMm = hasFooterContent ? Math.min(metrics.bottomMm, 12.7) : metrics.bottomMm;
+
       page.style.width = metrics.widthPx + 'px';
       page.style.minHeight = metrics.heightPx + 'px';
       page.style.height = metrics.heightPx + 'px';
-      page.style.paddingTop = metrics.topMm + 'mm';
-      page.style.paddingBottom = metrics.bottomMm + 'mm';
+      page.style.paddingTop = topPadMm + 'mm';
+      page.style.paddingBottom = botPadMm + 'mm';
       page.style.paddingLeft = metrics.leftMm + 'mm';
       page.style.paddingRight = metrics.rightMm + 'mm';
       page.style.display = 'flex';
       page.style.flexDirection = 'column';
+      page.dataset.padTopMm = String(topPadMm);
+      page.dataset.padBotMm = String(botPadMm);
     } else {
       page.classList.add('mobile-reflow-page');
     }
@@ -251,7 +261,6 @@
       page.appendChild(noteEl);
     }
 
-    var hasHeaderContent = ps.headerEnabled || ps.headerLeft || ps.headerCenter || ps.headerRight || ps.headerText || pnInHeader;
     if (hasHeaderContent) {
       page.appendChild(buildHfZone('header', doc, pageNumber, totalPages));
     }
@@ -278,11 +287,11 @@
     bodyEl.contentEditable = isPageLocked ? 'false' : 'true';
     bodyEl.setAttribute('spellcheck', 'true');
     bodyEl.style.flex = '1';
+    bodyEl.style.minHeight = '0';
     applyBodyStyleToElement(bodyEl, doc);
     attachBodyListeners(bodyEl);
     page.appendChild(bodyEl);
 
-    var hasFooterContent = ps.footerEnabled || ps.footerLeft || ps.footerCenter || ps.footerRight || ps.footerText || pnInFooter;
     if (hasFooterContent) {
       page.appendChild(buildHfZone('footer', doc, pageNumber, totalPages));
     }
@@ -437,18 +446,70 @@
     bodies.forEach(function (b) {
       html += b.innerHTML;
     });
+    html = html.replace(/<span[^>]*data-ewe-caret-pin="1"[^>]*><\/span>/gi, '');
     return html || '<p><br></p>';
+  }
+
+  function insertCaretPinInDom() {
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    var range = sel.getRangeAt(0);
+    var node = range.startContainer;
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el || !el.closest || !el.closest('.doc-page-body')) return false;
+
+    global.document.querySelectorAll('[data-ewe-caret-pin="1"]').forEach(function (old) {
+      old.remove();
+    });
+
+    var pin = global.document.createElement('span');
+    pin.setAttribute('data-ewe-caret-pin', '1');
+    try {
+      var r = range.cloneRange();
+      r.collapse(true);
+      r.insertNode(pin);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function restoreCaretPinFromDom(container) {
+    var pin = container.querySelector('[data-ewe-caret-pin="1"]');
+    if (!pin) return false;
+    var body = pin.closest('.doc-page-body');
+    if (!body) {
+      pin.remove();
+      return false;
+    }
+    var targetBlock = pin.closest('p,h1,h2,h3,li,div') || body;
+    body.focus();
+    var r = global.document.createRange();
+    r.setStartBefore(pin);
+    r.collapse(true);
+    pin.remove();
+
+    var sel = global.getSelection && global.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(r);
+      EWE.doc.saveSelection();
+    }
+    if (targetBlock && typeof targetBlock.scrollIntoView === 'function') {
+      targetBlock.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+    }
+    return true;
   }
 
   function computeAvailableBodyHeight(pageEl, bodyEl, metrics) {
     var header = pageEl.querySelector('.doc-header-zone');
     var footer = pageEl.querySelector('.doc-footer-zone');
     var gap = pageEl.querySelector('.doc-stamp-gap');
-    var topPad = mmToPx(metrics.topMm);
-    var botPad = mmToPx(metrics.bottomMm);
+    var topPad = mmToPx(pageEl.dataset.padTopMm !== undefined ? Number(pageEl.dataset.padTopMm) : metrics.topMm);
+    var botPad = mmToPx(pageEl.dataset.padBotMm !== undefined ? Number(pageEl.dataset.padBotMm) : metrics.bottomMm);
     var used = topPad + botPad;
-    if (header) used += header.offsetHeight + 8;
-    if (footer) used += footer.offsetHeight + 8;
+    if (header) used += header.offsetHeight + 6;
+    if (footer) used += footer.offsetHeight + 6;
     if (gap) used += gap.offsetHeight;
     return Math.max(120, metrics.heightPx - used);
   }
@@ -459,17 +520,17 @@
 
     var doc = EWE.doc.getCurrent();
     var metrics = getPageMetrics(doc);
-    var activePageIdx = 0;
-    var caretBookmark = null;
+    var hasPin = false;
 
     if (preserveCaret) {
-      var sel = global.getSelection && global.getSelection();
-      if (sel && sel.rangeCount > 0 && sel.anchorNode) {
-        var pg = sel.anchorNode.nodeType === 1
-          ? sel.anchorNode.closest('.doc-page')
-          : (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('.doc-page'));
-        if (pg) activePageIdx = Number(pg.dataset.pageIndex || 1) - 1;
-        caretBookmark = { offset: sel.anchorOffset, text: (sel.anchorNode.textContent || '').slice(0, 24) };
+      hasPin = insertCaretPinInDom();
+      if (hasPin) {
+        var bodies = global.document.querySelectorAll('#pagesContainer .doc-page-body');
+        if (bodies.length) {
+          var raw = '';
+          bodies.forEach(function (b) { raw += b.innerHTML; });
+          doc.contentHtml = raw;
+        }
       }
     }
 
@@ -481,6 +542,7 @@
       var mobileBody = mobilePage.querySelector('.doc-page-body');
       mobileBody.innerHTML = doc.contentHtml || '<p><br></p>';
       container.appendChild(mobilePage);
+      if (hasPin) restoreCaretPinFromDom(container);
       state.isReflowing = false;
       updateRulers(doc, metrics);
       applyZoomToContainer();
@@ -494,6 +556,7 @@
     container.appendChild(currentPage);
     var currentBody = currentPage.querySelector('.doc-page-body');
     var maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
+    currentBody.style.maxHeight = maxH + 'px';
 
     for (var i = 0; i < blocks.length; i++) {
       var blk = blocks[i];
@@ -506,13 +569,14 @@
           container.appendChild(currentPage);
           currentBody = currentPage.querySelector('.doc-page-body');
           maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
+          currentBody.style.maxHeight = maxH + 'px';
         }
         continue;
       }
 
       currentBody.appendChild(blk);
 
-      if (currentBody.scrollHeight > maxH && currentBody.children.length > 1) {
+      if (currentBody.scrollHeight > maxH + 4 && currentBody.children.length > 1) {
         var prev = blk.previousElementSibling;
         currentBody.removeChild(blk);
 
@@ -527,6 +591,7 @@
         container.appendChild(currentPage);
         currentBody = currentPage.querySelector('.doc-page-body');
         maxH = computeAvailableBodyHeight(currentPage, currentBody, metrics);
+        currentBody.style.maxHeight = maxH + 'px';
 
         if (movePrevToo) currentBody.appendChild(prev);
         currentBody.appendChild(blk);
@@ -538,28 +603,11 @@
     applyZoomToContainer();
     updateStatusStats();
 
-    if (preserveCaret && caretBookmark) {
-      try {
-        var targetPage = container.querySelectorAll('.doc-page-body')[activePageIdx] || container.querySelector('.doc-page-body');
-        if (targetPage && caretBookmark.text) {
-          var walker = global.document.createTreeWalker(targetPage, NodeFilter.SHOW_TEXT, null, false);
-          var n;
-          while ((n = walker.nextNode())) {
-            if ((n.textContent || '').indexOf(caretBookmark.text) !== -1) {
-              var r = global.document.createRange();
-              var off = Math.min(caretBookmark.offset, n.textContent.length);
-              r.setStart(n, off);
-              r.collapse(true);
-              var s = global.getSelection();
-              s.removeAllRanges();
-              s.addRange(r);
-              break;
-            }
-          }
-        }
-      } catch (e) {}
+    if (hasPin) {
+      restoreCaretPinFromDom(container);
     }
 
+    doc.contentHtml = collectContentHtml();
     state.isReflowing = false;
   }
 
@@ -587,12 +635,11 @@
       });
 
       if (needsReflow) {
-        EWE.doc.syncFromDom();
         renderDocument(true);
       } else {
         updateStatusStats();
       }
-    }, 240);
+    }, 120);
   }
 
   function focusHeaderFooterSlot(zone, pos) {
@@ -737,25 +784,33 @@
   }
 
   /* ========================================================================
-     Zoom & Full 4-Way Panning in BOTH Mobile View & Print View
+     Zoom & Pan ONLY when zoomed larger than viewport (No unwanted page drift)
      ======================================================================== */
   function syncZoomBoxSize() {
     var container = global.document.getElementById('pagesContainer');
     var zoomBox = global.document.getElementById('pageZoomBox');
+    var vp = global.document.getElementById('editorViewport');
     if (!container || !zoomBox) return;
 
     var scale = state.zoom / 100;
-    if (state.mode === 'mobile' && state.zoom === 100) {
+    if (state.mode === 'mobile' && state.zoom <= 100) {
       zoomBox.style.width = '';
       zoomBox.style.height = '';
+      if (vp) vp.classList.add('fit-no-hpan');
       return;
     }
 
     var w = container.offsetWidth || container.scrollWidth;
     var h = container.offsetHeight || container.scrollHeight;
     if (w > 0 && h > 0) {
-      zoomBox.style.width = Math.ceil(w * scale) + 'px';
-      zoomBox.style.height = Math.ceil(h * scale) + 'px';
+      var scaledW = Math.ceil(w * scale);
+      var scaledH = Math.ceil(h * scale);
+      zoomBox.style.width = scaledW + 'px';
+      zoomBox.style.height = scaledH + 'px';
+      if (vp) {
+        var fitsWidth = scaledW <= (vp.clientWidth - 4);
+        vp.classList.toggle('fit-no-hpan', fitsWidth);
+      }
     }
   }
 
@@ -764,7 +819,8 @@
     var label = global.document.getElementById('zoomPercentLabel');
     var statusZ = global.document.getElementById('statusZoom');
     if (container) {
-      if (state.mode === 'mobile' && state.zoom === 100) {
+      if (state.mode === 'mobile' && state.zoom <= 100) {
+        state.zoom = 100;
         container.style.transform = 'none';
       } else {
         container.style.transform = 'scale(' + (state.zoom / 100) + ')';
@@ -776,16 +832,14 @@
   }
 
   function setZoom(percent) {
-    var prevScale = state.zoom / 100;
-    var nextZoom = Math.max(45, Math.min(260, Math.round(percent)));
-    var nextScale = nextZoom / 100;
+    var minZoom = state.mode === 'mobile' ? 100 : 45;
+    var nextZoom = Math.max(minZoom, Math.min(260, Math.round(percent)));
     var vp = global.document.getElementById('editorViewport');
 
-    var centerRatioX = 0.5, centerRatioY = 0;
-    if (vp && vp.scrollWidth > 0 && vp.scrollHeight > 0) {
-      centerRatioX = (vp.scrollLeft + vp.clientWidth / 2) / vp.scrollWidth;
-      centerRatioY = (vp.scrollTop + vp.clientHeight / 2) / vp.scrollHeight;
-    }
+    var prevW = vp ? vp.scrollWidth : 0;
+    var prevH = vp ? vp.scrollHeight : 0;
+    var ratioX = (vp && prevW > 0) ? (vp.scrollLeft + vp.clientWidth / 2) / prevW : 0.5;
+    var ratioY = (vp && prevH > 0) ? (vp.scrollTop + vp.clientHeight / 2) / prevH : 0;
 
     state.zoom = nextZoom;
     applyZoomToContainer();
@@ -794,9 +848,9 @@
       updateRulers(doc, getPageMetrics(doc));
     }
 
-    if (vp && prevScale !== nextScale && nextZoom !== 100) {
-      vp.scrollLeft = Math.max(0, centerRatioX * vp.scrollWidth - vp.clientWidth / 2);
-      vp.scrollTop = Math.max(0, centerRatioY * vp.scrollHeight - vp.clientHeight / 2);
+    if (vp && prevW > 0 && vp.scrollWidth !== prevW) {
+      vp.scrollLeft = Math.max(0, ratioX * vp.scrollWidth - vp.clientWidth / 2);
+      vp.scrollTop = Math.max(0, ratioY * vp.scrollHeight - vp.clientHeight / 2);
     }
   }
 
@@ -809,7 +863,7 @@
     if (!vp) return;
     var doc = EWE.doc.getCurrent();
     var metrics = getPageMetrics(doc);
-    var avail = Math.max(240, vp.clientWidth - 28);
+    var avail = Math.max(240, vp.clientWidth - 20);
     var pct = Math.floor((avail / metrics.widthPx) * 100);
     setZoom(Math.max(45, Math.min(130, pct)));
   }
