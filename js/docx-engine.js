@@ -1,7 +1,7 @@
 /* ==========================================================================
    EASY WORD EDITOR - Native OpenXML (.docx) Export & Import Engine
    Preserves Margins, Left & Right Margin Notes, Page Color,
-   3-Slot Header/Footer (Left/Center/Right), Page Number & Stamp Gap
+   3-Slot Header/Footer (Left/Center/Right), Page Number, Lines & Stamp Gap
    Shared Namespace: window.EWE.docx
    ========================================================================== */
 (function (global) {
@@ -79,6 +79,7 @@
     }
 
     if (node.nodeType !== 1) return runs;
+    if (node.classList && node.classList.contains('ewe-obj-handle')) return runs;
 
     var tag = node.tagName.toUpperCase();
     if (tag === 'BR') {
@@ -179,6 +180,21 @@
       var tag = node.tagName.toUpperCase();
       if (node.classList && node.classList.contains('ewe-page-break-marker')) {
         children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+        return;
+      }
+      if (node.classList && node.classList.contains('ewe-line-box')) {
+        var lnColor = normalizeHexColor(node.dataset.color || '#111827') || '111827';
+        var lnThick = Math.max(4, Math.round(Number(node.dataset.thickness || 1.5) * 6));
+        children.push(new docx.Paragraph({
+          border: {
+            bottom: {
+              style: (docx.BorderStyle && docx.BorderStyle.SINGLE) || 'single',
+              size: lnThick,
+              color: lnColor
+            }
+          },
+          children: [new docx.TextRun('')]
+        }));
         return;
       }
       if (tag === 'TABLE') {
@@ -302,13 +318,13 @@
       : undefined;
 
     var bodyChildren = htmlToDocxChildren(docModel.contentHtml, docModel, docxLib);
-    if (ps.rightMarginEnabled && ps.rightMarginText && ps.rightMarginText.trim()) {
+    if (ps.rightMarginText && ps.rightMarginText.trim()) {
       bodyChildren.unshift(new docxLib.Paragraph({
         alignment: docxLib.AlignmentType.RIGHT,
         children: [new docxLib.TextRun({ text: '[Right Margin] ' + ps.rightMarginText.trim(), italics: true, size: 20, color: '4b5563' })]
       }));
     }
-    if (ps.leftMarginEnabled && ps.leftMarginText && ps.leftMarginText.trim()) {
+    if (ps.leftMarginText && ps.leftMarginText.trim()) {
       bodyChildren.unshift(new docxLib.Paragraph({
         children: [new docxLib.TextRun({ text: '[Left Margin] ' + ps.leftMarginText.trim(), italics: true, size: 20, color: '4b5563' })]
       }));
