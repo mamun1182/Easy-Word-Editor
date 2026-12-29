@@ -242,7 +242,6 @@ jobs:
               img = Image.new("RGBA", (S, S), (10, 15, 30, 255))
               draw = ImageDraw.Draw(img, "RGBA")
 
-              # ১. প্রিমিয়াম মিডনাইট-নীল ও টিল গ্রেডিয়েন্ট ব্যাকগ্রাউন্ড
               for y in range(S):
                   t = y / max(1, S - 1)
                   r = int(10 + (18 - 10) * t)
@@ -250,11 +249,9 @@ jobs:
                   b = int(38 + (66 - 38) * t)
                   draw.line([(0, y), (S, y)], fill=(r, g, b, 255))
 
-              # পেছনে নরম সাফায়ার-সায়ান হ্যালো গ্লো
               draw.ellipse([int(S * 0.12), int(S * 0.12), int(S * 0.88), int(S * 0.88)], fill=(14, 165, 233, 30))
               draw.ellipse([int(S * 0.20), int(S * 0.20), int(S * 0.80), int(S * 0.80)], fill=(59, 130, 246, 28))
 
-              # ২. পেছনের নীল ব্যাক-কার্ড (৩ডি লেয়ারিং)
               rad = int(S * 0.05)
               draw.rounded_rectangle(
                   [int(S * 0.27), int(S * 0.22), int(S * 0.78), int(S * 0.80)],
@@ -262,7 +259,6 @@ jobs:
                   fill=(37, 99, 235, 230)
               )
 
-              # ৩. সামনের মুক্তাসাদা কাগজ (Folded Corner Sheet)
               dl, dt = int(S * 0.21), int(S * 0.19)
               dr, db = int(S * 0.71), int(S * 0.77)
               fold = int(S * 0.11)
@@ -285,7 +281,6 @@ jobs:
               draw.ellipse([dr - rad * 2, db - rad * 2, dr, db], fill=(248, 250, 252, 255))
               draw.polygon([(dr - fold, dt), (dr, dt + fold), (dr - fold, dt + fold)], fill=(125, 211, 252, 255))
 
-              # ৪. কাগজের ভেতরে আধুনিক 'W' / কলমের দাগ + নীল লাইন
               wx = S * 0.28
               wy = S * 0.28
               ww = S * 0.26
@@ -300,13 +295,11 @@ jobs:
               ]
               draw.line(w_pts, fill=(29, 78, 216, 255), width=stroke, joint="curve")
 
-              # পরিষ্কার টেক্সট লাইন
               lh = max(2, int(S * 0.025))
               for idx, frac in enumerate([0.52, 0.59, 0.66]):
                   end_x = int(S * 0.62) if idx < 2 else int(S * 0.48)
                   draw.rounded_rectangle([int(S * 0.28), int(S * frac), end_x, int(S * frac) + lh], radius=lh // 2, fill=(100, 116, 139, 255))
 
-              # ৫. নিচের ডান কোনায় চকচকে সোনালি ফাউন্টেন পেন নিব
               cx, cy = S * 0.69, S * 0.67
               ang = -45
               p_tip = rot_pt(cx, cy, 0, -S * 0.19, ang)
@@ -416,7 +409,7 @@ jobs:
           console.log('Updated file_paths.xml and AndroidManifest.xml');
           NODE_ANDROID_CFG
 
-      - name: Inject Native Java Bridge (Saves to Documents/EASY WORD EDITOR/)
+      - name: Inject Native Java Bridge (Saves to Documents/EASY WORD EDITOR/ & Selection Bar Toggle)
         run: |
           node - << 'NODE_JAVA'
           const fs = require('fs');
@@ -446,6 +439,7 @@ jobs:
           import android.provider.MediaStore;
           import android.speech.RecognizerIntent;
           import android.util.Base64;
+          import android.view.ActionMode;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -472,6 +466,8 @@ jobs:
           public class MainActivity extends BridgeActivity {
 
               private static final String APP_FOLDER_NAME = "EASY WORD EDITOR";
+              private boolean hideGoogleSelectionBar = false;
+              private ActionMode activeActionMode = null;
 
               private final ActivityResultLauncher<Intent> voiceLauncher =
                   registerForActivityResult(
@@ -507,6 +503,23 @@ jobs:
                       settings.setAllowContentAccess(true);
                       webView.addJavascriptInterface(new AndroidOfficeBridge(this), "AndroidOffice");
                   }
+              }
+
+              @Override
+              public void onActionModeStarted(ActionMode mode) {
+                  activeActionMode = mode;
+                  if (hideGoogleSelectionBar && mode != null && mode.getMenu() != null) {
+                      mode.getMenu().clear();
+                  }
+                  super.onActionModeStarted(mode);
+              }
+
+              @Override
+              public void onActionModeFinished(ActionMode mode) {
+                  if (activeActionMode == mode) {
+                      activeActionMode = null;
+                  }
+                  super.onActionModeFinished(mode);
               }
 
               private String sanitizeSubFolder(String subFolder) {
@@ -590,6 +603,35 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public void setHideSelectionBar(boolean hide) {
+                      hideGoogleSelectionBar = hide;
+                      runOnUiThread(() -> {
+                          if (hide && activeActionMode != null) {
+                              try {
+                                  if (activeActionMode.getMenu() != null) {
+                                      activeActionMode.getMenu().clear();
+                                  }
+                                  activeActionMode.finish();
+                              } catch (Exception ignored) {}
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void closeSelectionBarNow() {
+                      runOnUiThread(() -> {
+                          if (activeActionMode != null) {
+                              try {
+                                  if (activeActionMode.getMenu() != null) {
+                                      activeActionMode.getMenu().clear();
+                                  }
+                                  activeActionMode.finish();
+                              } catch (Exception ignored) {}
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
                   public void startVoiceTyping(String lang) {
                       runOnUiThread(() -> {
                           try {
@@ -651,7 +693,6 @@ jobs:
                               try {
                                   uri = resolver.insert(getMediaCollectionUri(), values);
                               } catch (IllegalArgumentException imgEx) {
-                                  // Strict Android 11+ ROM fallback if image/* mime is restricted in Documents/
                                   if (finalMime.startsWith("image/")) {
                                       ContentValues dlVals = new ContentValues();
                                       dlVals.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
