@@ -66,6 +66,8 @@
         stampGapMm: stampGap,
         leftMarginEnabled: false,
         leftMarginText: '',
+        rightMarginEnabled: false,
+        rightMarginText: '',
         headerEnabled: false,
         headerText: '',
         headerLeft: '',
@@ -235,7 +237,7 @@
     if (!node) return null;
     var el = node.nodeType === 1 ? node : node.parentElement;
     if (!el || !el.closest) return null;
-    return el.closest('.doc-page-body, .doc-hf-slot, .doc-header-text, .doc-footer-text, .doc-left-margin-note');
+    return el.closest('.doc-page-body, .doc-hf-slot, .doc-header-text, .doc-footer-text, .doc-left-margin-note, .doc-right-margin-note');
   }
 
   function saveSelection() {
