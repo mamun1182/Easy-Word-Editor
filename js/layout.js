@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Page Setup, 6-Position Page Numbers,
-   3-Slot Header/Footer, Multi-Color/Custom Page Background & Watermark
+   Header/Footer Toggle, Left & Right Margin Notes, Page Color & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -32,9 +32,21 @@
     if (pnBtn) {
       pnBtn.classList.toggle('active', !!(ps.pageNumber && ps.pageNumber.enabled));
     }
+    var hBtn = global.document.getElementById('btnEditHeader');
+    if (hBtn) {
+      hBtn.classList.toggle('active', !!ps.headerEnabled);
+    }
+    var fBtn = global.document.getElementById('btnEditFooter');
+    if (fBtn) {
+      fBtn.classList.toggle('active', !!ps.footerEnabled);
+    }
     var lmBtn = global.document.getElementById('btnLeftMarginNote');
     if (lmBtn) {
-      lmBtn.classList.toggle('active', !!(ps.leftMarginEnabled || ps.leftMarginText));
+      lmBtn.classList.toggle('active', !!ps.leftMarginEnabled);
+    }
+    var rmBtn = global.document.getElementById('btnRightMarginNote');
+    if (rmBtn) {
+      rmBtn.classList.toggle('active', !!ps.rightMarginEnabled);
     }
     global.document.documentElement.style.setProperty('--paper-bg', ps.pageBgCss || ps.pageColor || '#ffffff');
   }
@@ -297,8 +309,8 @@
   function openHeaderFooterModal() {
     var ps = EWE.doc.getCurrent().pageSetup;
     var esc = function (v) { return String(v || '').replace(/"/g, '&quot;'); };
-    var hasH = !!(ps.headerEnabled || ps.headerLeft || ps.headerCenter || ps.headerRight || ps.headerText);
-    var hasF = !!(ps.footerEnabled || ps.footerLeft || ps.footerCenter || ps.footerRight || ps.footerText);
+    var hasH = !!ps.headerEnabled;
+    var hasF = !!ps.footerEnabled;
 
     EWE.ui.openModal({
       title: '📑 হেডার ও ফুটার (বাম / মাঝ / ডান)',
@@ -577,13 +589,25 @@
       EWE.doc.markDirty('Orientation');
       EWE.pagination.renderDocument(false);
     });
-    byId('btnEditHeader').addEventListener('click', function () { EWE.pagination.focusHeader(); });
-    byId('btnEditFooter').addEventListener('click', function () { EWE.pagination.focusFooter(); });
+    byId('btnEditHeader').addEventListener('click', function () {
+      EWE.pagination.toggleHeader();
+      syncUiFromDoc();
+    });
+    byId('btnEditFooter').addEventListener('click', function () {
+      EWE.pagination.toggleFooter();
+      syncUiFromDoc();
+    });
     byId('btnPageNumSetup').addEventListener('click', openPageNumberModal);
     byId('btnLeftMarginNote').addEventListener('click', function () {
       EWE.pagination.toggleAndFocusLeftMargin();
       syncUiFromDoc();
     });
+    if (byId('btnRightMarginNote')) {
+      byId('btnRightMarginNote').addEventListener('click', function () {
+        EWE.pagination.toggleAndFocusRightMargin();
+        syncUiFromDoc();
+      });
+    }
     byId('btnHeaderFooterSetup').addEventListener('click', openHeaderFooterModal);
     byId('btnColumnsSetup').addEventListener('click', openColumnsModal);
     byId('btnInsertSideBlocks').addEventListener('click', openSideBlocksModal);
