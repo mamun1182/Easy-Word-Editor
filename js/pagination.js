@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Auto Pagination, Google Docs Mobile View, 0mm Margins,
-   Header/Footer/Left Margin Editing & 6-Position Page Numbers
+   EASY WORD EDITOR - Auto Pagination, Dual-Mode Zoom & 4-Way Pan,
+   3-Slot Header/Footer (Left/Center/Right) & Selection Tracking
    Shared Namespace: window.EWE.pagination
    ========================================================================== */
 (function (global) {
@@ -16,7 +16,9 @@
     isComposing: false,
     reflowTimer: null,
     isReflowing: false,
-    panLocked: false
+    panLocked: false,
+    activeHfZone: 'header', // 'header' | 'footer'
+    activeHfPage: 1
   };
 
   function mmToPx(mm) {
@@ -98,15 +100,82 @@
     return pNum;
   }
 
+  function showHfContextBar(zone, pageNumber) {
+    state.activeHfZone = zone;
+    state.activeHfPage = pageNumber || 1;
+    var bar = global.document.getElementById('contextHfBar');
+    var lbl = global.document.getElementById('hfContextLabel');
+    if (lbl) lbl.textContent = zone === 'header' ? 'Header:' : 'Footer:';
+    if (bar) bar.hidden = false;
+  }
+
+  function hideHfContextBar() {
+    var bar = global.document.getElementById('contextHfBar');
+    if (bar) bar.hidden = true;
+  }
+
+  function buildHfZone(zone, doc, pageNumber, totalPages) {
+    var ps = doc.pageSetup;
+    var pnCfg = ps.pageNumber || { enabled: false, position: 'bottom-right' };
+    var pnPos = pnCfg.position || 'bottom-right';
+    var isHeader = zone === 'header';
+    var targetPrefix = isHeader ? 'top-' : 'bottom-';
+    var pnInThisZone = pnCfg.enabled && pnPos.indexOf(targetPrefix) === 0;
+    var pnCol = pnInThisZone ? (pnPos.split('-')[1] || 'right') : '';
+
+    var wrap = global.document.createElement('div');
+    wrap.className = isHeader ? 'doc-header-zone' : 'doc-footer-zone';
+
+    var slots = [
+      { key: 'left', prop: isHeader ? 'headerLeft' : 'footerLeft', cls: 'doc-hf-left', align: 'left' },
+      { key: 'center', prop: isHeader ? 'headerCenter' : 'footerCenter', cls: 'doc-hf-center', align: 'center' },
+      { key: 'right', prop: isHeader ? 'headerRight' : 'footerRight', cls: 'doc-hf-right', align: 'right' }
+    ];
+
+    slots.forEach(function (s) {
+      var colWrap = global.document.createElement('div');
+      colWrap.style.minWidth = '0';
+      colWrap.style.textAlign = s.align;
+
+      var slotEl = global.document.createElement('div');
+      slotEl.className = 'doc-hf-slot ' + s.cls;
+      slotEl.dataset.hfZone = zone;
+      slotEl.dataset.hfPos = s.key;
+      slotEl.contentEditable = doc.locked ? 'false' : 'true';
+      slotEl.textContent = ps[s.prop] || '';
+
+      slotEl.addEventListener('focus', function () {
+        showHfContextBar(zone, pageNumber);
+      });
+
+      attachAvroEditable(slotEl, function () {
+        ps[s.prop] = slotEl.textContent;
+        if (isHeader) {
+          ps.headerText = [ps.headerLeft, ps.headerCenter, ps.headerRight].filter(Boolean).join(' | ');
+        } else {
+          ps.footerText = [ps.footerLeft, ps.footerCenter, ps.footerRight].filter(Boolean).join(' | ');
+        }
+        syncHeadersAndFooters(pageNumber);
+        EWE.doc.markDirty();
+      });
+
+      colWrap.appendChild(slotEl);
+      if (pnInThisZone && pnCol === s.key) {
+        colWrap.appendChild(makePageNumberBadge(pnCfg, pageNumber, totalPages));
+      }
+      wrap.appendChild(colWrap);
+    });
+
+    return wrap;
+  }
+
   function buildPageElement(pageNumber, totalPages, doc, metrics) {
     var ps = doc.pageSetup;
     var pnCfg = ps.pageNumber || { enabled: false, position: 'bottom-right', format: 'page-x-of-n' };
     var pnPos = pnCfg.position || 'bottom-right';
     var pnInHeader = pnCfg.enabled && pnPos.indexOf('top-') === 0;
     var pnInFooter = pnCfg.enabled && pnPos.indexOf('bottom-') === 0;
-    var hAlignClass = 'pn-pos-' + (pnPos.split('-')[1] || 'right');
 
-    // Sync global --paper-bg so Google Docs Mobile View workspace matches page color
     global.document.documentElement.style.setProperty('--paper-bg', ps.pageColor || '#ffffff');
 
     var page = global.document.createElement('div');
@@ -128,7 +197,6 @@
       page.classList.add('mobile-reflow-page');
     }
 
-    // Page Border
     if (ps.pageBorder && ps.pageBorder.enabled) {
       var borderDiv = global.document.createElement('div');
       borderDiv.className = 'doc-page-border-frame';
@@ -136,7 +204,6 @@
       page.appendChild(borderDiv);
     }
 
-    // Watermark
     if (ps.watermark && ps.watermark.type && ps.watermark.type !== 'none') {
       var wm = global.document.createElement('div');
       wm.className = 'doc-watermark';
@@ -155,7 +222,6 @@
       page.appendChild(wm);
     }
 
-    // Margin Guide Box (Print Mode only, auto-hides while typing or Focus Mode)
     if (state.mode === 'print') {
       var guide = global.document.createElement('div');
       guide.className = 'margin-guide-box';
@@ -166,7 +232,6 @@
       page.appendChild(guide);
     }
 
-    // Left Margin Writing Area (Works on any document when enabled or left margin >= 10mm)
     var showLeftMargin = !!ps.leftMarginEnabled || !!ps.leftMarginText;
     if (showLeftMargin && (state.mode === 'mobile' || metrics.leftMm >= 8)) {
       var noteEl = global.document.createElement('div');
@@ -186,27 +251,11 @@
       page.appendChild(noteEl);
     }
 
-    // Header Zone (Visible if headerEnabled, headerText exists, or Page Number is at Top)
-    if (ps.headerEnabled || ps.headerText || pnInHeader) {
-      var header = global.document.createElement('div');
-      header.className = 'doc-header-zone' + (pnInHeader ? ' ' + hAlignClass : '');
-      var hText = global.document.createElement('div');
-      hText.className = 'doc-header-text';
-      hText.contentEditable = doc.locked ? 'false' : 'true';
-      hText.textContent = ps.headerText || '';
-      attachAvroEditable(hText, function () {
-        doc.pageSetup.headerText = hText.textContent;
-        syncHeadersAndFooters(pageNumber);
-        EWE.doc.markDirty();
-      });
-      header.appendChild(hText);
-      if (pnInHeader) {
-        header.appendChild(makePageNumberBadge(pnCfg, pageNumber, totalPages));
-      }
-      page.appendChild(header);
+    var hasHeaderContent = ps.headerEnabled || ps.headerLeft || ps.headerCenter || ps.headerRight || ps.headerText || pnInHeader;
+    if (hasHeaderContent) {
+      page.appendChild(buildHfZone('header', doc, pageNumber, totalPages));
     }
 
-    // Stamp Paper Top Gap on Page 1 (in Print Layout)
     if (state.mode === 'print' && pageNumber === 1 && metrics.stampGapMm > 0) {
       var gap = global.document.createElement('div');
       gap.className = 'doc-stamp-gap';
@@ -215,7 +264,6 @@
       page.appendChild(gap);
     }
 
-    // Page Lock Indicator
     var isPageLocked = doc.locked || (Array.isArray(doc.lockedPages) && doc.lockedPages.indexOf(pageNumber) !== -1);
     if (isPageLocked) {
       var lockBadge = global.document.createElement('div');
@@ -224,7 +272,6 @@
       page.appendChild(lockBadge);
     }
 
-    // Main Editable Body
     var bodyEl = global.document.createElement('div');
     bodyEl.className = 'doc-page-body';
     if (isPageLocked) bodyEl.classList.add('page-locked');
@@ -235,24 +282,9 @@
     attachBodyListeners(bodyEl);
     page.appendChild(bodyEl);
 
-    // Footer Zone (Visible if footerEnabled, footerText exists, or Page Number is at Bottom)
-    if (ps.footerEnabled || ps.footerText || pnInFooter) {
-      var footer = global.document.createElement('div');
-      footer.className = 'doc-footer-zone' + (pnInFooter ? ' ' + hAlignClass : '');
-      var fText = global.document.createElement('div');
-      fText.className = 'doc-footer-text';
-      fText.contentEditable = doc.locked ? 'false' : 'true';
-      fText.textContent = ps.footerText || '';
-      attachAvroEditable(fText, function () {
-        doc.pageSetup.footerText = fText.textContent;
-        syncHeadersAndFooters(pageNumber);
-        EWE.doc.markDirty();
-      });
-      footer.appendChild(fText);
-      if (pnInFooter) {
-        footer.appendChild(makePageNumberBadge(pnCfg, pageNumber, totalPages));
-      }
-      page.appendChild(footer);
+    var hasFooterContent = ps.footerEnabled || ps.footerLeft || ps.footerCenter || ps.footerRight || ps.footerText || pnInFooter;
+    if (hasFooterContent) {
+      page.appendChild(buildHfZone('footer', doc, pageNumber, totalPages));
     }
 
     return page;
@@ -292,10 +324,13 @@
     pages.forEach(function (pg, i) {
       var idx = i + 1;
       if (idx !== sourcePageIdx) {
-        var h = pg.querySelector('.doc-header-text');
-        if (h) h.textContent = ps.headerText || '';
-        var ft = pg.querySelector('.doc-footer-text');
-        if (ft) ft.textContent = ps.footerText || '';
+        var slots = pg.querySelectorAll('.doc-hf-slot');
+        slots.forEach(function (sl) {
+          var z = sl.dataset.hfZone;
+          var pos = sl.dataset.hfPos;
+          var key = z + (pos === 'left' ? 'Left' : (pos === 'center' ? 'Center' : 'Right'));
+          sl.textContent = ps[key] || '';
+        });
       }
       var pn = pg.querySelector('.doc-page-number');
       if (pn) pn.textContent = formatPageNumber(pnCfg, idx, total);
@@ -303,6 +338,10 @@
   }
 
   function attachBodyListeners(bodyEl) {
+    bodyEl.addEventListener('focus', function () {
+      hideHfContextBar();
+    });
+
     bodyEl.addEventListener('compositionstart', function () {
       state.isComposing = true;
     });
@@ -339,6 +378,7 @@
       EWE.doc.saveSelection();
       EWE.doc.markDirty();
       scheduleReflow();
+      syncZoomBoxSize();
     });
 
     bodyEl.addEventListener('keyup', function () {
@@ -441,14 +481,13 @@
       var mobileBody = mobilePage.querySelector('.doc-page-body');
       mobileBody.innerHTML = doc.contentHtml || '<p><br></p>';
       container.appendChild(mobilePage);
-      container.style.transform = 'none';
       state.isReflowing = false;
       updateRulers(doc, metrics);
+      applyZoomToContainer();
       updateStatusStats();
       return;
     }
 
-    // Print Layout Mode: Auto Multi-Page Pagination
     var blocks = normalizeBlocksFromHtml(doc.contentHtml);
     var currentPageNum = 1;
     var currentPage = buildPageElement(currentPageNum, 1, doc, metrics);
@@ -556,29 +595,28 @@
     }, 240);
   }
 
-  /* ========================================================================
-     Direct Focus Helpers for Header, Footer & Left Margin
-     ======================================================================== */
-  function focusHeader() {
+  function focusHeaderFooterSlot(zone, pos) {
     var doc = EWE.doc.getCurrent();
-    doc.pageSetup.headerEnabled = true;
+    if (zone === 'header') doc.pageSetup.headerEnabled = true;
+    else doc.pageSetup.footerEnabled = true;
     renderDocument(false);
-    var el = global.document.querySelector('.doc-header-text');
+    var p = pos || 'left';
+    var pages = global.document.querySelectorAll('#pagesContainer .doc-page');
+    var targetPg = pages[Math.max(0, (state.activeHfPage || 1) - 1)] || pages[0];
+    var el = targetPg && targetPg.querySelector('.doc-hf-slot[data-hf-zone="' + zone + '"][data-hf-pos="' + p + '"]');
     if (el) {
       el.focus();
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showHfContextBar(zone, state.activeHfPage || 1);
     }
   }
 
+  function focusHeader() {
+    focusHeaderFooterSlot('header', 'left');
+  }
+
   function focusFooter() {
-    var doc = EWE.doc.getCurrent();
-    doc.pageSetup.footerEnabled = true;
-    renderDocument(false);
-    var el = global.document.querySelector('.doc-footer-text');
-    if (el) {
-      el.focus();
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    focusHeaderFooterSlot('footer', 'left');
   }
 
   function toggleAndFocusLeftMargin() {
@@ -597,9 +635,6 @@
     EWE.doc.markDirty('Left Margin Note');
   }
 
-  /* ========================================================================
-     Rulers & Draggable 0mm Margin Handles (All 4 Sides Down to 0.0mm)
-     ======================================================================== */
   function showMarginToast(side, mm) {
     var toast = global.document.getElementById('marginToast');
     if (!toast) return;
@@ -650,7 +685,6 @@
       leftScale.appendChild(tickV);
     }
 
-    // Clamp handle visual center safely so 0mm handles remain grabbable
     if (leftHandle) leftHandle.style.left = Math.max(8, Math.round(mmToPx(metrics.leftMm) * scaleFactor)) + 'px';
     if (rightHandle) rightHandle.style.left = Math.min(wPx - 8, Math.round((metrics.widthPx - mmToPx(metrics.rightMm)) * scaleFactor)) + 'px';
     if (topHandle) topHandle.style.top = Math.max(8, Math.round(mmToPx(metrics.topMm) * scaleFactor)) + 'px';
@@ -675,7 +709,6 @@
           var dxMm = pxToMm((ev.clientX - startX) / scaleFactor);
           var dyMm = pxToMm((ev.clientY - startY) / scaleFactor);
           var next = startVal;
-          // 0 mm minimum allowed on ALL 4 sides!
           if (marginKey === 'left') next = Math.max(0, Math.min(90, startVal + dxMm));
           if (marginKey === 'right') next = Math.max(0, Math.min(90, startVal - dxMm));
           if (marginKey === 'top') next = Math.max(0, Math.min(90, startVal + dyMm));
@@ -704,29 +737,74 @@
   }
 
   /* ========================================================================
-     Zoom, Pinch-to-Zoom & Dual Mode Switch
+     Zoom & Full 4-Way Panning in BOTH Mobile View & Print View
      ======================================================================== */
+  function syncZoomBoxSize() {
+    var container = global.document.getElementById('pagesContainer');
+    var zoomBox = global.document.getElementById('pageZoomBox');
+    if (!container || !zoomBox) return;
+
+    var scale = state.zoom / 100;
+    if (state.mode === 'mobile' && state.zoom === 100) {
+      zoomBox.style.width = '';
+      zoomBox.style.height = '';
+      return;
+    }
+
+    var w = container.offsetWidth || container.scrollWidth;
+    var h = container.offsetHeight || container.scrollHeight;
+    if (w > 0 && h > 0) {
+      zoomBox.style.width = Math.ceil(w * scale) + 'px';
+      zoomBox.style.height = Math.ceil(h * scale) + 'px';
+    }
+  }
+
   function applyZoomToContainer() {
     var container = global.document.getElementById('pagesContainer');
     var label = global.document.getElementById('zoomPercentLabel');
     var statusZ = global.document.getElementById('statusZoom');
     if (container) {
-      container.style.transform = state.mode === 'print' ? ('scale(' + (state.zoom / 100) + ')') : 'none';
+      if (state.mode === 'mobile' && state.zoom === 100) {
+        container.style.transform = 'none';
+      } else {
+        container.style.transform = 'scale(' + (state.zoom / 100) + ')';
+      }
+      syncZoomBoxSize();
     }
     if (label) label.textContent = state.zoom + '%';
     if (statusZ) statusZ.textContent = state.zoom + '%';
   }
 
   function setZoom(percent) {
-    state.zoom = Math.max(45, Math.min(250, Math.round(percent)));
+    var prevScale = state.zoom / 100;
+    var nextZoom = Math.max(45, Math.min(260, Math.round(percent)));
+    var nextScale = nextZoom / 100;
+    var vp = global.document.getElementById('editorViewport');
+
+    var centerRatioX = 0.5, centerRatioY = 0;
+    if (vp && vp.scrollWidth > 0 && vp.scrollHeight > 0) {
+      centerRatioX = (vp.scrollLeft + vp.clientWidth / 2) / vp.scrollWidth;
+      centerRatioY = (vp.scrollTop + vp.clientHeight / 2) / vp.scrollHeight;
+    }
+
+    state.zoom = nextZoom;
     applyZoomToContainer();
     if (state.mode === 'print') {
       var doc = EWE.doc.getCurrent();
       updateRulers(doc, getPageMetrics(doc));
     }
+
+    if (vp && prevScale !== nextScale && nextZoom !== 100) {
+      vp.scrollLeft = Math.max(0, centerRatioX * vp.scrollWidth - vp.clientWidth / 2);
+      vp.scrollTop = Math.max(0, centerRatioY * vp.scrollHeight - vp.clientHeight / 2);
+    }
   }
 
   function fitZoom() {
+    if (state.mode === 'mobile') {
+      setZoom(100);
+      return;
+    }
     var vp = global.document.getElementById('editorViewport');
     if (!vp) return;
     var doc = EWE.doc.getCurrent();
@@ -759,24 +837,76 @@
   function initPinchZoom() {
     var vp = global.document.getElementById('editorViewport');
     if (!vp) return;
+    var isPinching = false;
     var startDist = 0;
     var startZoom = 100;
 
     vp.addEventListener('touchstart', function (e) {
-      if (e.touches.length === 2 && state.mode === 'print') {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        isPinching = true;
         startDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
         startZoom = state.zoom;
       }
-    }, { passive: true });
+    }, { passive: false });
 
     vp.addEventListener('touchmove', function (e) {
-      if (e.touches.length === 2 && startDist > 0 && state.mode === 'print') {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
         var dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (!isPinching || startDist <= 0) {
+          isPinching = true;
+          startDist = dist;
+          startZoom = state.zoom;
+          return;
+        }
         setZoom(startZoom * (dist / startDist));
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    vp.addEventListener('touchend', function () { startDist = 0; }, { passive: true });
+    vp.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) {
+        isPinching = false;
+        startDist = 0;
+      }
+    }, { passive: true });
+    vp.addEventListener('touchcancel', function () {
+      isPinching = false;
+      startDist = 0;
+    }, { passive: true });
+  }
+
+  function initGlobalSelectionAndHfBar() {
+    global.document.addEventListener('selectionchange', function () {
+      if (global.document.body.getAttribute('data-view') !== 'editor') return;
+      EWE.doc.saveSelection();
+      if (EWE.formatting && typeof EWE.formatting.refreshToolbarState === 'function') {
+        EWE.formatting.refreshToolbarState();
+      }
+    });
+
+    var container = global.document.getElementById('pagesContainer');
+    if (container && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(syncZoomBoxSize).observe(container);
+    }
+
+    var hfBar = global.document.getElementById('contextHfBar');
+    if (hfBar) {
+      hfBar.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-hf-focus]');
+        if (btn) {
+          focusHeaderFooterSlot(state.activeHfZone || 'header', btn.dataset.hfFocus);
+        }
+      });
+    }
+    var doneBtn = global.document.getElementById('btnHfDone');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', function () {
+        hideHfContextBar();
+        var body = global.document.querySelector('.doc-page-body');
+        if (body) body.focus();
+      });
+    }
   }
 
   function updateStatusStats() {
@@ -798,6 +928,7 @@
   function init() {
     initRulerDragHandles();
     initPinchZoom();
+    initGlobalSelectionAndHfBar();
   }
 
   EWE.pagination = {
@@ -811,12 +942,14 @@
     scheduleReflow: scheduleReflow,
     focusHeader: focusHeader,
     focusFooter: focusFooter,
+    focusHeaderFooterSlot: focusHeaderFooterSlot,
     toggleAndFocusLeftMargin: toggleAndFocusLeftMargin,
     setMode: setMode,
     getMode: function () { return state.mode; },
     setZoom: setZoom,
     getZoom: function () { return state.zoom; },
     fitZoom: fitZoom,
+    syncZoomBoxSize: syncZoomBoxSize,
     setPanLock: setPanLock,
     updateStatusStats: updateStatusStats,
     syncHeadersAndFooters: syncHeadersAndFooters
