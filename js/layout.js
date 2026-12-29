@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Page Setup, 6-Position Page Numbers,
-   3-Slot Header/Footer (Left/Center/Right), 0mm Margins, Columns & Watermark
+   3-Slot Header/Footer, Multi-Color/Custom Page Background & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -36,12 +36,9 @@
     if (lmBtn) {
       lmBtn.classList.toggle('active', !!(ps.leftMarginEnabled || ps.leftMarginText));
     }
-    global.document.documentElement.style.setProperty('--paper-bg', ps.pageColor || '#ffffff');
+    global.document.documentElement.style.setProperty('--paper-bg', ps.pageBgCss || ps.pageColor || '#ffffff');
   }
 
-  /* ========================================================================
-     Dedicated Page Number Modal (Left / Center / Right + Top / Bottom)
-     ======================================================================== */
   function openPageNumberModal() {
     var doc = EWE.doc.getCurrent();
     var ps = doc.pageSetup;
@@ -355,29 +352,71 @@
 
   function openPageColorModal() {
     var ps = EWE.doc.getCurrent().pageSetup;
-    var swatches = [
+    var mode = ps.pageBgCss ? 'multi' : 'solid';
+    var curSolid = ps.pageColor || '#ffffff';
+    var curBgCss = ps.pageBgCss || '';
+
+    var solidSwatches = [
       ['#ffffff', 'White'],
       ['#fdf6e3', 'Warm Cream'],
       ['#eef6ff', 'Soft Blue'],
       ['#eefaf0', 'Mint Green'],
       ['#fff1f2', 'Soft Rose'],
+      ['#fef9c3', 'Lemon Paper'],
+      ['#f3e8ff', 'Lavender'],
       ['#f1f5f9', 'Light Gray']
     ];
-    var swatchHtml = swatches.map(function (s) {
+    var multiPresets = [
+      ['Sky Mist', 'linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)', '#eff6ff'],
+      ['Sunset Pastel', 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fce7f3 100%)', '#fff7ed'],
+      ['Mint Ocean', 'linear-gradient(180deg, #ecfdf5 0%, #cffafe 100%)', '#ecfdf5'],
+      ['Rainbow Soft', 'linear-gradient(135deg, #fef2f2 0%, #fef9c3 28%, #dcfce7 55%, #dbeafe 80%, #f3e8ff 100%)', '#fef2f2'],
+      ['Cream Gold', 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)', '#fffbeb'],
+      ['Rose Lavender', 'linear-gradient(135deg, #fdf2f8 0%, #ede9fe 100%)', '#fdf2f8']
+    ];
+
+    var solidHtml = solidSwatches.map(function (s) {
       return '<button type="button" class="paper-swatch" data-pc="' + s[0] + '" title="' + s[1] + '" style="background:' + s[0] + ';"></button>';
+    }).join('');
+    var multiHtml = multiPresets.map(function (m) {
+      return '<button type="button" class="paper-swatch" data-grad="' + m[1] + '" data-fb="' + m[2] + '" title="' + m[0] + '" style="background:' + m[1] + ';"></button>';
     }).join('');
 
     EWE.ui.openModal({
-      title: '🎨 পেজের রঙ পরিবর্তন (Page Color)',
+      title: '🎨 পেজের রঙ ও মাল্টি-কালার (Page Color)',
       html:
-        '<div class="paper-swatch-row">' + swatchHtml + '</div>' +
-        '<div class="field-group" style="margin-top:6px;"><label class="field-label">কাস্টম রঙ বেছে নিন</label><input id="pgColorPick" type="color" value="' + (ps.pageColor || '#ffffff') + '" style="width:100%;height:46px;" /></div>',
+        '<div id="pcPreview" style="height:44px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;color:#111827;font-weight:600;background:' + (curBgCss || curSolid) + ';">পেজের রঙ প্রিভিউ</div>' +
+        '<div class="field-group"><label class="field-label">একক ও কাস্টম রঙ (Solid Color)</label>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + solidHtml + '<input id="pgColorPick" type="color" value="' + curSolid + '" style="width:40px;height:34px;border:none;background:transparent;" title="কাস্টম একক রঙ" /></div>' +
+        '</div>' +
+        '<div class="field-group"><label class="field-label">মাল্টি-কালার রেডিমেড (Multi-Color Gradient)</label>' +
+          '<div class="paper-swatch-row">' + multiHtml + '</div>' +
+        '</div>' +
+        '<div class="field-group" style="padding:8px;border:1px solid rgba(255,255,255,0.12);border-radius:8px;">' +
+          '<label class="field-label">নিজের মতো ২/৩ রঙের মাল্টি-কালার বানান:</label>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<label class="checkbox-inline">C1 <input id="pgGradC1" type="color" value="#eff6ff" /></label>' +
+            '<label class="checkbox-inline">C2 <input id="pgGradC2" type="color" value="#fce7f3" /></label>' +
+            '<label class="checkbox-inline"><input id="pgGradUseC3" type="checkbox" /> C3 <input id="pgGradC3" type="color" value="#fef9c3" /></label>' +
+            '<select id="pgGradDir" class="form-select" style="padding:4px 6px;font-size:12px;">' +
+              '<option value="180deg">উপর → নিচ</option>' +
+              '<option value="90deg">বাম → ডান</option>' +
+              '<option value="135deg">কোনা-কুণি</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>',
       buttons: [
         {
-          label: 'Apply Color',
+          label: 'Apply Page Color',
           className: 'btn btn-primary',
           onClick: function () {
-            ps.pageColor = global.document.getElementById('pgColorPick').value;
+            if (mode === 'multi') {
+              ps.pageBgCss = curBgCss;
+              ps.pageColor = curSolid;
+            } else {
+              ps.pageBgCss = '';
+              ps.pageColor = curSolid;
+            }
             EWE.ui.closeModal();
             syncUiFromDoc();
             EWE.doc.markDirty('Page Color');
@@ -388,6 +427,7 @@
           label: 'Reset White',
           className: 'btn',
           onClick: function () {
+            ps.pageBgCss = '';
             ps.pageColor = '#ffffff';
             EWE.ui.closeModal();
             syncUiFromDoc();
@@ -397,10 +437,51 @@
         }
       ],
       onMount: function (body) {
-        body.querySelectorAll('.paper-swatch').forEach(function (b) {
+        var preview = body.querySelector('#pcPreview');
+        var solidInp = body.querySelector('#pgColorPick');
+        var c1 = body.querySelector('#pgGradC1');
+        var c2 = body.querySelector('#pgGradC2');
+        var c3 = body.querySelector('#pgGradC3');
+        var useC3 = body.querySelector('#pgGradUseC3');
+        var dir = body.querySelector('#pgGradDir');
+
+        body.querySelectorAll('.paper-swatch[data-pc]').forEach(function (b) {
           b.addEventListener('click', function () {
-            body.querySelector('#pgColorPick').value = b.dataset.pc;
+            mode = 'solid';
+            curSolid = b.dataset.pc;
+            curBgCss = '';
+            solidInp.value = curSolid;
+            preview.style.background = curSolid;
           });
+        });
+
+        solidInp.addEventListener('input', function () {
+          mode = 'solid';
+          curSolid = solidInp.value;
+          curBgCss = '';
+          preview.style.background = curSolid;
+        });
+
+        body.querySelectorAll('.paper-swatch[data-grad]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            mode = 'multi';
+            curBgCss = b.dataset.grad;
+            curSolid = b.dataset.fb || '#ffffff';
+            preview.style.background = curBgCss;
+          });
+        });
+
+        var updateCustomGrad = function () {
+          mode = 'multi';
+          curSolid = c1.value;
+          curBgCss = useC3.checked
+            ? ('linear-gradient(' + dir.value + ', ' + c1.value + ' 0%, ' + c2.value + ' 50%, ' + c3.value + ' 100%)')
+            : ('linear-gradient(' + dir.value + ', ' + c1.value + ' 0%, ' + c2.value + ' 100%)');
+          preview.style.background = curBgCss;
+        };
+        [c1, c2, c3, useC3, dir].forEach(function (el) {
+          el.addEventListener('input', updateCustomGrad);
+          el.addEventListener('change', updateCustomGrad);
         });
       }
     });
