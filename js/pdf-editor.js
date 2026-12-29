@@ -1,8 +1,8 @@
 /* ==========================================================================
-   EASY WORD EDITOR - PDF Edit & White-out Studio
-   Features: Zoom In/Out/Fit/Pinch, Drag Move & Corner Resize Handle,
-   Ink & Paper Eyedroppers, Exact Style Match (Bold/Italic/Under/Font/Size/BG),
-   Smart Tap-to-Replace & High-DPI Bangla Export
+   EASY WORD EDITOR - PDF Edit & Smart Auto-Color Erase Studio
+   Features: Zoom In/Out/Fit/Pinch + Full 4-Way Pan/Scroll,
+   Auto Page-Color Sampling Eraser, Drag Move & Corner Resize Handle,
+   Ink & Paper Eyedroppers, Exact Style Match & High-DPI Bangla Export
    Shared Namespace: window.EWE.pdfEditor
    ========================================================================== */
 (function (global) {
@@ -18,15 +18,17 @@
     totalPages: 0,
     renderScale: 2.0,
     viewZoom: 100,
-    tool: 'select', // 'select' | 'replace' | 'whiteout' | 'text' | 'check' | 'sign' | 'pick-paper' | 'pick-ink'
+    tool: 'select', // 'select' | 'pan' | 'replace' | 'whiteout' | 'text' | 'check' | 'sign' | 'pick-paper' | 'pick-ink'
     overlaysByPage: {},
     dragging: false,
-    dragMode: null, // 'move' | 'resize' | 'whiteout-draw'
+    dragMode: null, // 'move' | 'resize' | 'whiteout-draw' | 'pan-scroll'
     dragStart: null,
     dragEnd: null,
     selectedItemIdx: -1,
     dragOffset: null,
-    resizeStart: null
+    resizeStart: null,
+    panStart: null,
+    activeWhiteoutPreviewColor: '#ffffff'
   };
 
   function ensureWorker() {
@@ -50,6 +52,13 @@
     var bg = global.document.getElementById('pdfBgCanvas');
     var ov = global.document.getElementById('pdfOverlayCanvas');
     var lbl = global.document.getElementById('pdfZoomLabel');
+    var area = global.document.getElementById('pdfEditorCanvasArea');
+
+    var prevW = stage ? stage.offsetWidth : 0;
+    var prevH = stage ? stage.offsetHeight : 0;
+    var ratioX = (area && prevW > 0) ? (area.scrollLeft + area.clientWidth / 2) / Math.max(1, area.scrollWidth) : 0.5;
+    var ratioY = (area && prevH > 0) ? (area.scrollTop + area.clientHeight / 2) / Math.max(1, area.scrollHeight) : 0;
+
     if (stage && bg && bg.width > 0) {
       var w = Math.round((bg.width / state.renderScale) * (state.viewZoom / 100));
       var h = Math.round((bg.height / state.renderScale) * (state.viewZoom / 100));
@@ -60,6 +69,10 @@
       if (ov) {
         ov.style.width = '100%';
         ov.style.height = '100%';
+      }
+      if (area && prevW > 0 && prevW !== w) {
+        area.scrollLeft = Math.max(0, ratioX * area.scrollWidth - area.clientWidth / 2);
+        area.scrollTop = Math.max(0, ratioY * area.scrollHeight - area.clientHeight / 2);
       }
     }
     if (lbl) lbl.textContent = state.viewZoom + '%';
@@ -84,6 +97,11 @@
     var inkBtn = global.document.getElementById('btnPdfPickInk');
     if (paperBtn) paperBtn.classList.toggle('active', toolName === 'pick-paper');
     if (inkBtn) inkBtn.classList.toggle('active', toolName === 'pick-ink');
+
+    var ov = global.document.getElementById('pdfOverlayCanvas');
+    if (ov) {
+      ov.style.cursor = toolName === 'pan' ? 'grab' : (toolName === 'select' ? 'default' : 'crosshair');
+    }
   }
 
   function measureTextBox(item, ctx) {
@@ -218,7 +236,6 @@
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 3]);
         ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
-        // Bottom-right corner resize handle
         ctx.setLineDash([]);
         ctx.fillStyle = '#2563eb';
         ctx.fillRect(bx + bw - 10, by + bh - 10, 20, 20);
@@ -247,7 +264,7 @@
       var w = Math.abs(state.dragEnd.x - state.dragStart.x);
       var h = Math.abs(state.dragEnd.y - state.dragStart.y);
       ctx.save();
-      ctx.fillStyle = global.document.getElementById('inpPdfWhiteColor').value || '#ffffff';
+      ctx.fillStyle = state.activeWhiteoutPreviewColor || global.document.getElementById('inpPdfWhiteColor').value || '#ffffff';
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = '#3b82f6';
       ctx.setLineDash([4, 3]);
@@ -270,26 +287,39 @@
   function sampleInkAndPaperColors(x, y, w, h) {
     var bg = global.document.getElementById('pdfBgCanvas');
     if (!bg) return { ink: '#111827', paper: '#ffffff' };
-    var sx = Math.max(0, Math.round(x));
-    var sy = Math.max(0, Math.round(y));
-    var sw = Math.max(4, Math.min(bg.width - sx, Math.round(w || 40)));
-    var sh = Math.max(4, Math.min(bg.height - sy, Math.round(h || 24)));
+
+    var pad = 4;
+    var sx = Math.max(0, Math.round(x - pad));
+    var sy = Math.max(0, Math.round(y - pad));
+    var sw = Math.max(6, Math.min(bg.width - sx, Math.round((w || 40) + pad * 2)));
+    var sh = Math.max(6, Math.min(bg.height - sy, Math.round((h || 24) + pad * 2)));
     var data = bg.getContext('2d').getImageData(sx, sy, sw, sh).data;
 
+    var pixels = [];
     var darkestVal = 999, inkRgb = [17, 24, 39];
-    var brightestVal = -1, paperRgb = [255, 255, 255];
+    var step = Math.max(1, Math.floor((sw * sh) / 900));
 
-    for (var i = 0; i < data.length; i += 4) {
-      var lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+    for (var p = 0; p < sw * sh; p += step) {
+      var i = p * 4;
+      var r = data[i], g = data[i + 1], b = data[i + 2];
+      var lum = r * 0.299 + g * 0.587 + b * 0.114;
       if (lum < darkestVal) {
         darkestVal = lum;
-        inkRgb = [data[i], data[i + 1], data[i + 2]];
+        inkRgb = [r, g, b];
       }
-      if (lum > brightestVal) {
-        brightestVal = lum;
-        paperRgb = [data[i], data[i + 1], data[i + 2]];
-      }
+      pixels.push({ lum: lum, r: r, g: g, b: b });
     }
+
+    pixels.sort(function (a, b) { return b.lum - a.lum; });
+    var takeCount = Math.max(1, Math.floor(pixels.length * 0.25));
+    var sumR = 0, sumG = 0, sumB = 0;
+    for (var k = 0; k < takeCount; k++) {
+      sumR += pixels[k].r;
+      sumG += pixels[k].g;
+      sumB += pixels[k].b;
+    }
+    var paperRgb = [Math.round(sumR / takeCount), Math.round(sumG / takeCount), Math.round(sumB / takeCount)];
+
     var toHex = function (rgb) {
       return '#' + rgb.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
     };
@@ -297,6 +327,17 @@
       ink: darkestVal < 200 ? toHex(inkRgb) : '#111827',
       paper: toHex(paperRgb)
     };
+  }
+
+  function resolveEraseColorForBox(x, y, w, h) {
+    var autoChk = global.document.getElementById('chkPdfAutoEraseColor');
+    var colorInp = global.document.getElementById('inpPdfWhiteColor');
+    if (autoChk && autoChk.checked) {
+      var cols = sampleInkAndPaperColors(x, y, w, h);
+      if (colorInp) colorInp.value = cols.paper;
+      return cols.paper;
+    }
+    return (colorInp && colorInp.value) || '#ffffff';
   }
 
   function openAddOrEditTextModal(opts) {
@@ -425,7 +466,6 @@
 
         if (best) {
           var cols = sampleInkAndPaperColors(best.x, best.y, best.w, best.h);
-          // Add white-out mask over original PDF text automatically
           getPageOverlays(state.currentPage).push({
             type: 'whiteout',
             x: best.x - 2,
@@ -445,7 +485,6 @@
             hasBg: false
           });
         } else {
-          // Scanned PDF fallback: sample colors at tap area and place text with paper background cover
           var scannedCols = sampleInkAndPaperColors(pt.x - 25, pt.y - 14, 70, 32);
           openAddOrEditTextModal({
             x: pt.x - 10,
@@ -528,7 +567,7 @@
     if (!item) return false;
     var bx = item.x + (item.w || 80);
     var by = item.y + (item.h || 24);
-    return pt.x >= bx - 22 && pt.x <= bx + 26 && pt.y >= by - 22 && pt.y <= by + 26;
+    return pt.x >= bx - 24 && pt.x <= bx + 28 && pt.y >= by - 24 && pt.y <= by + 28;
   }
 
   function hitTestItem(items, pt) {
@@ -548,6 +587,9 @@
     var area = global.document.getElementById('pdfEditorCanvasArea');
     if (!ov) return;
 
+    ov.style.touchAction = 'none';
+
+    var activePointers = {};
     var getPt = function (e) {
       var rect = ov.getBoundingClientRect();
       return {
@@ -558,12 +600,33 @@
 
     ov.addEventListener('pointerdown', function (e) {
       if (!state.pdfDocProxy) return;
+      activePointers[e.pointerId] = true;
+      if (Object.keys(activePointers).length > 1) {
+        state.dragging = false;
+        state.dragMode = null;
+        return;
+      }
+
       var pt = getPt(e);
       var items = getPageOverlays(state.currentPage);
+
+      if (state.tool === 'pan') {
+        state.dragging = true;
+        state.dragMode = 'pan-scroll';
+        state.panStart = {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          scrollLeft: area ? area.scrollLeft : 0,
+          scrollTop: area ? area.scrollTop : 0
+        };
+        return;
+      }
 
       if (state.tool === 'pick-paper' || state.tool === 'pick-ink') {
         var sampled = samplePixelHex(pt.x, pt.y);
         if (state.tool === 'pick-paper') {
+          var autoChk = global.document.getElementById('chkPdfAutoEraseColor');
+          if (autoChk) autoChk.checked = false;
           global.document.getElementById('inpPdfWhiteColor').value = sampled;
           if (state.selectedItemIdx >= 0 && items[state.selectedItemIdx]) {
             var curIt = items[state.selectedItemIdx];
@@ -585,7 +648,6 @@
       }
 
       if (state.tool === 'select') {
-        // Check resize handle of currently selected item first
         if (state.selectedItemIdx >= 0 && items[state.selectedItemIdx] && isOnResizeHandle(items[state.selectedItemIdx], pt)) {
           var rItem = items[state.selectedItemIdx];
           state.dragging = true;
@@ -606,6 +668,16 @@
           state.dragging = true;
           state.dragMode = 'move';
           state.dragOffset = { dx: pt.x - sel.x, dy: pt.y - sel.y };
+        } else {
+          // Touching empty canvas in Select/Scroll mode smoothly pans in all 4 directions!
+          state.dragging = true;
+          state.dragMode = 'pan-scroll';
+          state.panStart = {
+            clientX: e.clientX,
+            clientY: e.clientY,
+            scrollLeft: area ? area.scrollLeft : 0,
+            scrollTop: area ? area.scrollTop : 0
+          };
         }
         redrawOverlays();
         syncSelectedBar();
@@ -622,6 +694,7 @@
         state.dragMode = 'whiteout-draw';
         state.dragStart = pt;
         state.dragEnd = pt;
+        state.activeWhiteoutPreviewColor = resolveEraseColorForBox(pt.x - 10, pt.y - 10, 20, 20);
       } else if (state.tool === 'text') {
         openAddOrEditTextModal({ x: pt.x, y: pt.y });
       } else if (state.tool === 'check') {
@@ -638,7 +711,14 @@
     });
 
     ov.addEventListener('pointermove', function (e) {
-      if (!state.dragging) return;
+      if (!state.dragging || Object.keys(activePointers).length > 1) return;
+
+      if (state.dragMode === 'pan-scroll' && area && state.panStart) {
+        area.scrollLeft = state.panStart.scrollLeft - (e.clientX - state.panStart.clientX);
+        area.scrollTop = state.panStart.scrollTop - (e.clientY - state.panStart.clientY);
+        return;
+      }
+
       var pt = getPt(e);
       var items = getPageOverlays(state.currentPage);
       var it = items[state.selectedItemIdx];
@@ -671,14 +751,17 @@
       }
     });
 
-    global.addEventListener('pointerup', function () {
+    var finishDrag = function (e) {
+      if (e && e.pointerId !== undefined) delete activePointers[e.pointerId];
       if (!state.dragging) return;
+
       if (state.dragMode === 'whiteout-draw' && state.dragStart && state.dragEnd) {
         var x = Math.min(state.dragStart.x, state.dragEnd.x);
         var y = Math.min(state.dragStart.y, state.dragEnd.y);
         var w = Math.abs(state.dragEnd.x - state.dragStart.x);
         var h = Math.abs(state.dragEnd.y - state.dragStart.y);
         if (w > 6 && h > 6) {
+          var eraseColor = resolveEraseColorForBox(x, y, w, h);
           var list = getPageOverlays(state.currentPage);
           list.push({
             type: 'whiteout',
@@ -686,7 +769,7 @@
             y: y,
             w: w,
             h: h,
-            color: global.document.getElementById('inpPdfWhiteColor').value || '#ffffff'
+            color: eraseColor
           });
           state.selectedItemIdx = list.length - 1;
           setPdfTool('select');
@@ -696,27 +779,47 @@
       state.dragMode = null;
       state.dragStart = null;
       state.dragEnd = null;
+      state.panStart = null;
       redrawOverlays();
       syncSelectedBar();
-    });
+    };
 
-    // Two-finger Pinch-to-Zoom on PDF Workspace
+    global.addEventListener('pointerup', finishDrag);
+    global.addEventListener('pointercancel', finishDrag);
+
     if (area) {
-      var pinchDist = 0, pinchZoom = 100;
+      var isPinching = false, pinchDist = 0, pinchZoom = 100;
       area.addEventListener('touchstart', function (e) {
         if (e.touches.length === 2) {
+          if (e.cancelable) e.preventDefault();
+          isPinching = true;
+          state.dragging = false;
+          state.dragMode = null;
           pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           pinchZoom = state.viewZoom;
         }
-      }, { passive: true });
+      }, { passive: false });
       area.addEventListener('touchmove', function (e) {
-        if (e.touches.length === 2 && pinchDist > 0) {
+        if (e.touches.length === 2) {
+          if (e.cancelable) e.preventDefault();
           var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          if (!isPinching || pinchDist <= 0) {
+            isPinching = true;
+            pinchDist = d;
+            pinchZoom = state.viewZoom;
+            return;
+          }
           state.viewZoom = Math.max(40, Math.min(300, Math.round(pinchZoom * (d / pinchDist))));
           applyPdfZoom();
         }
+      }, { passive: false });
+      area.addEventListener('touchend', function (e) {
+        if (e.touches.length < 2) { isPinching = false; pinchDist = 0; }
       }, { passive: true });
-      area.addEventListener('touchend', function () { pinchDist = 0; }, { passive: true });
+      area.addEventListener('touchcancel', function () {
+        isPinching = false;
+        pinchDist = 0;
+      }, { passive: true });
     }
   }
 
@@ -785,7 +888,7 @@
       var outName = state.fileName.replace(/\.pdf$/i, '') + '_edited.pdf';
       return EWE.storage.saveExportFile(blob, outName, 'application/pdf', 'PDF');
     }).then(function (res) {
-      EWE.ui.showToast('এডিটেড PDF সেভ হয়েছে: ' + (res.path || 'PDF'));
+      EWE.ui.showToast('এডিটেড PDF সেভ হয়েছে: ' + (res.path || 'Documents/EASY WORD EDITOR/PDF'));
     }).catch(function (err) {
       EWE.ui.showToast('PDF Export ত্রুটি: ' + (err && err.message ? err.message : 'Error'));
     });
@@ -826,7 +929,7 @@
         contentHtml: allText.join('')
       });
       EWE.app.openDocumentInEditor(doc);
-      EWE.storage.saveDocument(doc);
+      EWE.ui.showToast('PDF থেকে Word-এ আনা হয়েছে (সেভ করতে 💾 Save চাপুন)');
     });
   }
 
@@ -871,6 +974,11 @@
       });
     });
 
+    byId('inpPdfWhiteColor').addEventListener('input', function () {
+      var autoChk = byId('chkPdfAutoEraseColor');
+      if (autoChk) autoChk.checked = false;
+    });
+
     byId('btnPdfPickPaper').addEventListener('click', function () {
       setPdfTool('pick-paper');
       EWE.ui.showToast('কাগজের যেকোনো খালি জায়গায় ট্যাপ করে রঙ তুলুন');
@@ -880,7 +988,6 @@
       EWE.ui.showToast('PDF-এর যেকোনো অক্ষরের ওপর ট্যাপ করে কালার তুলুন');
     });
 
-    // Selected PDF Item Contextual Controls
     var getSelItem = function () {
       var list = getPageOverlays(state.currentPage);
       return (state.selectedItemIdx >= 0 && list[state.selectedItemIdx]) ? list[state.selectedItemIdx] : null;
