@@ -414,16 +414,19 @@ body[data-editor-mode="mobile"] .doc-right-margin-note:empty {
 .ewe-insert-obj.selected { outline: 2px dashed #3b82f6 !important; outline-offset: 2px; touch-action: none; }
 
 .ewe-line-box {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 30px; min-height: 20px; padding: 6px 2px;
+  display: inline-block;
+  min-width: 24px; min-height: 10px; padding: 2px 0;
   vertical-align: middle; cursor: move;
+}
+.ewe-line-box.selected {
+  min-height: 18px; padding: 6px 2px;
 }
 .ewe-line-bar { width: 100%; height: 0; pointer-events: none; }
 
 .ewe-image-wrap { position: relative; display: inline-block; max-width: 100%; margin: 4px; border: 1px solid transparent; }
 .ewe-image-overlay-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); outline: none; }
 
-.ewe-shape-box { position: relative; display: inline-block; margin: 6px; padding: 2px; vertical-align: middle; }
+.ewe-shape-box { position: relative; display: inline-block; margin: 4px; padding: 2px; vertical-align: middle; }
 .ewe-shape-box svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
 .ewe-text-box {
