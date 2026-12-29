@@ -141,7 +141,7 @@
         </nav>
 
         <div class="ribbon-panels">
-          <!-- TAB 1: COMPACT HOME (Font -> Size -> BIU -> 4-Align -> List -> Color/Highlight -> Pinned Tools) -->
+          <!-- TAB 1: COMPACT HOME (Font -> Size 1-72 -> S/L -> BIU -> 4-Align -> List -> Color/Highlight -> Pinned Tools) -->
           <div id="tab-home" class="ribbon-panel ribbon-home-compact active" role="tabpanel">
             <div class="home-scroll-track">
               <div class="tool-group">
@@ -165,12 +165,12 @@
                   <option value="'Open Sans', sans-serif">Open Sans</option>
                   <option value="'Merriweather', serif">Merriweather</option>
                 </select>
+                <select id="selFontSize" class="tool-select tool-select-size" aria-label="Font Size" title="ফন্ট সাইজ (1pt–72pt)"></select>
               </div>
 
               <div class="tool-group size-stepper-group">
-                <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="লেখা ছোট করুন">A−</button>
-                <button id="btnFontSizePicker" class="tool-btn size-readout" type="button" title="ফন্ট সাইজ (8pt–72pt)">14</button>
-                <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="লেখা বড় করুন">A+</button>
+                <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="ছোট করুন (S)"><b>S</b></button>
+                <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="বড় করুন (L)"><b>L</b></button>
               </div>
 
               <div class="tool-group">
@@ -238,7 +238,7 @@
             </div>
           </div>
 
-          <!-- TAB 3: LAYOUT -->
+          <!-- TAB 3: LAYOUT (Left & Right Margins are always editable directly!) -->
           <div id="tab-layout" class="ribbon-panel" role="tabpanel">
             <div class="tool-group">
               <button id="btnPageSetup" class="tool-btn" type="button">📄 Page Setup</button>
@@ -249,8 +249,6 @@
               <button id="btnEditHeader" class="tool-btn" type="button">📌 Header</button>
               <button id="btnEditFooter" class="tool-btn" type="button">📍 Footer</button>
               <button id="btnPageNumSetup" class="tool-btn tool-btn-accent" type="button">🔢 Page No.</button>
-              <button id="btnLeftMarginNote" class="tool-btn" type="button">📝 Left Margin</button>
-              <button id="btnRightMarginNote" class="tool-btn" type="button">📝 Right Margin</button>
               <button id="btnHeaderFooterSetup" class="tool-btn" type="button">📑 H/F All</button>
             </div>
             <div class="tool-group">
@@ -372,7 +370,7 @@
         <button id="btnHfDone" class="tool-btn tool-btn-accent" type="button">✓ Done</button>
       </div>
 
-      <!-- Contextual Selection Bars -->
+      <!-- Contextual Selection Bars for Insert Elements -->
       <div id="contextTableBar" class="context-bar glass-panel" hidden>
         <span class="ctx-label">Table:</span>
         <button data-tbl="addRowBelow" class="tool-btn" type="button">+Row</button>
@@ -388,20 +386,52 @@
 
       <div id="contextImageBar" class="context-bar glass-panel" hidden>
         <span class="ctx-label">Image:</span>
-        <button data-img="studio" class="tool-btn" type="button">Edit / Filters / Crop</button>
+        <button data-img="studio" class="tool-btn" type="button">Edit / Crop</button>
+        <button data-img="thin" class="tool-btn" type="button">− বর্ডার</button>
+        <button data-img="thick" class="tool-btn" type="button">+ বর্ডার</button>
         <button data-img="rotate" class="tool-btn" type="button">↻ 90°</button>
         <button data-img="flipH" class="tool-btn" type="button">⇆ Flip</button>
         <button data-img="wrap" class="tool-btn" type="button">Wrap/Pos</button>
+        <button data-img="float" class="tool-btn" type="button">📌 Float</button>
         <button data-img="overlayText" class="tool-btn" type="button">+Text Over</button>
         <button data-img="delete" class="tool-btn btn-danger-soft" type="button">Delete</button>
       </div>
 
       <div id="contextShapeBar" class="context-bar glass-panel" hidden>
         <span class="ctx-label">Shape:</span>
-        <button data-shp="edit" class="tool-btn" type="button">Color / Border</button>
+        <button data-shp="edit" class="tool-btn" type="button">Color</button>
+        <button data-shp="thin" class="tool-btn" type="button">− চিকন</button>
+        <span id="shpThickLabel" class="zoom-readout">2.5px</span>
+        <button data-shp="thick" class="tool-btn" type="button">+ মোটা</button>
         <button data-shp="rotate" class="tool-btn" type="button">↻ 15°</button>
-        <button data-shp="duplicate" class="tool-btn" type="button">Duplicate</button>
+        <button data-shp="float" class="tool-btn" type="button">📌 Float</button>
+        <button data-shp="duplicate" class="tool-btn" type="button">Copy</button>
         <button data-shp="delete" class="tool-btn btn-danger-soft" type="button">Delete</button>
+      </div>
+
+      <div id="contextLineBar" class="context-bar glass-panel" hidden>
+        <span class="ctx-label">Line:</span>
+        <button data-line="thin" class="tool-btn" type="button">− চিকন</button>
+        <span id="lineThickLabel" class="zoom-readout">1.5px</span>
+        <button data-line="thick" class="tool-btn" type="button">+ মোটা</button>
+        <button data-line="style" class="tool-btn" type="button">Solid/Dash</button>
+        <input id="inpLineColor" type="color" value="#111827" title="লাইনের রঙ" />
+        <button data-line="rotate" class="tool-btn" type="button">↻ 15°</button>
+        <button data-line="float" class="tool-btn" type="button">📌 Float</button>
+        <button data-line="dup" class="tool-btn" type="button">Copy</button>
+        <button data-line="del" class="tool-btn btn-danger-soft" type="button">Delete</button>
+      </div>
+
+      <div id="contextBoxBar" class="context-bar glass-panel" hidden>
+        <span class="ctx-label">Box:</span>
+        <button data-box="thin" class="tool-btn" type="button">− চিকন</button>
+        <span id="boxThickLabel" class="zoom-readout">1.5px</span>
+        <button data-box="thick" class="tool-btn" type="button">+ মোটা</button>
+        <input id="inpBoxBorderColor" type="color" value="#334155" title="বর্ডার রঙ" />
+        <input id="inpBoxBgColor" type="color" value="#ffffff" title="ভেতরের রঙ" />
+        <button data-box="float" class="tool-btn" type="button">📌 Float</button>
+        <button data-box="dup" class="tool-btn" type="button">Copy</button>
+        <button data-box="del" class="tool-btn btn-danger-soft" type="button">Delete</button>
       </div>
 
       <!-- Avro Live Yellow Preview Pill -->
@@ -441,8 +471,8 @@
         <button id="sqBold" class="tool-btn" type="button" title="Bold"><b>B</b></button>
         <button id="sqItalic" class="tool-btn" type="button" title="Italic"><i>I</i></button>
         <button id="sqUnderline" class="tool-btn" type="button" title="Underline"><u>U</u></button>
-        <button id="sqFontDec" class="tool-btn" type="button" title="ছোট">A−</button>
-        <button id="sqFontInc" class="tool-btn" type="button" title="বড়">A+</button>
+        <button id="sqFontDec" class="tool-btn" type="button" title="ছোট (S)"><b>S</b></button>
+        <button id="sqFontInc" class="tool-btn" type="button" title="বড় (L)"><b>L</b></button>
         <button id="sqAlignLeft" class="tool-btn" type="button" title="বামে">◧</button>
         <button id="sqAlignCenter" class="tool-btn" type="button" title="মাঝে">◫</button>
         <button id="sqAlignRight" class="tool-btn" type="button" title="ডানে">◨</button>
