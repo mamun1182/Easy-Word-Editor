@@ -19,16 +19,16 @@
 
     EWE.storage.listFolders().then(function (customFolders) {
       var fixed = [
-        { key: 'all', label: 'All Drafts' }
+        { key: 'all', label: 'All Saved' }
       ];
       customFolders.forEach(function (f) {
         fixed.push({ key: f, label: f });
       });
       fixed.push(
-        { key: 'exports-PDF', label: 'Downloads / PDF' },
-        { key: 'exports-Word', label: 'Downloads / Word' },
-        { key: 'exports-Images', label: 'Downloads / Images' },
-        { key: 'exports-Backups', label: 'Downloads / Backups' }
+        { key: 'exports-PDF', label: 'Documents / PDF' },
+        { key: 'exports-Word', label: 'Documents / Word' },
+        { key: 'exports-Images', label: 'Documents / Images' },
+        { key: 'exports-Backups', label: 'Documents / Backups' }
       );
 
       tabsWrap.innerHTML = '';
@@ -49,7 +49,7 @@
 
   function renderExportsList(subFolder, container) {
     if (!EWE.storage.isAndroidNative()) {
-      container.innerHTML = '<div class="empty-hint">Android APK-তে সেভ করা Downloads/EasyWordEditor/' + subFolder + ' ফাইলগুলো এখানে দেখা যাবে (ওয়েব ব্রাউজারে ফাইল সরাসরি আপনার ডিভাইসের Downloads-এ সেভ হয়)।</div>';
+      container.innerHTML = '<div class="empty-hint">Android APK-তে সেভ করা Documents/EASY WORD EDITOR/' + subFolder + ' ফাইলগুলো এখানে দেখা যাবে।</div>';
       return;
     }
 
@@ -65,7 +65,7 @@
     }
 
     if (items.length === 0) {
-      container.innerHTML = '<div class="empty-hint">এই ফোল্ডারে এখনো কোনো এক্সপোর্ট করা ফাইল নেই।</div>';
+      container.innerHTML = '<div class="empty-hint">Documents/EASY WORD EDITOR/' + subFolder + ' ফোল্ডারটি খালি।</div>';
       return;
     }
 
@@ -74,16 +74,35 @@
       var card = global.document.createElement('div');
       card.className = 'doc-item-card';
       var kb = Math.max(1, Math.round((it.size || 0) / 1024));
+      var isWord = subFolder === 'Word' && /\.docx$/i.test(it.name || '');
+
       card.innerHTML =
         '<div class="doc-item-info">' +
           '<div class="doc-item-title">' + it.name + '</div>' +
           '<div class="doc-item-meta">' + kb + ' KB • ' + new Date(it.modified || Date.now()).toLocaleString() + '</div>' +
         '</div>' +
         '<div class="doc-item-actions">' +
+          (isWord ? '<button class="btn btn-sm btn-exp-edit" type="button">Edit</button>' : '') +
           '<button class="btn btn-sm btn-exp-open" type="button">Open</button>' +
           '<button class="btn btn-sm btn-exp-share" type="button">Share</button>' +
           '<button class="btn btn-sm btn-danger-soft btn-exp-del" type="button">✕</button>' +
         '</div>';
+
+      var editBtn = card.querySelector('.btn-exp-edit');
+      if (editBtn && global.AndroidOffice.readExportBase64 && EWE.docx) {
+        editBtn.addEventListener('click', function () {
+          try {
+            var b64 = global.AndroidOffice.readExportBase64(subFolder, it.name);
+            if (!b64) return EWE.ui.showToast('ফাইল পড়া যায়নি');
+            var bin = atob(b64);
+            var bytes = new Uint8Array(bin.length);
+            for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+            EWE.docx.importDocxFile(bytes.buffer, it.name);
+          } catch (e) {
+            EWE.ui.showToast('DOCX খুলতে সমস্যা হয়েছে');
+          }
+        });
+      }
 
       card.querySelector('.btn-exp-open').addEventListener('click', function () {
         global.AndroidOffice.openExport(subFolder, it.name, it.mimeType || '*/*');
@@ -153,7 +172,7 @@
       });
 
       if (list.length === 0) {
-        container.innerHTML = '<div class="empty-hint">কোনো ডকুমেন্ট পাওয়া যায়নি।</div>';
+        container.innerHTML = '<div class="empty-hint">কোনো সেভ করা ডকুমেন্ট পাওয়া যায়নি।</div>';
         return;
       }
 
