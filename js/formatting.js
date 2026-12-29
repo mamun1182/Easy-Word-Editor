@@ -1,6 +1,5 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Home Tab Formatting, Selection-Safe Bold/Italic/Underline,
-   Alignment, Numbering, A+/A-, WordArt & Fonts
+   EASY WORD EDITOR - Home Tab Formatting, Bulletproof Selection & Caret Exit
    Shared Namespace: window.EWE.formatting
    ========================================================================== */
 (function (global) {
@@ -28,17 +27,78 @@
     if (sel && sel.rangeCount > 0 && isNodeInEditor(sel.anchorNode)) {
       return sel;
     }
-    EWE.doc.restoreSelection();
-    sel = global.getSelection && global.getSelection();
-    if (sel && sel.rangeCount > 0 && isNodeInEditor(sel.anchorNode)) {
-      return sel;
+
+    var saved = EWE.doc.getSavedRange ? EWE.doc.getSavedRange() : null;
+    var backupRange = null;
+    if (saved && saved.startContainer && global.document.contains(saved.startContainer)) {
+      backupRange = saved.cloneRange();
     }
+
     var body = EWE.doc.getActivePageBody();
     if (body) {
-      body.focus();
-      EWE.doc.restoreSelection();
+      if (global.document.activeElement !== body) {
+        body.focus();
+      }
+      if (backupRange) {
+        sel = global.getSelection && global.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(backupRange);
+          EWE.doc.saveSelection();
+          return sel;
+        }
+      }
     }
     return global.getSelection && global.getSelection();
+  }
+
+  function moveCaretOutsideInlineTags(tagList) {
+    var sel = global.getSelection && global.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    var range = sel.getRangeAt(0);
+    if (!range.collapsed) return;
+
+    var node = range.startContainer;
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    var body = el && el.closest && el.closest('.doc-page-body, .doc-hf-slot, .doc-left-margin-note');
+    if (!body) return;
+
+    var topTag = null;
+    var cur = el;
+    while (cur && cur !== body) {
+      if (cur.nodeType === 1 && tagList.indexOf(cur.tagName.toUpperCase()) !== -1) {
+        topTag = cur;
+      }
+      cur = cur.parentElement;
+    }
+    if (!topTag || !topTag.parentNode) return;
+
+    var afterRange = global.document.createRange();
+    afterRange.setStart(range.startContainer, range.startOffset);
+    afterRange.setEndAfter(topTag);
+    var tailFrag = afterRange.extractContents();
+
+    var zwsp = global.document.createTextNode('\u200B');
+    if (topTag.nextSibling) {
+      topTag.parentNode.insertBefore(zwsp, topTag.nextSibling);
+    } else {
+      topTag.parentNode.appendChild(zwsp);
+    }
+
+    var tailText = (tailFrag.textContent || '').replace(/\u200B/g, '');
+    if (tailText.length > 0 && zwsp.parentNode) {
+      if (zwsp.nextSibling) zwsp.parentNode.insertBefore(tailFrag, zwsp.nextSibling);
+      else zwsp.parentNode.appendChild(tailFrag);
+    }
+    if (!(topTag.textContent || '').replace(/\u200B/g, '').trim() && !topTag.querySelector('img,br')) {
+      topTag.remove();
+    }
+
+    var nr = global.document.createRange();
+    nr.setStart(zwsp, 1);
+    nr.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nr);
   }
 
   function execFormat(cmd, value) {
@@ -50,39 +110,21 @@
 
     var sel = ensureActiveSelection();
     var wasCollapsed = !sel || sel.rangeCount === 0 || sel.getRangeAt(0).collapsed;
-    var prevBold = false, prevItalic = false, prevUnder = false;
-    try {
-      prevBold = global.document.queryCommandState('bold');
-      prevItalic = global.document.queryCommandState('italic');
-      prevUnder = global.document.queryCommandState('underline');
-    } catch (e) {}
+    var prevState = false;
+    try { prevState = global.document.queryCommandState(cmd); } catch (e) {}
 
     try {
       global.document.execCommand(cmd, false, value !== undefined ? value : null);
     } catch (e) {}
 
-    // Prevent Bold / Italic / Underline from getting stuck ON when toggling off at caret
     if (wasCollapsed && (cmd === 'bold' || cmd === 'italic' || cmd === 'underline')) {
-      try {
-        var nowState = global.document.queryCommandState(cmd);
-        var wasOn = (cmd === 'bold' && prevBold) || (cmd === 'italic' && prevItalic) || (cmd === 'underline' && prevUnder);
-        if (wasOn && nowState) {
-          var s2 = global.getSelection();
-          if (s2 && s2.rangeCount > 0) {
-            var span = global.document.createElement('span');
-            if (cmd === 'bold') span.style.fontWeight = '400';
-            if (cmd === 'italic') span.style.fontStyle = 'normal';
-            if (cmd === 'underline') span.style.textDecoration = 'none';
-            span.innerHTML = '&#8203;';
-            var r = s2.getRangeAt(0);
-            r.insertNode(span);
-            r.selectNodeContents(span);
-            r.collapse(false);
-            s2.removeAllRanges();
-            s2.addRange(r);
-          }
-        }
-      } catch (e) {}
+      var nowState = false;
+      try { nowState = global.document.queryCommandState(cmd); } catch (e) {}
+      if (prevState && nowState) {
+        if (cmd === 'bold') moveCaretOutsideInlineTags(['B', 'STRONG']);
+        if (cmd === 'italic') moveCaretOutsideInlineTags(['I', 'EM']);
+        if (cmd === 'underline') moveCaretOutsideInlineTags(['U']);
+      }
     }
 
     EWE.doc.saveSelection();
@@ -129,34 +171,38 @@
     if (sel && sel.rangeCount > 0) {
       var range = sel.getRangeAt(0);
       if (!range.collapsed) {
-        var wrapper = global.document.createElement('span');
-        wrapper.style.fontWeight = 'normal';
-        wrapper.style.fontStyle = 'normal';
-        wrapper.style.textDecoration = 'none';
         var frag = range.extractContents();
-        frag.querySelectorAll('*').forEach(function (el) {
+        var clean = global.document.createElement('div');
+        clean.appendChild(frag);
+        clean.querySelectorAll('b,strong,i,em,u,s,strike,del,font').forEach(function (tag) {
+          var span = global.document.createElement('span');
+          while (tag.firstChild) span.appendChild(tag.firstChild);
+          tag.parentNode.replaceChild(span, tag);
+        });
+        clean.querySelectorAll('*').forEach(function (el) {
           el.style.fontWeight = '';
           el.style.fontStyle = '';
           el.style.textDecoration = '';
           el.style.backgroundColor = '';
           el.style.color = '';
         });
-        wrapper.appendChild(frag);
-        range.insertNode(wrapper);
-        range.selectNodeContents(wrapper);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        var outFrag = global.document.createDocumentFragment();
+        var firstNode = null, lastNode = null;
+        while (clean.firstChild) {
+          lastNode = clean.firstChild;
+          if (!firstNode) firstNode = lastNode;
+          outFrag.appendChild(lastNode);
+        }
+        range.insertNode(outFrag);
+        if (firstNode && lastNode) {
+          var nr = global.document.createRange();
+          nr.setStartBefore(firstNode);
+          nr.setEndAfter(lastNode);
+          sel.removeAllRanges();
+          sel.addRange(nr);
+        }
       } else {
-        var span = global.document.createElement('span');
-        span.style.fontWeight = '400';
-        span.style.fontStyle = 'normal';
-        span.style.textDecoration = 'none';
-        span.innerHTML = '&#8203;';
-        range.insertNode(span);
-        range.selectNodeContents(span);
-        range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        moveCaretOutsideInlineTags(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'FONT']);
       }
     }
     EWE.doc.saveSelection();
@@ -220,9 +266,6 @@
     return null;
   }
 
-  /* ========================================================================
-     A+ / A- Stepper (Tap + Long-Press + Slider & Grid)
-     ======================================================================== */
   function setFontSizePt(pt) {
     var clamped = Math.max(8, Math.min(72, Math.round(Number(pt) || 14)));
     state.currentSizePt = clamped;
