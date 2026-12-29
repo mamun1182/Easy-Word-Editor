@@ -68,12 +68,18 @@
         leftMarginText: '',
         headerEnabled: false,
         headerText: '',
+        headerLeft: '',
+        headerCenter: '',
+        headerRight: '',
         footerEnabled: false,
         footerText: '',
+        footerLeft: '',
+        footerCenter: '',
+        footerRight: '',
         pageNumber: {
           enabled: false,
-          position: 'bottom-right', // top-left | top-center | top-right | bottom-left | bottom-center | bottom-right
-          format: 'page-x-of-n',    // page-x-of-n | bn-x-of-n | 1 | bn-1 | roman
+          position: 'bottom-right',
+          format: 'page-x-of-n',
           startFrom: 1,
           diffFirstPage: false
         },
@@ -113,7 +119,14 @@
     merged.pageSetup.columns = Object.assign({}, base.pageSetup.columns, srcPs.columns || {});
     merged.pageSetup.pageNumber = Object.assign({}, base.pageSetup.pageNumber, srcPs.pageNumber || {});
 
-    // Migrate legacy court fields cleanly if present in older saved drafts
+    // Migrate legacy single-slot header/footer text to left slot
+    if (merged.pageSetup.headerText && !merged.pageSetup.headerLeft && !merged.pageSetup.headerCenter && !merged.pageSetup.headerRight) {
+      merged.pageSetup.headerLeft = merged.pageSetup.headerText;
+    }
+    if (merged.pageSetup.footerText && !merged.pageSetup.footerLeft && !merged.pageSetup.footerCenter && !merged.pageSetup.footerRight) {
+      merged.pageSetup.footerLeft = merged.pageSetup.footerText;
+    }
+
     if (srcPs.court) {
       if (srcPs.court.stampGapMm && !merged.pageSetup.stampGapMm) {
         merged.pageSetup.stampGapMm = srcPs.court.stampGapMm;
@@ -132,6 +145,7 @@
     state.current = merged;
     state.history = [];
     state.historyIndex = -1;
+    state.savedRange = null;
     state.dirty = false;
     pushHistory('Initial State');
     return state.current;
@@ -214,13 +228,18 @@
     }
   }
 
+  function isEditableEl(node) {
+    if (!node) return null;
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el || !el.closest) return null;
+    return el.closest('.doc-page-body, .doc-hf-slot, .doc-header-text, .doc-footer-text, .doc-left-margin-note');
+  }
+
   function saveSelection() {
     var sel = global.getSelection && global.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     var range = sel.getRangeAt(0);
-    var container = range.commonAncestorContainer;
-    var el = container.nodeType === 1 ? container : container.parentElement;
-    if (el && el.closest && el.closest('.doc-page-body, .doc-header-text, .doc-footer-text, .doc-left-margin-note')) {
+    if (isEditableEl(range.commonAncestorContainer)) {
       state.savedRange = range.cloneRange();
     }
   }
@@ -228,6 +247,8 @@
   function restoreSelection() {
     if (!state.savedRange) return false;
     try {
+      var sc = state.savedRange.startContainer;
+      if (!sc || !global.document.contains(sc)) return false;
       var sel = global.getSelection && global.getSelection();
       if (!sel) return false;
       sel.removeAllRanges();
@@ -241,12 +262,12 @@
   function getActivePageBody() {
     var sel = global.getSelection && global.getSelection();
     if (sel && sel.rangeCount > 0) {
-      var node = sel.anchorNode;
-      var el = node && (node.nodeType === 1 ? node : node.parentElement);
-      if (el && el.closest) {
-        var editable = el.closest('.doc-page-body, .doc-header-text, .doc-footer-text, .doc-left-margin-note');
-        if (editable) return editable;
-      }
+      var active = isEditableEl(sel.anchorNode);
+      if (active) return active;
+    }
+    if (state.savedRange && global.document.contains(state.savedRange.startContainer)) {
+      var savedEl = isEditableEl(state.savedRange.startContainer);
+      if (savedEl) return savedEl;
     }
     return global.document.querySelector('.doc-page-body');
   }
@@ -256,7 +277,7 @@
     if (doc.locked) return false;
     restoreSelection();
     var body = getActivePageBody();
-    if (!body) return false;
+    if (!body || body.contentEditable === 'false') return false;
     body.focus();
 
     var sel = global.getSelection();
@@ -338,6 +359,7 @@
     markDirty: markDirty,
     saveSelection: saveSelection,
     restoreSelection: restoreSelection,
+    getSavedRange: function () { return state.savedRange; },
     getActivePageBody: getActivePageBody,
     insertHtmlAtCaret: insertHtmlAtCaret,
     getStats: getStats,
