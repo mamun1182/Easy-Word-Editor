@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Main Application Controller
-   (Save Format Modal, Google Selection Bar Toggle, Manual Save & Compact Home)
+   (Tools Drawer, Save Format Modal, Google Selection Bar Toggle & Sync)
    Shared Namespace: window.EWE.app & window.EWE.ui
    ========================================================================== */
 (function (global) {
@@ -106,6 +106,7 @@
     var sqBtn = global.document.getElementById('sqToggleGoogleBar');
     if (sqBtn) {
       sqBtn.classList.toggle('active', !!hide);
+      sqBtn.classList.toggle('btn-danger-soft', !hide);
       sqBtn.textContent = hide ? '✓ বার বন্ধ' : '✕ বার';
     }
     if (global.AndroidOffice && typeof global.AndroidOffice.setHideSelectionBar === 'function') {
@@ -153,7 +154,7 @@
     if (row) row.hidden = !show;
     if (btn) {
       btn.classList.toggle('active', state.homeMoreOpen);
-      btn.textContent = state.homeMoreOpen ? '✕' : '⋯';
+      btn.textContent = state.homeMoreOpen ? '✕ বন্ধ' : '🧰 টুলস';
     }
   }
 
@@ -279,12 +280,20 @@
     var titleInput = global.document.getElementById('docTitleInput');
     if (titleInput) titleInput.value = doc.title || 'Untitled Document';
 
+    var szReadout = global.document.getElementById('btnFontSizePicker');
+    if (szReadout) szReadout.textContent = String(doc.defaultFontSizePt || 14);
+    var fontSel = global.document.getElementById('selFontFamily');
+    if (fontSel && doc.defaultFont) fontSel.value = doc.defaultFont;
+
     setSaveBadge(!isUnsavedNew);
     switchView('editor');
     EWE.pagination.setMode(EWE.pagination.getMode());
     updateUndoRedoButtons();
     if (EWE.layout && typeof EWE.layout.syncUiFromDoc === 'function') {
       EWE.layout.syncUiFromDoc();
+    }
+    if (EWE.formatting && typeof EWE.formatting.refreshToolbarState === 'function') {
+      EWE.formatting.refreshToolbarState();
     }
   }
 
