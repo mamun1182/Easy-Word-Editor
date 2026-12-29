@@ -35,6 +35,7 @@
     activeWordArtFont: "'Kalpurush', sans-serif",
     activeWordArtSize: 24,
     isApplyingLiveStyle: false,
+    skipSizeRefreshUntil: 0,
     holdTimer: null,
     holdInterval: null
   };
@@ -287,6 +288,43 @@
     EWE.pagination.scheduleReflow();
   }
 
+  function selectTextInsideContainer(sel, container) {
+    if (!sel || !container) return;
+    var walker = global.document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+    var firstT = null, lastT = null, cur;
+    while ((cur = walker.nextNode())) {
+      if ((cur.textContent || '').replace(/\u200B/g, '').length > 0) {
+        if (!firstT) firstT = cur;
+        lastT = cur;
+      }
+    }
+    var nr = global.document.createRange();
+    if (firstT && lastT) {
+      nr.setStart(firstT, 0);
+      nr.setEnd(lastT, lastT.textContent.length);
+    } else {
+      nr.selectNodeContents(container);
+    }
+    sel.removeAllRanges();
+    sel.addRange(nr);
+  }
+
+  function stripConflictingInlineStyles(root, styleObj) {
+    if (!styleObj || !root.querySelectorAll) return;
+    root.querySelectorAll('*').forEach(function (ch) {
+      if (ch.classList && ch.classList.contains('ewe-insert-obj')) return;
+      if (styleObj.color) ch.style.color = '';
+      if (styleObj.fontSize) ch.style.fontSize = '';
+      if (styleObj.fontFamily) ch.style.fontFamily = '';
+      if (styleObj.textDecoration) ch.style.textDecoration = '';
+    });
+    root.querySelectorAll('font').forEach(function (f) {
+      if (styleObj.color) f.removeAttribute('color');
+      if (styleObj.fontSize) f.removeAttribute('size');
+      if (styleObj.fontFamily) f.removeAttribute('face');
+    });
+  }
+
   function wrapSelectionWithSpanStyle(styleObj, className) {
     var doc = EWE.doc.getCurrent();
     if (doc.locked) return;
@@ -305,32 +343,38 @@
       sel.removeAllRanges();
       sel.addRange(range);
     } else {
-      var span = global.document.createElement('span');
-      Object.keys(styleObj || {}).forEach(function (k) {
-        span.style[k] = styleObj[k];
-      });
-      if (className) span.className = className;
       var extracted = range.extractContents();
-      if (styleObj && extracted.querySelectorAll) {
-        extracted.querySelectorAll('*').forEach(function (ch) {
-          if (styleObj.color) ch.style.color = '';
-          if (styleObj.fontSize) ch.style.fontSize = '';
-          if (styleObj.fontFamily) ch.style.fontFamily = '';
-          if (styleObj.textDecoration) ch.style.textDecoration = '';
-        });
-        extracted.querySelectorAll('font').forEach(function (f) {
-          if (styleObj.color) f.removeAttribute('color');
-          if (styleObj.fontSize) f.removeAttribute('size');
-          if (styleObj.fontFamily) f.removeAttribute('face');
-        });
-      }
-      span.appendChild(extracted);
-      range.insertNode(span);
+      var hasBlocks = extracted.querySelector && extracted.querySelector('p, div, h1, h2, h3, li, blockquote');
 
-      var nr = global.document.createRange();
-      nr.selectNodeContents(span);
-      sel.removeAllRanges();
-      sel.addRange(nr);
+      if (hasBlocks) {
+        stripConflictingInlineStyles(extracted, styleObj);
+        var blocks = extracted.querySelectorAll('p, div, h1, h2, h3, li, blockquote');
+        blocks.forEach(function (blk) {
+          if (blk.classList && (blk.classList.contains('ewe-insert-obj') || blk.classList.contains('ewe-obj-handle'))) return;
+          Object.keys(styleObj || {}).forEach(function (k) { blk.style[k] = styleObj[k]; });
+          if (className) blk.classList.add(className);
+        });
+        var firstB = extracted.firstChild;
+        var lastB = extracted.lastChild;
+        range.insertNode(extracted);
+        if (firstB && lastB) {
+          var br = global.document.createRange();
+          br.setStartBefore(firstB);
+          br.setEndAfter(lastB);
+          sel.removeAllRanges();
+          sel.addRange(br);
+        }
+      } else {
+        var span = global.document.createElement('span');
+        Object.keys(styleObj || {}).forEach(function (k) {
+          span.style[k] = styleObj[k];
+        });
+        if (className) span.className = className;
+        stripConflictingInlineStyles(extracted, styleObj);
+        span.appendChild(extracted);
+        range.insertNode(span);
+        selectTextInsideContainer(sel, span);
+      }
     }
     EWE.doc.saveSelection();
     EWE.doc.markDirty('Style');
@@ -353,6 +397,7 @@
     var clamped = Math.max(1, Math.min(72, Math.round(Number(pt) || 14)));
     state.currentSizePt = clamped;
     state.activeFontSizePt = clamped;
+    state.skipSizeRefreshUntil = Date.now() + 300;
     updateSizeSelectReadout(clamped);
 
     var sel = ensureActiveSelection();
@@ -366,11 +411,9 @@
       }
       var body = EWE.doc.getActivePageBody();
       var bodyEmpty = body && !(body.innerText || '').replace(/[\u200B\s]/g, '');
-      if (bodyEmpty) {
-        if (body.classList.contains('doc-page-body')) {
-          EWE.doc.getCurrent().defaultFontSizePt = clamped;
-          body.style.fontSize = clamped + 'pt';
-        }
+      if (bodyEmpty && body.classList.contains('doc-page-body')) {
+        EWE.doc.getCurrent().defaultFontSizePt = clamped;
+        body.style.fontSize = clamped + 'pt';
       }
       wrapSelectionWithSpanStyle({ fontSize: clamped + 'pt' });
     }
@@ -379,6 +422,7 @@
   function setFontFamily(fontVal) {
     if (!fontVal) return;
     state.activeFontFamily = fontVal;
+    state.skipSizeRefreshUntil = Date.now() + 300;
     var selEl = global.document.getElementById('selFontFamily');
     if (selEl) selEl.value = fontVal;
 
@@ -397,17 +441,21 @@
   }
 
   function stepFontSize(delta) {
-    setFontSizePt(state.currentSizePt + delta);
+    var selEl = global.document.getElementById('selFontSize');
+    var base = Number(state.currentSizePt) || (selEl ? Number(selEl.value) : 14) || 14;
+    setFontSizePt(base + delta);
   }
 
   function bindHoldStepper(btn, delta) {
     if (!btn) return;
+    var lastPointerTs = 0;
     var stopHold = function () {
       clearTimeout(state.holdTimer);
       clearInterval(state.holdInterval);
     };
     btn.addEventListener('pointerdown', function (e) {
       e.preventDefault();
+      lastPointerTs = Date.now();
       stepFontSize(delta);
       stopHold();
       state.holdTimer = setTimeout(function () {
@@ -415,6 +463,11 @@
           stepFontSize(delta);
         }, 85);
       }, 340);
+    });
+    btn.addEventListener('click', function (e) {
+      if (Date.now() - lastPointerTs < 400) return;
+      e.preventDefault();
+      stepFontSize(delta);
     });
     btn.addEventListener('pointerup', stopHold);
     btn.addEventListener('pointercancel', stopHold);
@@ -443,9 +496,6 @@
     if (bar2 && state.activeTextColor) bar2.style.background = state.activeTextColor;
   }
 
-  /* ========================================================================
-     MS Word Huge Font Color Palette (Both Selected & Live Typing)
-     ======================================================================== */
   function applyTextColorHex(hex) {
     state.multiColorMode = 'off';
     state.activeWordArtClass = '';
@@ -508,9 +558,6 @@
     });
   }
 
-  /* ========================================================================
-     16-Color Multi-Color (Live Typing + Selected Text)
-     ======================================================================== */
   function openMultiColorModal() {
     EWE.doc.saveSelection();
     var sel = global.getSelection && global.getSelection();
@@ -552,9 +599,6 @@
     });
   }
 
-  /* ========================================================================
-     Direct-on-Page WordArt
-     ======================================================================== */
   function applyWordArtDirect(cls, font, sizePt) {
     state.multiColorMode = 'off';
     state.activeTextColor = '';
@@ -649,9 +693,6 @@
     });
   }
 
-  /* ========================================================================
-     Live Typing Style Applicator (Font Size + Font Family + Color + WordArt)
-     ======================================================================== */
   function pElMatchesSizePt(el, targetPt) {
     if (!el) return false;
     var cs = global.getComputedStyle(el);
@@ -1102,12 +1143,14 @@
         else if (ta === 'right') { alignR = true; alignL = alignC = alignJ = false; }
         else if (ta === 'justify') { alignJ = true; alignL = alignC = alignR = false; }
 
-        if (cs.fontSize) {
-          var ptVal = Math.max(1, Math.min(72, Math.round(parseFloat(cs.fontSize) * 0.75)));
-          state.currentSizePt = ptVal;
-          updateSizeSelectReadout(ptVal);
+        if (Date.now() > state.skipSizeRefreshUntil) {
+          if (cs.fontSize) {
+            var ptVal = Math.max(1, Math.min(72, Math.round(parseFloat(cs.fontSize) * 0.75)));
+            state.currentSizePt = ptVal;
+            updateSizeSelectReadout(ptVal);
+          }
+          syncFontSelectFromComputed(cs);
         }
-        syncFontSelectFromComputed(cs);
       }
     }
 
