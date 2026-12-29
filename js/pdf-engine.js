@@ -1,6 +1,6 @@
 /* ==========================================================================
    EASY WORD EDITOR - Multi-Page PDF, HD ~300 DPI PNG/JPG, TXT/HTML & Print
-   Preserves Page Color & Clean 3-Slot Headers/Footers/Left Margin Notes
+   Preserves Solid & Multi-Color Page Backgrounds + Clean 3-Slot Headers/Footers
    Shared Namespace: window.EWE.pdf
    ========================================================================== */
 (function (global) {
@@ -42,18 +42,19 @@
     return clone;
   }
 
-  function renderPageToCanvas(pageEl, scale, pageColor) {
+  function renderPageToCanvas(pageEl, scale, pageColor, pageBgCss) {
     if (typeof global.html2pdf !== 'function') {
       return Promise.reject(new Error('html2pdf library missing'));
     }
-    var bgColor = pageColor || '#ffffff';
+    var solidFallback = pageColor || '#ffffff';
+    var bgCss = pageBgCss || solidFallback;
     var host = global.document.createElement('div');
     host.style.position = 'fixed';
     host.style.left = '-99999px';
     host.style.top = '0';
-    host.style.background = bgColor;
+    host.style.background = bgCss;
     var cleanPage = cloneCleanPageForRender(pageEl);
-    cleanPage.style.background = bgColor;
+    cleanPage.style.background = bgCss;
     host.appendChild(cleanPage);
     global.document.body.appendChild(host);
 
@@ -62,7 +63,7 @@
         html2canvas: {
           scale: scale || 2,
           useCORS: true,
-          backgroundColor: bgColor,
+          backgroundColor: solidFallback,
           logging: false
         }
       })
@@ -100,7 +101,7 @@
       var chain = Promise.resolve();
       prep.pages.forEach(function (pg) {
         chain = chain.then(function () {
-          return renderPageToCanvas(pg, 2.2, ps.pageColor).then(function (canvas) {
+          return renderPageToCanvas(pg, 2.2, ps.pageColor, ps.pageBgCss).then(function (canvas) {
             var jpgUrl = canvas.toDataURL('image/jpeg', 0.94);
             return pdfDoc.embedJpg(jpgUrl).then(function (embedded) {
               var pdfPage = pdfDoc.addPage([widthPt, heightPt]);
@@ -140,7 +141,7 @@
     var chain = Promise.resolve();
     prep.pages.forEach(function (pg, idx) {
       chain = chain.then(function () {
-        return renderPageToCanvas(pg, 3.125, ps.pageColor).then(function (canvas) {
+        return renderPageToCanvas(pg, 3.125, ps.pageColor, ps.pageBgCss).then(function (canvas) {
           return new Promise(function (resolve) {
             canvas.toBlob(function (blob) {
               var fname = prep.pages.length > 1 ? baseTitle + '_Page_' + (idx + 1) + ext : baseTitle + ext;
@@ -176,11 +177,11 @@
   function exportStandaloneHtml() {
     EWE.doc.syncFromDom();
     var docModel = EWE.doc.getCurrent();
-    var bg = (docModel.pageSetup && docModel.pageSetup.pageColor) || '#ffffff';
+    var bg = (docModel.pageSetup && (docModel.pageSetup.pageBgCss || docModel.pageSetup.pageColor)) || '#ffffff';
     var htmlDoc =
       '<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8">' +
       '<title>' + (docModel.title || 'Document').replace(/</g, '&lt;') + '</title>' +
-      '<style>body{background:' + bg + ';font-family:Kalpurush,sans-serif;max-width:820px;margin:24px auto;padding:16px;line-height:1.5;color:#111827;}table{width:100%;border-collapse:collapse;}td,th{border:1px solid #374151;padding:6px;}</style>' +
+      '<style>body{background:' + bg + ';font-family:Kalpurush,sans-serif;max-width:820px;margin:24px auto;padding:16px;line-height:1.5;color:#111827;min-height:100vh;}table{width:100%;border-collapse:collapse;}td,th{border:1px solid #374151;padding:6px;}</style>' +
       '</head><body>' + (docModel.contentHtml || '') + '</body></html>';
     var blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
     var fname = (docModel.title || 'document').replace(/[\\/:*?"<>|]/g, '_') + '.html';
