@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Page Setup, 6-Position Page Numbers, Header/Footer,
-   0mm Margins, Columns, Page Color & Watermark
+   EASY WORD EDITOR - Page Setup, 6-Position Page Numbers,
+   3-Slot Header/Footer (Left/Center/Right), 0mm Margins, Columns & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -299,29 +299,49 @@
 
   function openHeaderFooterModal() {
     var ps = EWE.doc.getCurrent().pageSetup;
+    var esc = function (v) { return String(v || '').replace(/"/g, '&quot;'); };
+    var hasH = !!(ps.headerEnabled || ps.headerLeft || ps.headerCenter || ps.headerRight || ps.headerText);
+    var hasF = !!(ps.footerEnabled || ps.footerLeft || ps.footerCenter || ps.footerRight || ps.footerText);
+
     EWE.ui.openModal({
-      title: '📑 হেডার ও ফুটার সেটিংস',
+      title: '📑 হেডার ও ফুটার (বাম / মাঝ / ডান)',
       html:
-        '<label class="checkbox-inline"><input id="hfHeadOn" type="checkbox"' + (ps.headerEnabled || ps.headerText ? ' checked' : '') + ' /> হেডার (Header) চালু রাখুন</label>' +
-        '<div class="field-group"><label class="field-label">Header Text (সব পেজে দেখাবে)</label><input id="hfHead" class="form-input" type="text" value="' + (ps.headerText || '').replace(/"/g, '&quot;') + '" placeholder="যেমন: অফিসিয়াল নোট / শিরোনাম" /></div>' +
-        '<label class="checkbox-inline"><input id="hfFootOn" type="checkbox"' + (ps.footerEnabled || ps.footerText ? ' checked' : '') + ' /> ফুটার (Footer) চালু রাখুন</label>' +
-        '<div class="field-group"><label class="field-label">Footer Text</label><input id="hfFoot" class="form-input" type="text" value="' + (ps.footerText || '').replace(/"/g, '&quot;') + '" placeholder="যেমন: গোপনীয় / ঠিকানা" /></div>',
+        '<label class="checkbox-inline"><input id="hfHeadOn" type="checkbox"' + (hasH ? ' checked' : '') + ' /> হেডার (Header) চালু রাখুন</label>' +
+        '<div style="display:grid;grid-template-columns:1fr;gap:6px;padding:6px;border:1px solid rgba(255,255,255,0.1);border-radius:6px;">' +
+          '<input id="hfHL" class="form-input" type="text" value="' + esc(ps.headerLeft || '') + '" placeholder="◧ হেডার বামে..." />' +
+          '<input id="hfHC" class="form-input" type="text" value="' + esc(ps.headerCenter || '') + '" placeholder="◫ হেডার মাঝে..." />' +
+          '<input id="hfHR" class="form-input" type="text" value="' + esc(ps.headerRight || '') + '" placeholder="◨ হেডার ডানে..." />' +
+        '</div>' +
+        '<label class="checkbox-inline" style="margin-top:4px;"><input id="hfFootOn" type="checkbox"' + (hasF ? ' checked' : '') + ' /> ফুটার (Footer) চালু রাখুন</label>' +
+        '<div style="display:grid;grid-template-columns:1fr;gap:6px;padding:6px;border:1px solid rgba(255,255,255,0.1);border-radius:6px;">' +
+          '<input id="hfFL" class="form-input" type="text" value="' + esc(ps.footerLeft || '') + '" placeholder="◧ ফুটার বামে..." />' +
+          '<input id="hfFC" class="form-input" type="text" value="' + esc(ps.footerCenter || '') + '" placeholder="◫ ফুটার মাঝে..." />' +
+          '<input id="hfFR" class="form-input" type="text" value="' + esc(ps.footerRight || '') + '" placeholder="◨ ফুটার ডানে..." />' +
+        '</div>',
       buttons: [
         {
           label: 'Save & Apply',
           className: 'btn btn-primary',
           onClick: function () {
             ps.headerEnabled = global.document.getElementById('hfHeadOn').checked;
-            ps.headerText = global.document.getElementById('hfHead').value;
+            ps.headerLeft = global.document.getElementById('hfHL').value;
+            ps.headerCenter = global.document.getElementById('hfHC').value;
+            ps.headerRight = global.document.getElementById('hfHR').value;
+            ps.headerText = [ps.headerLeft, ps.headerCenter, ps.headerRight].filter(Boolean).join(' | ');
+
             ps.footerEnabled = global.document.getElementById('hfFootOn').checked;
-            ps.footerText = global.document.getElementById('hfFoot').value;
+            ps.footerLeft = global.document.getElementById('hfFL').value;
+            ps.footerCenter = global.document.getElementById('hfFC').value;
+            ps.footerRight = global.document.getElementById('hfFR').value;
+            ps.footerText = [ps.footerLeft, ps.footerCenter, ps.footerRight].filter(Boolean).join(' | ');
+
             EWE.ui.closeModal();
             EWE.doc.markDirty('Header/Footer');
             EWE.pagination.renderDocument(false);
           }
         },
         {
-          label: '🔢 Page No. Options',
+          label: '🔢 Page No.',
           className: 'btn',
           onClick: function () {
             EWE.ui.closeModal();
