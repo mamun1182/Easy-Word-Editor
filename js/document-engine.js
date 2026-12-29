@@ -90,6 +90,10 @@
           color: '#111827'
         },
         pageColor: '#ffffff',
+        pageBgCss: '',
+        lineHeight: '1.15',
+        paraBeforePt: 0,
+        paraAfterPt: 0,
         watermark: {
           type: 'none',
           text: 'CONFIDENTIAL',
@@ -119,7 +123,6 @@
     merged.pageSetup.columns = Object.assign({}, base.pageSetup.columns, srcPs.columns || {});
     merged.pageSetup.pageNumber = Object.assign({}, base.pageSetup.pageNumber, srcPs.pageNumber || {});
 
-    // Migrate legacy single-slot header/footer text to left slot
     if (merged.pageSetup.headerText && !merged.pageSetup.headerLeft && !merged.pageSetup.headerCenter && !merged.pageSetup.headerRight) {
       merged.pageSetup.headerLeft = merged.pageSetup.headerText;
     }
