@@ -6,18 +6,14 @@
   <meta name="theme-color" content="#121316" />
   <title>EASY WORD EDITOR — Offline Document Studio</title>
 
-  <!-- Bundled Offline Bangla & English Fonts -->
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
-  <!-- Main Application Stylesheet -->
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-theme="graphite" data-view="dashboard" data-editor-mode="mobile" data-focus="0" data-guides="1" data-ribbon-collapsed="0" data-ruler="1">
 
   <div id="appShell" class="app-shell">
 
-    <!-- ===================================================================
-         VIEW 1: HOME DASHBOARD
-         =================================================================== -->
+    <!-- VIEW 1: HOME DASHBOARD -->
     <section id="view-dashboard" class="app-view active" aria-label="Home Dashboard">
       <header class="dash-header glass-panel">
         <div class="dash-brand">
@@ -53,7 +49,7 @@
             <div class="card-icon">📁</div>
             <div class="card-body">
               <h2>My Documents</h2>
-              <p>ফাইল, ফোল্ডার ও Downloads এক্সপোর্ট</p>
+              <p>Documents/EASY WORD EDITOR ফাইলসমূহ</p>
             </div>
           </button>
 
@@ -77,7 +73,7 @@
             <div class="card-icon">📝</div>
             <div class="card-body">
               <h2>PDF Edit Studio</h2>
-              <p>PDF জুম, অক্ষর মুছা, অবিকল রঙে লেখা ও রিসাইজ</p>
+              <p>PDF জুম, প্যান, পেজ কালারে মুছা ও লেখা</p>
             </div>
           </button>
 
@@ -100,32 +96,30 @@
 
         <section class="recent-section">
           <div class="section-head">
-            <h3>Recent Documents</h3>
+            <h3>Saved Documents</h3>
             <button id="btnViewAllDocs" class="btn-link" type="button">সব দেখুন →</button>
           </div>
           <div id="recentDocsList" class="recent-list">
-            <div class="empty-hint">এখনো কোনো ডকুমেন্ট তৈরি করা হয়নি। "New Document"-এ ট্যাপ করে শুরু করুন।</div>
+            <div class="empty-hint">এখনো কোনো ডকুমেন্ট সেভ করা হয়নি। "New Document"-এ ট্যাপ করে শুরু করুন।</div>
           </div>
         </section>
       </main>
     </section>
 
-    <!-- ===================================================================
-         VIEW 2: WORD DOCUMENT EDITOR
-         =================================================================== -->
+    <!-- VIEW 2: WORD DOCUMENT EDITOR -->
     <section id="view-editor" class="app-view" aria-label="Document Editor">
 
-      <!-- Top Editor Bar -->
       <header id="editorTopBar" class="editor-topbar glass-panel">
         <div class="topbar-left">
           <button id="btnBackHome" class="icon-btn" type="button" title="হোম ড্যাশবোর্ড">←</button>
           <div class="doc-title-wrap">
             <input id="docTitleInput" class="doc-title-input" type="text" value="Untitled Document" aria-label="Document Title" />
-            <span id="saveStatusBadge" class="save-badge">Saved</span>
+            <span id="saveStatusBadge" class="save-badge unsaved">Unsaved</span>
           </div>
         </div>
 
         <div class="topbar-right">
+          <button id="btnTopSave" class="chip-btn active" type="button" title="ম্যানুয়াল সেভ (Ctrl+S)">💾 Save</button>
           <button id="btnUndo" class="icon-btn" type="button" title="Undo (Ctrl+Z)">↶</button>
           <button id="btnRedo" class="icon-btn" type="button" title="Redo (Ctrl+Y)">↷</button>
           <button id="btnToggleDualView" class="chip-btn active" type="button" title="Mobile / Print View পরিবর্তন">📱 Mobile</button>
@@ -136,7 +130,6 @@
         </div>
       </header>
 
-      <!-- 6-Tab MS Word Ribbon -->
       <div id="editorRibbon" class="editor-ribbon glass-panel">
         <nav id="ribbonTabs" class="ribbon-tabs" role="tablist">
           <button class="ribbon-tab active" data-tab="home" type="button" role="tab">Home</button>
@@ -149,7 +142,7 @@
 
         <div class="ribbon-panels">
           <!-- TAB 1: HOME -->
-          <div id="tab-home" class="ribbon-panel active" role="tabpanel">
+          <div id="tab-home" class="ribbon-panel ribbon-panel-wrap active" role="tabpanel">
             <div class="tool-group">
               <select id="selFontFamily" class="tool-select" aria-label="Font Family">
                 <option value="'Kalpurush', 'Noto Sans Bengali', sans-serif">Kalpurush</option>
@@ -175,9 +168,9 @@
             </div>
 
             <div class="tool-group size-stepper-group">
-              <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="লেখা ছোট করুন (Ctrl+[ বা Hold)">A−</button>
-              <button id="btnFontSizePicker" class="tool-btn size-readout" type="button" title="ফন্ট সাইজ স্লাইডার ও গ্রিড">14pt</button>
-              <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="লেখা বড় করুন (Ctrl+] বা Hold)">A+</button>
+              <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="লেখা ছোট করুন">A−</button>
+              <button id="btnFontSizePicker" class="tool-btn size-readout" type="button" title="ফন্ট সাইজ স্লাইডার">14pt</button>
+              <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="লেখা বড় করুন">A+</button>
             </div>
 
             <div class="tool-group">
@@ -188,6 +181,19 @@
               <button id="btnStrike" class="tool-btn" type="button" title="Strikethrough"><s>S</s></button>
               <button id="btnSub" class="tool-btn" type="button" title="Subscript">X₂</button>
               <button id="btnSuper" class="tool-btn" type="button" title="Superscript">X²</button>
+            </div>
+
+            <div class="tool-group">
+              <button id="btnAlignLeft" class="tool-btn" type="button" title="বামে (Align Left)">◧ বাম</button>
+              <button id="btnAlignCenter" class="tool-btn" type="button" title="মাঝে (Align Center)">◫ মাঝে</button>
+              <button id="btnAlignRight" class="tool-btn" type="button" title="ডানে (Align Right)">◨ ডান</button>
+              <button id="btnAlignJustify" class="tool-btn" type="button" title="সমান (Justify)">☰</button>
+            </div>
+
+            <div class="tool-group">
+              <button id="btnNumberList" class="tool-btn" type="button" title="ক্রমিক নম্বর (১.২. / ক.খ. / 1.2. / i.ii.)">১.২. নম্বর</button>
+              <button id="btnBulletList" class="tool-btn" type="button" title="বুলেট লিস্ট">• বুলেট</button>
+              <button id="btnChecklist" class="tool-btn" type="button" title="চেকলিস্ট">☑</button>
             </div>
 
             <div class="tool-group">
@@ -203,7 +209,7 @@
               <button id="btnOpenWordArt" class="tool-btn" type="button" title="WordArt / Text Design Studio">✨ WordArt</button>
               <button id="btnFormatPainter" class="tool-btn" type="button" title="Format Painter">🖌️ Paint</button>
               <button id="btnChangeCase" class="tool-btn" type="button" title="Change Case">Aa</button>
-              <button id="btnClearFormat" class="tool-btn" type="button" title="Clear Formatting">🧹</button>
+              <button id="btnClearFormat" class="tool-btn" type="button" title="বোল্ড/আন্ডারলাইন ও ফরম্যাট মুছুন">Tx</button>
             </div>
 
             <div class="tool-group">
@@ -215,22 +221,12 @@
                 <option value="h2">Heading 2</option>
                 <option value="h3">Heading 3</option>
               </select>
-              <button id="btnAlignLeft" class="tool-btn" type="button" title="Align Left">◧</button>
-              <button id="btnAlignCenter" class="tool-btn" type="button" title="Align Center">◫</button>
-              <button id="btnAlignRight" class="tool-btn" type="button" title="Align Right">◨</button>
-              <button id="btnAlignJustify" class="tool-btn" type="button" title="Justify">▤</button>
               <button id="btnLineSpacing" class="tool-btn" type="button" title="Line &amp; Paragraph Spacing">↕ Line</button>
               <button id="btnOutdent" class="tool-btn" type="button" title="Decrease Indent">⇤</button>
               <button id="btnIndent" class="tool-btn" type="button" title="Increase Indent">⇥</button>
               <button id="btnIndentModal" class="tool-btn" type="button" title="First Line &amp; Tab Stop">Tab/Indent</button>
               <button id="btnTextDir" class="tool-btn" type="button" title="Text Direction LTR/RTL">⇄ Dir</button>
               <button id="btnConvertDigits" class="tool-btn" type="button" title="বাংলা-ইংরেজি সংখ্যা রূপান্তর">123↔১২৩</button>
-            </div>
-
-            <div class="tool-group">
-              <button id="btnBulletList" class="tool-btn" type="button" title="Bullet List">• List</button>
-              <button id="btnNumberList" class="tool-btn" type="button" title="Numbered List (১.২. / ক.খ. / 1.2. / i.ii.)">১.২. List</button>
-              <button id="btnChecklist" class="tool-btn" type="button" title="Interactive Checklist">☑ Check</button>
             </div>
           </div>
 
@@ -328,7 +324,7 @@
           <div id="tab-file" class="ribbon-panel" role="tabpanel">
             <div class="tool-group">
               <button id="btnFileNew" class="tool-btn" type="button">📄 New</button>
-              <button id="btnFileSave" class="tool-btn" type="button">💾 Save</button>
+              <button id="btnFileSave" class="tool-btn tool-btn-accent" type="button">💾 Save</button>
               <button id="btnSaveAsTemplate" class="tool-btn" type="button">⭐ Save Template</button>
             </div>
             <div class="tool-group">
@@ -346,6 +342,15 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Contextual Header/Footer Alignment Bar -->
+      <div id="contextHfBar" class="context-bar glass-panel" hidden>
+        <span id="hfContextLabel" class="ctx-label">Header/Footer:</span>
+        <button data-hf-focus="left" class="tool-btn" type="button">◧ বামে লিখুন</button>
+        <button data-hf-focus="center" class="tool-btn" type="button">◫ মাঝে লিখুন</button>
+        <button data-hf-focus="right" class="tool-btn" type="button">◨ ডানে লিখুন</button>
+        <button id="btnHfDone" class="tool-btn tool-btn-accent" type="button">✓ Done</button>
       </div>
 
       <!-- Contextual Selection Bars -->
@@ -393,26 +398,25 @@
         <div id="marginToast" class="margin-toast" hidden></div>
         <div id="topRuler" class="ruler top-ruler" aria-hidden="true">
           <div id="topRulerScale" class="ruler-scale"></div>
-          <div id="rulerLeftHandle" class="margin-handle margin-handle-h" data-margin="left" title="বাম মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋮</div>
-          <div id="rulerRightHandle" class="margin-handle margin-handle-h" data-margin="right" title="ডান মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋮</div>
+          <div id="rulerLeftHandle" class="margin-handle margin-handle-h" data-margin="left" title="বাম মার্জিন 0mm পর্যন্ত">⋮</div>
+          <div id="rulerRightHandle" class="margin-handle margin-handle-h" data-margin="right" title="ডান মার্জিন 0mm পর্যন্ত">⋮</div>
         </div>
 
         <div class="workspace-body">
           <div id="leftRuler" class="ruler left-ruler" aria-hidden="true">
             <div id="leftRulerScale" class="ruler-scale-v"></div>
-            <div id="rulerTopHandle" class="margin-handle margin-handle-v" data-margin="top" title="উপরের মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋯</div>
-            <div id="rulerBottomHandle" class="margin-handle margin-handle-v" data-margin="bottom" title="নিচের মার্জিন টেনে 0mm পর্যন্ত সেট করুন">⋯</div>
+            <div id="rulerTopHandle" class="margin-handle margin-handle-v" data-margin="top" title="উপরের মার্জিন 0mm পর্যন্ত">⋯</div>
+            <div id="rulerBottomHandle" class="margin-handle margin-handle-v" data-margin="bottom" title="নিচের মার্জিন 0mm পর্যন্ত">⋯</div>
           </div>
 
           <div id="editorViewport" class="editor-viewport">
-            <div id="pagesContainer" class="pages-container">
-              <!-- Pages injected dynamically by pagination.js -->
+            <div id="pageZoomBox" class="page-zoom-box">
+              <div id="pagesContainer" class="pages-container"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Bottom Status Bar -->
       <footer id="editorStatusBar" class="editor-statusbar glass-panel">
         <span id="statusPageInfo">Page 1 of 1</span>
         <span id="statusWordCount">Words: 0 | Chars: 0</span>
@@ -420,15 +424,12 @@
         <span id="statusZoom">100%</span>
       </footer>
 
-      <!-- Floating Focus Mode Exit Button (Level 2) -->
       <button id="focusExitBtn" class="focus-exit-btn" type="button" hidden title="টুলবার ফিরিয়ে আনুন">
         ✕ Show Tools
       </button>
     </section>
 
-    <!-- ===================================================================
-         VIEW 3: MY DOCUMENTS (FILE MANAGER)
-         =================================================================== -->
+    <!-- VIEW 3: MY DOCUMENTS -->
     <section id="view-files" class="app-view" aria-label="My Documents">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
@@ -447,26 +448,22 @@
         </select>
       </div>
       <div id="folderTabs" class="folder-tabs">
-        <button class="folder-tab active" data-folder="all" type="button">All Drafts</button>
+        <button class="folder-tab active" data-folder="all" type="button">All Saved</button>
         <button class="folder-tab" data-folder="Drafts" type="button">Drafts</button>
-        <button class="folder-tab" data-folder="exports-PDF" type="button">Downloads / PDF</button>
-        <button class="folder-tab" data-folder="exports-Word" type="button">Downloads / Word</button>
-        <button class="folder-tab" data-folder="exports-Images" type="button">Downloads / Images</button>
-        <button class="folder-tab" data-folder="exports-Backups" type="button">Downloads / Backups</button>
+        <button class="folder-tab" data-folder="exports-PDF" type="button">Documents / PDF</button>
+        <button class="folder-tab" data-folder="exports-Word" type="button">Documents / Word</button>
+        <button class="folder-tab" data-folder="exports-Images" type="button">Documents / Images</button>
+        <button class="folder-tab" data-folder="exports-Backups" type="button">Documents / Backups</button>
       </div>
       <div id="filesListContainer" class="files-list"></div>
     </section>
 
-    <!-- ===================================================================
-         VIEW 4: TEMPLATES HUB
-         =================================================================== -->
+    <!-- VIEW 4: TEMPLATES -->
     <section id="view-templates" class="app-view" aria-label="Templates">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
         <h2>Templates</h2>
-        <div class="subview-actions">
-          <span class="badge-muted">100% Editable</span>
-        </div>
+        <div class="subview-actions"><span class="badge-muted">100% Editable</span></div>
       </header>
       <div id="templateFilterTabs" class="folder-tabs">
         <button class="folder-tab active" data-tcat="all" type="button">All Templates</button>
@@ -480,16 +477,12 @@
       <div id="templatesGrid" class="templates-grid"></div>
     </section>
 
-    <!-- ===================================================================
-         VIEW 5: OFFLINE OCR STUDIO
-         =================================================================== -->
+    <!-- VIEW 5: OFFLINE OCR STUDIO -->
     <section id="view-ocr" class="app-view" aria-label="OCR Scanner">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
         <h2>Offline OCR Studio (বাংলা + English)</h2>
-        <div class="subview-actions">
-          <span id="ocrEngineBadge" class="badge-muted">Offline Ready</span>
-        </div>
+        <div class="subview-actions"><span id="ocrEngineBadge" class="badge-muted">Offline Ready</span></div>
       </header>
       <div class="studio-body ocr-layout">
         <div class="studio-controls glass-panel">
@@ -500,9 +493,7 @@
             <option value="ben">শুধু বাংলা (Bengali)</option>
             <option value="eng">Only English</option>
           </select>
-          <label class="checkbox-inline">
-            <input id="chkOcrClean" type="checkbox" checked /> অটো-ক্লিনআপ (Contrast)
-          </label>
+          <label class="checkbox-inline"><input id="chkOcrClean" type="checkbox" checked /> অটো-ক্লিনআপ</label>
           <button id="btnRunOcr" class="btn btn-accent" type="button">🔍 লেখা স্ক্যান করুন</button>
         </div>
 
@@ -529,9 +520,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================
-         VIEW 6: PDF EDIT & WHITE-OUT STUDIO (WITH ZOOM, DRAG RESIZE & EYEDROPPER)
-         =================================================================== -->
+    <!-- VIEW 6: PDF EDIT & WHITE-OUT STUDIO -->
     <section id="view-pdf-editor" class="app-view" aria-label="PDF Edit Studio">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
@@ -555,33 +544,33 @@
           <button id="btnPdfZoomFit" class="tool-btn" type="button" title="Fit Screen">Fit</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn pdf-tool-btn active" data-pdftool="select" type="button">👆 Select / Move</button>
+          <button class="tool-btn pdf-tool-btn active" data-pdftool="select" type="button">👆 Select / Scroll</button>
+          <button class="tool-btn pdf-tool-btn" data-pdftool="pan" type="button">🖐️ Pan</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="replace" type="button" title="পুরোনো লেখায় ট্যাপ করে অবিকল স্টাইলে বদলান">✏️ Replace</button>
-          <button class="tool-btn pdf-tool-btn" data-pdftool="whiteout" type="button">▭ White-out</button>
+          <button class="tool-btn pdf-tool-btn" data-pdftool="whiteout" type="button">🩹 Erase / Mask</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="text" type="button">T Add Text</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="check" type="button">✓ Tick</button>
           <button class="tool-btn pdf-tool-btn" data-pdftool="sign" type="button">✒️ Sign</button>
           <button id="btnPdfInsertImage" class="tool-btn" type="button">🖼️ Image</button>
         </div>
         <div class="tool-group">
+          <label class="checkbox-inline" title="মুছার সময় পেজের আসল রঙ অটোমেটিক ব্যবহার করুন">
+            <input id="chkPdfAutoEraseColor" type="checkbox" checked /> Auto পেজ কালার
+          </label>
           <button id="btnPdfPickPaper" class="tool-btn" type="button" title="কাগজের আসল রঙ তুলুন">💉 Paper</button>
-          <input id="inpPdfWhiteColor" type="color" value="#ffffff" title="White-out মাস্ক রঙ" />
+          <input id="inpPdfWhiteColor" type="color" value="#ffffff" title="মাস্ক/ইরেজার রঙ" />
           <button id="btnPdfPickInk" class="tool-btn" type="button" title="PDF-এর আসল লেখার রঙ তুলুন">💉 Ink</button>
           <input id="inpPdfTextColor" type="color" value="#111827" title="টেক্সট রঙ" />
           <select id="selPdfFontSize" class="tool-select tool-select-sm">
-            <option value="12">12px</option>
-            <option value="14">14px</option>
-            <option value="16" selected>16px</option>
-            <option value="20">20px</option>
-            <option value="24">24px</option>
-            <option value="32">32px</option>
+            <option value="12">12px</option><option value="14">14px</option>
+            <option value="16" selected>16px</option><option value="20">20px</option>
+            <option value="24">24px</option><option value="32">32px</option>
           </select>
           <button id="btnPdfUndo" class="tool-btn" type="button">↶ Undo</button>
           <button id="btnPdfExtractToWord" class="tool-btn" type="button">📄 To Word</button>
         </div>
       </div>
 
-      <!-- Contextual Selected PDF Item Toolbar -->
       <div id="contextPdfItemBar" class="context-bar glass-panel" hidden>
         <span class="ctx-label">Selected:</span>
         <button id="btnPdfItemEdit" class="tool-btn" type="button">✏️ Edit Text</button>
@@ -600,7 +589,7 @@
         <button id="btnPdfItemItalic" class="tool-btn" type="button"><i>I</i></button>
         <button id="btnPdfItemUnder" class="tool-btn" type="button"><u>U</u></button>
         <input id="inpPdfItemColor" type="color" value="#111827" title="লেখা/বক্সের রঙ" />
-        <label class="checkbox-inline" title="পেছনে কাগজের রঙিন ব্যাকগ্রাউন্ড দিন"><input id="chkPdfItemHasBg" type="checkbox" /> BG</label>
+        <label class="checkbox-inline"><input id="chkPdfItemHasBg" type="checkbox" /> BG</label>
         <input id="inpPdfItemBg" type="color" value="#ffffff" title="ব্যাকগ্রাউন্ড রঙ" />
         <button id="btnPdfItemDup" class="tool-btn" type="button">Copy</button>
         <button id="btnPdfItemDel" class="tool-btn btn-danger-soft" type="button">Delete</button>
@@ -615,9 +604,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================
-         VIEW 7: MS PAINT STUDIO (WITH MOVABLE & DRAG-RESIZABLE FLOATING TEXT)
-         =================================================================== -->
+    <!-- VIEW 7: MS PAINT STUDIO -->
     <section id="view-paint-studio" class="app-view" aria-label="Paint Studio">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
@@ -635,9 +622,7 @@
           <button class="tool-btn paint-tool active" data-ptool="box-select" type="button" title="Box Select">⬚ Box</button>
           <button class="tool-btn paint-tool" data-ptool="lasso-select" type="button" title="Free-hand Lasso Select">〰 Lasso</button>
           <button id="btnPaintSelectAll" class="tool-btn" type="button" title="Select All">▣ All</button>
-          <label class="checkbox-inline" title="সাদা ব্যাকগ্রাউন্ড বাদ দিয়ে শুধু মূল অংশ বসান">
-            <input id="chkPaintTransparentSel" type="checkbox" /> Transparent Sel
-          </label>
+          <label class="checkbox-inline"><input id="chkPaintTransparentSel" type="checkbox" /> Transparent Sel</label>
         </div>
 
         <div class="tool-group">
@@ -668,23 +653,11 @@
         </div>
 
         <div class="tool-group">
-          <label class="color-tool" title="Primary / Stroke Color">
-            <span class="color-label">Fg</span>
-            <input id="inpPaintFg" type="color" value="#111827" />
-          </label>
-          <label class="color-tool" title="Background / Fill Color">
-            <span class="color-label">Bg</span>
-            <input id="inpPaintBg" type="color" value="#ffffff" />
-          </label>
-          <label class="checkbox-inline">
-            <input id="chkPaintShapeFill" type="checkbox" /> Fill Shape
-          </label>
-          <label class="range-inline" title="Brush / Stroke Size">
-            Size <input id="rngPaintSize" type="range" min="1" max="48" value="4" />
-          </label>
-          <label class="range-inline" title="Opacity">
-            Op <input id="rngPaintOpacity" type="range" min="10" max="100" value="100" />
-          </label>
+          <label class="color-tool"><span class="color-label">Fg</span><input id="inpPaintFg" type="color" value="#111827" /></label>
+          <label class="color-tool"><span class="color-label">Bg</span><input id="inpPaintBg" type="color" value="#ffffff" /></label>
+          <label class="checkbox-inline"><input id="chkPaintShapeFill" type="checkbox" /> Fill Shape</label>
+          <label class="range-inline">Size <input id="rngPaintSize" type="range" min="1" max="48" value="4" /></label>
+          <label class="range-inline">Op <input id="rngPaintOpacity" type="range" min="10" max="100" value="100" /></label>
         </div>
 
         <div class="tool-group">
@@ -702,7 +675,6 @@
         </div>
       </div>
 
-      <!-- Paint Floating Text Edit Bar -->
       <div id="paintTextBar" class="context-bar glass-panel" hidden>
         <span class="ctx-label">Text:</span>
         <button id="btnPaintTextEdit" class="tool-btn" type="button">✏️ Edit</button>
@@ -728,9 +700,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================
-         VIEW 8: SETTINGS & PREFERENCES
-         =================================================================== -->
+    <!-- VIEW 8: SETTINGS -->
     <section id="view-settings" class="app-view" aria-label="Settings">
       <header class="subview-header glass-panel">
         <button class="icon-btn btn-nav-home" type="button">←</button>
@@ -800,8 +770,8 @@
         </div>
 
         <div class="settings-card glass-panel">
-          <h3>💾 ৩-স্তরের অটো-সেভ ও ব্যাকআপ</h3>
-          <p class="muted-note">প্রতিটি পরিবর্তনে অটো-সেভ, নিয়মিত Crash Recovery স্ন্যাপশট এবং সম্পূর্ণ JSON ব্যাকআপ সক্রিয় আছে।</p>
+          <h3>💾 ম্যানুয়াল সেভ, ফোল্ডার ও ব্যাকআপ</h3>
+          <p class="muted-note">অটো-সেভ বন্ধ রাখা হয়েছে — কেবল আপনি 💾 Save চাপলেই ডকুমেন্ট সেভ হবে। এক্সপোর্ট ফাইলসমূহ ফোনের Documents/EASY WORD EDITOR ফোল্ডারে জমা হবে।</p>
           <div class="setting-actions">
             <button id="btnFullBackupExport" class="btn btn-primary" type="button">সব ডকুমেন্ট JSON ব্যাকআপ নিন</button>
             <button id="btnFullBackupImport" class="btn" type="button">JSON ব্যাকআপ রিস্টোর করুন</button>
@@ -812,7 +782,6 @@
 
   </div>
 
-  <!-- Hidden File Inputs -->
   <input id="hiddenImageInput" type="file" accept="image/*" hidden />
   <input id="hiddenCameraInput" type="file" accept="image/*" capture="environment" hidden />
   <input id="hiddenDocxInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
@@ -820,7 +789,6 @@
   <input id="hiddenJsonInput" type="file" accept=".json,application/json" hidden />
   <input id="hiddenFontInput" type="file" accept=".ttf,.otf,.woff2" hidden />
 
-  <!-- Reusable Modal Backdrop & Sheet -->
   <div id="modalBackdrop" class="modal-backdrop" hidden>
     <div id="modalDialog" class="modal-dialog glass-panel" role="dialog" aria-modal="true">
       <div class="modal-header">
@@ -832,10 +800,8 @@
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- Bundled Offline Vendor Libraries -->
   <script src="assets/vendor/FileSaver.min.js"></script>
   <script src="assets/vendor/html2pdf.bundle.min.js"></script>
   <script src="assets/vendor/docx.umd.js"></script>
@@ -844,7 +810,6 @@
   <script src="assets/vendor/pdf.min.js"></script>
   <script src="assets/ocr/tesseract.min.js"></script>
 
-  <!-- Core Application Modules (Shared window.EWE namespace) -->
   <script src="avro.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/document-engine.js"></script>
