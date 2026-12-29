@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Formatting, Reliable Font/Size (Selected + Live Typing),
-   40+ MS-Word Colors, 16-Color Live Multi-Color, WordArt, Tab, Select All & Paste
+   EASY WORD EDITOR - Formatting, 1-72 Font Size, S/L Steppers,
+   40+ MS-Word Colors, 16-Color Live Multi-Color, WordArt, Tab, Select All
    Shared Namespace: window.EWE.formatting
    ========================================================================== */
 (function (global) {
@@ -39,7 +39,23 @@
     holdInterval: null
   };
 
-  var QUICK_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72];
+  function populateFontSizeSelect() {
+    var selEl = global.document.getElementById('selFontSize');
+    if (!selEl) return;
+    selEl.innerHTML = '';
+    for (var s = 1; s <= 72; s++) {
+      var opt = global.document.createElement('option');
+      opt.value = String(s);
+      opt.textContent = String(s);
+      selEl.appendChild(opt);
+    }
+    selEl.value = String(state.currentSizePt || 14);
+  }
+
+  function updateSizeSelectReadout(pt) {
+    var selEl = global.document.getElementById('selFontSize');
+    if (selEl) selEl.value = String(pt);
+  }
 
   function nextRainbowColor() {
     var c = RAINBOW_16[state.rainbowIdx % RAINBOW_16.length];
@@ -328,18 +344,16 @@
     var node = sel.anchorNode;
     var el = node && (node.nodeType === 1 ? node : node.parentElement);
     if (!el || !el.closest) return null;
-    var blk = el.closest('p, h1, h2, h3, li, blockquote, div.ewe-notice-box, td, th');
+    var blk = el.closest('p, h1, h2, h3, li, blockquote, div.ewe-notice-box, div.ewe-text-box, td, th');
     if (blk && !blk.classList.contains('doc-page-body')) return blk;
     return null;
   }
 
   function setFontSizePt(pt) {
-    var clamped = Math.max(8, Math.min(72, Math.round(Number(pt) || 14)));
+    var clamped = Math.max(1, Math.min(72, Math.round(Number(pt) || 14)));
     state.currentSizePt = clamped;
     state.activeFontSizePt = clamped;
-
-    var readout = global.document.getElementById('btnFontSizePicker');
-    if (readout) readout.textContent = String(clamped);
+    updateSizeSelectReadout(clamped);
 
     var sel = ensureActiveSelection();
     if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed) {
@@ -353,8 +367,8 @@
       var body = EWE.doc.getActivePageBody();
       var bodyEmpty = body && !(body.innerText || '').replace(/[\u200B\s]/g, '');
       if (bodyEmpty) {
-        EWE.doc.getCurrent().defaultFontSizePt = clamped;
         if (body.classList.contains('doc-page-body')) {
+          EWE.doc.getCurrent().defaultFontSizePt = clamped;
           body.style.fontSize = clamped + 'pt';
         }
       }
@@ -374,11 +388,9 @@
     } else {
       var body = EWE.doc.getActivePageBody();
       var bodyEmpty = body && !(body.innerText || '').replace(/[\u200B\s]/g, '');
-      if (bodyEmpty) {
+      if (bodyEmpty && body.classList.contains('doc-page-body')) {
         EWE.doc.getCurrent().defaultFont = fontVal;
-        if (body.classList.contains('doc-page-body')) {
-          body.style.fontFamily = fontVal;
-        }
+        body.style.fontFamily = fontVal;
       }
       wrapSelectionWithSpanStyle({ fontFamily: fontVal });
     }
@@ -401,44 +413,12 @@
       state.holdTimer = setTimeout(function () {
         state.holdInterval = setInterval(function () {
           stepFontSize(delta);
-        }, 90);
-      }, 360);
+        }, 85);
+      }, 340);
     });
     btn.addEventListener('pointerup', stopHold);
     btn.addEventListener('pointercancel', stopHold);
     btn.addEventListener('pointerleave', stopHold);
-  }
-
-  function openFontSizeModal() {
-    EWE.doc.saveSelection();
-    var gridHtml = QUICK_SIZES.map(function (sz) {
-      return '<button type="button" class="btn btn-sm quick-sz-btn' + (sz === state.currentSizePt ? ' btn-primary' : '') + '" data-sz="' + sz + '">' + sz + 'pt</button>';
-    }).join('');
-
-    EWE.ui.openModal({
-      title: 'ফন্ট সাইজ (8pt – 72pt)',
-      html:
-        '<div class="field-group">' +
-          '<label class="field-label">স্লাইডার: <strong id="szModalVal">' + state.currentSizePt + 'pt</strong></label>' +
-          '<input id="szModalSlider" type="range" min="8" max="72" value="' + state.currentSizePt + '" />' +
-        '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + gridHtml + '</div>',
-      buttons: [{ label: 'Done', className: 'btn btn-primary', onClick: EWE.ui.closeModal }],
-      onMount: function (body) {
-        var slider = body.querySelector('#szModalSlider');
-        var lbl = body.querySelector('#szModalVal');
-        slider.addEventListener('input', function () {
-          lbl.textContent = slider.value + 'pt';
-          setFontSizePt(slider.value);
-        });
-        body.querySelectorAll('.quick-sz-btn').forEach(function (b) {
-          b.addEventListener('click', function () {
-            setFontSizePt(b.dataset.sz);
-            EWE.ui.closeModal();
-          });
-        });
-      }
-    });
   }
 
   function syncModeButtons() {
@@ -679,6 +659,14 @@
     return Math.abs(curPt - targetPt) <= 1;
   }
 
+  function pElMatchesFont(el, targetFontVal) {
+    if (!el || !targetFontVal) return true;
+    var primary = targetFontVal.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+    var cs = global.getComputedStyle(el);
+    var fam = (cs && cs.fontFamily ? cs.fontFamily : '').toLowerCase();
+    return fam.indexOf(primary) !== -1;
+  }
+
   function pElMatchesColor(el, targetHex) {
     if (!el || !el.style || !el.style.color) return false;
     var tmp = el.style.color.toLowerCase();
@@ -758,7 +746,7 @@
         var pCur = node.parentElement;
         var needColor = state.activeTextColor && !pElMatchesColor(pCur, state.activeTextColor);
         var needSize = state.activeFontSizePt && !pElMatchesSizePt(pCur, state.activeFontSizePt);
-        var needFont = state.activeFontFamily && (!pCur || !pCur.style || !pCur.style.fontFamily);
+        var needFont = state.activeFontFamily && !pElMatchesFont(pCur, state.activeFontFamily);
         if (needColor || needSize || needFont) {
           var rc = global.document.createRange();
           rc.setStart(node, offset - len);
@@ -812,9 +800,6 @@
     execFormat('insertText', converted);
   }
 
-  /* ========================================================================
-     Line Space (0 to 3.0) & Para Gap 0pt
-     ======================================================================== */
   function openLineSpacingModal() {
     EWE.doc.saveSelection();
     var doc = EWE.doc.getCurrent();
@@ -1118,10 +1103,9 @@
         else if (ta === 'justify') { alignJ = true; alignL = alignC = alignR = false; }
 
         if (cs.fontSize) {
-          var ptVal = Math.max(8, Math.min(72, Math.round(parseFloat(cs.fontSize) * 0.75)));
+          var ptVal = Math.max(1, Math.min(72, Math.round(parseFloat(cs.fontSize) * 0.75)));
           state.currentSizePt = ptVal;
-          var readout = global.document.getElementById('btnFontSizePicker');
-          if (readout) readout.textContent = String(ptVal);
+          updateSizeSelectReadout(ptVal);
         }
         syncFontSelectFromComputed(cs);
       }
@@ -1222,6 +1206,7 @@
 
   function init() {
     var byId = function (id) { return global.document.getElementById(id); };
+    populateFontSizeSelect();
     preventToolbarFocusSteal();
     hookBuiltInAvroCommit();
 
@@ -1229,7 +1214,13 @@
     bindHoldStepper(byId('btnFontInc'), 1);
     bindHoldStepper(byId('sqFontDec'), -1);
     bindHoldStepper(byId('sqFontInc'), 1);
-    byId('btnFontSizePicker').addEventListener('click', openFontSizeModal);
+
+    var selSize = byId('selFontSize');
+    if (selSize) {
+      selSize.addEventListener('change', function (e) {
+        setFontSizePt(e.target.value);
+      });
+    }
 
     byId('selFontFamily').addEventListener('change', function (e) {
       setFontFamily(e.target.value);
