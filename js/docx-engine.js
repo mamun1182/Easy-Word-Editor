@@ -1,7 +1,7 @@
 /* ==========================================================================
    EASY WORD EDITOR - Native OpenXML (.docx) Export & Import Engine
-   Preserves Margins, Page Color, 3-Slot Header/Footer (Left/Center/Right),
-   Page Number Position & Stamp Gap
+   Preserves Margins, Left & Right Margin Notes, Page Color,
+   3-Slot Header/Footer (Left/Center/Right), Page Number & Stamp Gap
    Shared Namespace: window.EWE.docx
    ========================================================================== */
 (function (global) {
@@ -26,6 +26,25 @@
     }
   }
 
+  function normalizeHexColor(val) {
+    if (!val) return undefined;
+    var s = String(val).trim();
+    if (s.indexOf('#') === 0) {
+      var hex = s.slice(1);
+      if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+      }
+      return /^[0-9a-fA-F]{6}$/.test(hex) ? hex : undefined;
+    }
+    var m = s.match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/i);
+    if (m) {
+      return [Number(m[1]), Number(m[2]), Number(m[3])].map(function (v) {
+        return ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2);
+      }).join('');
+    }
+    return undefined;
+  }
+
   function mapAlignment(cssAlign, AlignmentType) {
     var a = String(cssAlign || '').toLowerCase();
     if (a === 'center') return AlignmentType.CENTER;
@@ -41,7 +60,7 @@
     var style = Object.assign({}, inherited || {});
 
     if (node.nodeType === 3) {
-      var text = node.textContent;
+      var text = (node.textContent || '').replace(/\u200B/g, '');
       if (text) {
         runs.push(new TextRun({
           text: text,
@@ -101,7 +120,8 @@
         var pt = parseFloat(node.style.fontSize);
         if (!isNaN(pt)) style.sizeHalfPt = Math.round(pt * 2);
       }
-      if (node.style.color && node.style.color.indexOf('#') === 0) style.color = node.style.color.replace('#', '');
+      var parsedCol = normalizeHexColor(node.style.color);
+      if (parsedCol) style.color = parsedCol;
     }
 
     Array.prototype.slice.call(node.childNodes).forEach(function (child) {
@@ -146,9 +166,10 @@
 
     Array.prototype.slice.call(wrapper.childNodes).forEach(function (node) {
       if (node.nodeType === 3) {
-        if (node.textContent && node.textContent.trim()) {
+        var cleanTxt = (node.textContent || '').replace(/\u200B/g, '');
+        if (cleanTxt && cleanTxt.trim()) {
           children.push(new docx.Paragraph({
-            children: [new docx.TextRun({ text: node.textContent, font: baseStyle.font, size: baseStyle.sizeHalfPt })]
+            children: [new docx.TextRun({ text: cleanTxt, font: baseStyle.font, size: baseStyle.sizeHalfPt })]
           }));
         }
         return;
@@ -258,17 +279,19 @@
     var pnBot = pn.enabled && pnPos.indexOf('bottom-') === 0;
     var pnCol = pnPos.split('-')[1] || 'right';
 
-    var hL = ps.headerLeft || ps.headerText || '';
-    var hC = ps.headerCenter || '';
-    var hR = ps.headerRight || '';
+    var hActive = !!ps.headerEnabled;
+    var hL = hActive ? (ps.headerLeft || ps.headerText || '') : '';
+    var hC = hActive ? (ps.headerCenter || '') : '';
+    var hR = hActive ? (ps.headerRight || '') : '';
     var hasHeader = !!(hL || hC || hR || pnTop);
     var headerObj = hasHeader ? new docxLib.Header({
       children: [buildThreeSlotHfTable(docxLib, hL, hC, hR, pnTop, pnCol)]
     }) : undefined;
 
-    var fL = ps.footerLeft || ps.footerText || '';
-    var fC = ps.footerCenter || '';
-    var fR = ps.footerRight || '';
+    var fActive = !!ps.footerEnabled;
+    var fL = fActive ? (ps.footerLeft || ps.footerText || '') : '';
+    var fC = fActive ? (ps.footerCenter || '') : '';
+    var fR = fActive ? (ps.footerRight || '') : '';
     var hasFooter = !!(fL || fC || fR || pnBot);
     var footerObj = hasFooter ? new docxLib.Footer({
       children: [buildThreeSlotHfTable(docxLib, fL, fC, fR, pnBot, pnCol)]
@@ -279,9 +302,15 @@
       : undefined;
 
     var bodyChildren = htmlToDocxChildren(docModel.contentHtml, docModel, docxLib);
+    if (ps.rightMarginEnabled && ps.rightMarginText && ps.rightMarginText.trim()) {
+      bodyChildren.unshift(new docxLib.Paragraph({
+        alignment: docxLib.AlignmentType.RIGHT,
+        children: [new docxLib.TextRun({ text: '[Right Margin] ' + ps.rightMarginText.trim(), italics: true, size: 20, color: '4b5563' })]
+      }));
+    }
     if (ps.leftMarginEnabled && ps.leftMarginText && ps.leftMarginText.trim()) {
       bodyChildren.unshift(new docxLib.Paragraph({
-        children: [new docxLib.TextRun({ text: '[Margin Note] ' + ps.leftMarginText.trim(), italics: true, size: 20, color: '4b5563' })]
+        children: [new docxLib.TextRun({ text: '[Left Margin] ' + ps.leftMarginText.trim(), italics: true, size: 20, color: '4b5563' })]
       }));
     }
 
