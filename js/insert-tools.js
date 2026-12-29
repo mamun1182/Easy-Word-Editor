@@ -1,5 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Table Studio, Image Studio, Shapes, Drawing & Elements
+   EASY WORD EDITOR - Interactive Insert Studio (Touch Move, Corner Resize,
+   Thickness Control, Table Studio, Image Studio, Shapes, Drawing & Elements)
    Shared Namespace: window.EWE.insertTools
    ========================================================================== */
 (function (global) {
@@ -9,15 +10,237 @@
 
   var state = {
     activeCell: null,
+    activeObj: null,
     activeImageWrap: null,
-    activeShapeBox: null
+    activeShapeBox: null,
+    dragState: null
   };
 
+  function getEditorScale() {
+    if (EWE.pagination && typeof EWE.pagination.getZoom === 'function') {
+      return Math.max(0.25, (EWE.pagination.getZoom() || 100) / 100);
+    }
+    return 1;
+  }
+
   function hideAllContextBars() {
-    ['contextTableBar', 'contextImageBar', 'contextShapeBar'].forEach(function (id) {
+    ['contextTableBar', 'contextImageBar', 'contextShapeBar', 'contextLineBar', 'contextBoxBar'].forEach(function (id) {
       var el = global.document.getElementById(id);
       if (el) el.hidden = true;
     });
+  }
+
+  function removeAllHandles() {
+    global.document.querySelectorAll('#pagesContainer .ewe-obj-handle').forEach(function (h) {
+      h.remove();
+    });
+    global.document.querySelectorAll('#pagesContainer .selected').forEach(function (el) {
+      el.classList.remove('selected');
+    });
+  }
+
+  function getObjType(obj) {
+    if (!obj) return '';
+    if (obj.dataset.objType) return obj.dataset.objType;
+    if (obj.classList.contains('ewe-line-box')) return 'line';
+    if (obj.classList.contains('ewe-image-wrap')) return 'image';
+    if (obj.classList.contains('ewe-shape-box')) return 'shape';
+    if (obj.classList.contains('ewe-text-box') || obj.classList.contains('ewe-notice-box')) return 'box';
+    return '';
+  }
+
+  function attachObjHandles(obj) {
+    if (!obj) return;
+    var type = getObjType(obj);
+    var addH = function (cls, title, text, mode) {
+      var h = global.document.createElement('span');
+      h.className = 'ewe-obj-handle ' + cls;
+      h.setAttribute('contenteditable', 'false');
+      h.dataset.handleMode = mode;
+      h.title = title;
+      h.textContent = text;
+      h.addEventListener('pointerdown', function (e) {
+        startObjectDrag(e, obj, mode);
+      });
+      obj.appendChild(h);
+    };
+
+    addH('ewe-handle-move', 'টেনে সরান (Move)', '✥', 'move');
+    addH('ewe-handle-e', 'প্রস্থ ছোট-বড় করুন', '↔', 'resize-e');
+    if (type !== 'line') {
+      addH('ewe-handle-s', 'উচ্চতা ছোট-বড় করুন', '↕', 'resize-s');
+    }
+    addH('ewe-handle-se', 'কোনা ধরে বড়-ছোট করুন', '⤡', 'resize-se');
+  }
+
+  function syncObjectContextBar(obj) {
+    hideAllContextBars();
+    if (!obj) return;
+    var type = getObjType(obj);
+    var isFloating = obj.classList.contains('ewe-floating');
+
+    if (type === 'line') {
+      var lBar = global.document.getElementById('contextLineBar');
+      if (lBar) {
+        lBar.hidden = false;
+        var t = Number(obj.dataset.thickness || 1.5);
+        var lbl = global.document.getElementById('lineThickLabel');
+        if (lbl) lbl.textContent = t + 'px';
+        var colInp = global.document.getElementById('inpLineColor');
+        if (colInp && obj.dataset.color) colInp.value = obj.dataset.color;
+        var flBtn = lBar.querySelector('[data-line="float"]');
+        if (flBtn) flBtn.classList.toggle('active', isFloating);
+      }
+    } else if (type === 'shape') {
+      var sBar = global.document.getElementById('contextShapeBar');
+      if (sBar) {
+        sBar.hidden = false;
+        var sw = Number(obj.dataset.strokeW || 2.5);
+        var sLbl = global.document.getElementById('shpThickLabel');
+        if (sLbl) sLbl.textContent = sw + 'px';
+        var sFl = sBar.querySelector('[data-shp="float"]');
+        if (sFl) sFl.classList.toggle('active', isFloating);
+      }
+    } else if (type === 'image') {
+      var iBar = global.document.getElementById('contextImageBar');
+      if (iBar) {
+        iBar.hidden = false;
+        var iFl = iBar.querySelector('[data-img="float"]');
+        if (iFl) iFl.classList.toggle('active', isFloating);
+      }
+    } else if (type === 'box') {
+      var bBar = global.document.getElementById('contextBoxBar');
+      if (bBar) {
+        bBar.hidden = false;
+        var bw = Number(obj.dataset.borderW || 1.5);
+        var bLbl = global.document.getElementById('boxThickLabel');
+        if (bLbl) bLbl.textContent = bw + 'px';
+        var bCol = global.document.getElementById('inpBoxBorderColor');
+        if (bCol && obj.dataset.borderColor) bCol.value = obj.dataset.borderColor;
+        var bgCol = global.document.getElementById('inpBoxBgColor');
+        if (bgCol && obj.dataset.bgColor) bgCol.value = obj.dataset.bgColor;
+        var bFl = bBar.querySelector('[data-box="float"]');
+        if (bFl) bFl.classList.toggle('active', isFloating);
+      }
+    }
+  }
+
+  function selectObject(obj) {
+    removeAllHandles();
+    state.activeObj = obj || null;
+    state.activeImageWrap = (obj && getObjType(obj) === 'image') ? obj : null;
+    state.activeShapeBox = (obj && getObjType(obj) === 'shape') ? obj : null;
+
+    if (!obj) {
+      hideAllContextBars();
+      return;
+    }
+    obj.classList.add('selected');
+    attachObjHandles(obj);
+    syncObjectContextBar(obj);
+  }
+
+  function toggleFloatObject(obj) {
+    if (!obj) return;
+    var body = obj.closest('.doc-page-body');
+    var scale = getEditorScale();
+    if (obj.classList.contains('ewe-floating')) {
+      obj.classList.remove('ewe-floating');
+      obj.style.left = '0px';
+      obj.style.top = '0px';
+      EWE.ui.showToast('Inline পজিশনে নেওয়া হয়েছে');
+    } else {
+      if (body) {
+        var oRect = obj.getBoundingClientRect();
+        var bRect = body.getBoundingClientRect();
+        var x = Math.round((oRect.left - bRect.left) / scale);
+        var y = Math.round((oRect.top - bRect.top) / scale);
+        obj.style.width = Math.round(oRect.width / scale) + 'px';
+        obj.classList.add('ewe-floating');
+        obj.style.left = Math.max(0, x) + 'px';
+        obj.style.top = Math.max(0, y) + 'px';
+      } else {
+        obj.classList.add('ewe-floating');
+      }
+      EWE.ui.showToast('Free Float চালু! এখন পেজের যেকোনো জায়গায় টেনে বসান');
+    }
+    syncObjectContextBar(obj);
+    EWE.doc.markDirty('Float Toggle');
+  }
+
+  function startObjectDrag(e, obj, mode) {
+    if (!obj) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    var scale = getEditorScale();
+    var rect = obj.getBoundingClientRect();
+    var curLeft = parseFloat(obj.style.left || '0') || 0;
+    var curTop = parseFloat(obj.style.top || '0') || 0;
+    var curW = Math.round(rect.width / scale) || obj.offsetWidth || 100;
+    var curH = Math.round(rect.height / scale) || obj.offsetHeight || 40;
+
+    state.dragState = {
+      obj: obj,
+      mode: mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      startLeft: curLeft,
+      startTop: curTop,
+      startW: curW,
+      startH: curH,
+      scale: scale,
+      objType: getObjType(obj)
+    };
+  }
+
+  function onGlobalPointerMove(e) {
+    var d = state.dragState;
+    if (!d) return;
+    e.preventDefault();
+
+    var dx = (e.clientX - d.startX) / d.scale;
+    var dy = (e.clientY - d.startY) / d.scale;
+    var obj = d.obj;
+
+    if (d.mode === 'move') {
+      obj.style.left = Math.round(d.startLeft + dx) + 'px';
+      obj.style.top = Math.round(d.startTop + dy) + 'px';
+    } else if (d.mode === 'resize-e') {
+      obj.style.width = Math.max(24, Math.round(d.startW + dx)) + 'px';
+    } else if (d.mode === 'resize-s') {
+      var newHs = Math.max(18, Math.round(d.startH + dy));
+      if (d.objType === 'image') {
+        var imgS = obj.querySelector('img');
+        if (imgS) imgS.style.height = newHs + 'px';
+      } else {
+        obj.style.height = newHs + 'px';
+      }
+    } else if (d.mode === 'resize-se') {
+      var nw = Math.max(24, Math.round(d.startW + dx));
+      obj.style.width = nw + 'px';
+      if (d.objType === 'line') {
+        // Line width changes horizontally cleanly
+      } else if (d.objType === 'image') {
+        var img = obj.querySelector('img');
+        if (img) img.style.height = 'auto';
+      } else {
+        var nh = Math.max(20, Math.round(d.startH + dy));
+        obj.style.height = nh + 'px';
+      }
+    }
+  }
+
+  function onGlobalPointerUp() {
+    if (!state.dragState) return;
+    state.dragState = null;
+    EWE.doc.markDirty('Move/Resize Element');
+    EWE.pagination.scheduleReflow();
+  }
+
+  function stepThickness(cur, delta) {
+    var next = cur + (delta > 0 ? (cur < 3 ? 0.5 : 1) : (cur <= 3 ? -0.5 : -1));
+    return Math.max(0.5, Math.min(12, Math.round(next * 2) / 2));
   }
 
   /* ========================================================================
@@ -200,12 +423,12 @@
   }
 
   /* ========================================================================
-     IMAGE STUDIO (Insert, Resize, Crop, Filters, Frame, Wrap, Overlay Text)
+     IMAGE STUDIO (Insert, Finger Move/Resize, Border Thickness, Crop, Filters)
      ======================================================================== */
   function insertImageDataUrl(dataUrl) {
     if (!dataUrl) return;
     var html =
-      '<div class="ewe-image-wrap" contenteditable="false" data-rot="0" data-fliph="1" data-bright="100" data-contrast="100" data-sat="100" data-hue="0" data-opacity="100" style="width:65%;">' +
+      '<div class="ewe-insert-obj ewe-image-wrap" contenteditable="false" data-obj-type="image" data-border-w="0" data-rot="0" data-fliph="1" data-bright="100" data-contrast="100" data-sat="100" data-hue="0" data-opacity="100" style="width:220px;left:0px;top:0px;">' +
         '<img src="' + dataUrl + '" style="width:100%;display:block;" alt="Image" />' +
       '</div><p><br></p>';
     EWE.doc.insertHtmlAtCaret(html);
@@ -246,13 +469,13 @@
   function openImageStudioModal(wrap) {
     if (!wrap) return;
     var img = wrap.querySelector('img');
-    var curWidth = parseInt(wrap.style.width || '65', 10) || 65;
+    var curWidth = parseInt(wrap.style.width || '220', 10) || 220;
 
     EWE.ui.openModal({
       title: '🖼️ Image Studio',
       html:
-        '<div class="field-group"><label class="field-label">Width (%): <span id="imWVal">' + curWidth + '%</span></label>' +
-          '<input id="imWidth" type="range" min="15" max="100" value="' + curWidth + '" /></div>' +
+        '<div class="field-group"><label class="field-label">Width (px): <span id="imWVal">' + curWidth + 'px</span></label>' +
+          '<input id="imWidth" type="range" min="40" max="680" value="' + Math.min(680, curWidth) + '" /></div>' +
         '<div class="modal-grid-2">' +
           '<div class="field-group"><label class="field-label">Brightness</label><input id="imBright" type="range" min="40" max="180" value="' + (wrap.dataset.bright || 100) + '" /></div>' +
           '<div class="field-group"><label class="field-label">Contrast</label><input id="imContrast" type="range" min="40" max="180" value="' + (wrap.dataset.contrast || 100) + '" /></div>' +
@@ -268,7 +491,7 @@
             '</select>' +
           '</div>' +
         '</div>' +
-        '<button id="btnCropImageNow" class="btn btn-sm" type="button">✂ Crop Image (Square/Center/Custom)</button>',
+        '<button id="btnCropImageNow" class="btn btn-sm" type="button">✂ Crop Image</button>',
       buttons: [
         {
           label: 'Done',
@@ -282,7 +505,7 @@
       ],
       onMount: function (body) {
         var sync = function () {
-          wrap.style.width = body.querySelector('#imWidth').value + '%';
+          wrap.style.width = body.querySelector('#imWidth').value + 'px';
           body.querySelector('#imWVal').textContent = wrap.style.width;
           wrap.dataset.bright = body.querySelector('#imBright').value;
           wrap.dataset.contrast = body.querySelector('#imContrast').value;
@@ -349,10 +572,18 @@
   }
 
   function handleImageAction(action) {
-    var wrap = state.activeImageWrap;
+    var wrap = state.activeImageWrap || state.activeObj;
     if (!wrap) return;
+    var img = wrap.querySelector('img');
     if (action === 'studio') {
       openImageStudioModal(wrap);
+    } else if (action === 'thin' || action === 'thick') {
+      var curB = Number(wrap.dataset.borderW || 0);
+      var nextB = action === 'thick' ? Math.min(12, curB + 1) : Math.max(0, curB - 1);
+      wrap.dataset.borderW = String(nextB);
+      if (img) img.style.border = nextB > 0 ? (nextB + 'px solid #111827') : 'none';
+      EWE.doc.markDirty('Image Border');
+      EWE.ui.showToast('ছবির বর্ডার: ' + nextB + 'px');
     } else if (action === 'rotate') {
       wrap.dataset.rot = String((Number(wrap.dataset.rot || 0) + 90) % 360);
       applyImageFilters(wrap);
@@ -361,6 +592,8 @@
       wrap.dataset.fliph = String(Number(wrap.dataset.fliph || 1) * -1);
       applyImageFilters(wrap);
       EWE.doc.markDirty('Flip Image');
+    } else if (action === 'float') {
+      toggleFloatObject(wrap);
     } else if (action === 'wrap') {
       EWE.ui.openModal({
         title: 'Text Wrapping & Position',
@@ -376,6 +609,9 @@
           body.querySelectorAll('.wrap-opt').forEach(function (b) {
             b.addEventListener('click', function () {
               var w = b.dataset.w;
+              wrap.classList.remove('ewe-floating');
+              wrap.style.left = '0px';
+              wrap.style.top = '0px';
               wrap.style.float = w === 'left' || w === 'right' ? w : 'none';
               wrap.style.display = w === 'center' ? 'block' : 'inline-block';
               wrap.style.margin = w === 'center' ? '8px auto' : (w === 'left' ? '4px 12px 4px 0' : (w === 'right' ? '4px 0 4px 12px' : '4px'));
@@ -398,7 +634,7 @@
       EWE.doc.markDirty('Text On Image');
     } else if (action === 'delete') {
       wrap.remove();
-      hideAllContextBars();
+      selectObject(null);
       EWE.doc.markDirty('Delete Image');
     }
   }
@@ -406,30 +642,32 @@
   /* ========================================================================
      SHAPES, FREEHAND DRAWING & SIGNATURE PAD
      ======================================================================== */
-  function buildShapeSvg(type, fill, stroke) {
+  function buildShapeSvg(type, fill, stroke, strokeW) {
     var s = stroke || '#1e293b';
     var f = fill || '#dbeafe';
-    if (type === 'line') return '<svg width="140" height="24" viewBox="0 0 140 24"><line x1="4" y1="12" x2="136" y2="12" stroke="' + s + '" stroke-width="3"/></svg>';
-    if (type === 'rect') return '<svg width="110" height="70" viewBox="0 0 110 70"><rect x="4" y="4" width="102" height="62" fill="' + f + '" stroke="' + s + '" stroke-width="2.5"/></svg>';
-    if (type === 'circle') return '<svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="35" fill="' + f + '" stroke="' + s + '" stroke-width="2.5"/></svg>';
-    if (type === 'oval') return '<svg width="120" height="72" viewBox="0 0 120 72"><ellipse cx="60" cy="36" rx="54" ry="30" fill="' + f + '" stroke="' + s + '" stroke-width="2.5"/></svg>';
-    if (type === 'triangle') return '<svg width="90" height="80" viewBox="0 0 90 80"><polygon points="45,5 85,74 5,74" fill="' + f + '" stroke="' + s + '" stroke-width="2.5"/></svg>';
-    if (type === 'diamond') return '<svg width="90" height="90" viewBox="0 0 90 90"><polygon points="45,5 85,45 45,85 5,45" fill="' + f + '" stroke="' + s + '" stroke-width="2.5"/></svg>';
-    if (type === 'star') return '<svg width="84" height="84" viewBox="0 0 24 24"><polygon points="12,2 15,9 22,9 16.5,14 18.5,21 12,17 5.5,21 7.5,14 2,9 9,9" fill="' + f + '" stroke="' + s + '" stroke-width="1.5"/></svg>';
-    if (type === 'arrow') return '<svg width="120" height="44" viewBox="0 0 120 44"><polygon points="4,15 82,15 82,5 115,22 82,39 82,29 4,29" fill="' + f + '" stroke="' + s + '" stroke-width="2"/></svg>';
-    if (type === 'heart') return '<svg width="80" height="76" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.5-9C.5 8 3 4 7 4c2.2 0 4 1.3 5 3 1-1.7 2.8-3 5-3 4 0 6.5 4 4.5 8-2.5 4.6-9.5 9-9.5 9z" fill="' + f + '" stroke="' + s + '" stroke-width="1.5"/></svg>';
-    return '<svg width="70" height="70" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="' + f + '" stroke="' + s + '" stroke-width="2"/><polyline points="7,12.5 10.5,16 17,9" fill="none" stroke="' + s + '" stroke-width="2.2"/></svg>';
+    var sw = strokeW || 2.5;
+    var ve = ' vector-effect="non-scaling-stroke"';
+    if (type === 'line') return '<svg viewBox="0 0 140 24" preserveAspectRatio="none"><line x1="2" y1="12" x2="138" y2="12" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'rect') return '<svg viewBox="0 0 110 70" preserveAspectRatio="none"><rect x="3" y="3" width="104" height="64" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'circle') return '<svg viewBox="0 0 80 80" preserveAspectRatio="none"><circle cx="40" cy="40" r="36" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'oval') return '<svg viewBox="0 0 120 72" preserveAspectRatio="none"><ellipse cx="60" cy="36" rx="56" ry="32" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'triangle') return '<svg viewBox="0 0 90 80" preserveAspectRatio="none"><polygon points="45,4 86,76 4,76" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'diamond') return '<svg viewBox="0 0 90 90" preserveAspectRatio="none"><polygon points="45,4 86,45 45,86 4,45" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'star') return '<svg viewBox="0 0 24 24" preserveAspectRatio="none"><polygon points="12,2 15,9 22,9 16.5,14 18.5,21 12,17 5.5,21 7.5,14 2,9 9,9" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'arrow') return '<svg viewBox="0 0 120 44" preserveAspectRatio="none"><polygon points="4,15 82,15 82,5 115,22 82,39 82,29 4,29" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    if (type === 'heart') return '<svg viewBox="0 0 24 24" preserveAspectRatio="none"><path d="M12 21s-7-4.4-9.5-9C.5 8 3 4 7 4c2.2 0 4 1.3 5 3 1-1.7 2.8-3 5-3 4 0 6.5 4 4.5 8-2.5 4.6-9.5 9-9.5 9z" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
+    return '<svg viewBox="0 0 24 24" preserveAspectRatio="none"><circle cx="12" cy="12" r="10" fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/><polyline points="7,12.5 10.5,16 17,9" fill="none" stroke="' + s + '" stroke-width="' + sw + '"' + ve + '/></svg>';
   }
 
   function openShapesModal() {
     EWE.doc.saveSelection();
     var shapes = [
-      ['line', 'Line'], ['rect', 'Rectangle'], ['circle', 'Circle'], ['oval', 'Oval'],
-      ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['arrow', 'Arrow'],
-      ['heart', 'Heart'], ['check', 'Check Badge']
+      ['line', 'Line', 120, 22], ['rect', 'Rectangle', 110, 70], ['circle', 'Circle', 80, 80], ['oval', 'Oval', 120, 72],
+      ['triangle', 'Triangle', 90, 80], ['diamond', 'Diamond', 90, 90], ['star', 'Star', 84, 84], ['arrow', 'Arrow', 120, 44],
+      ['heart', 'Heart', 80, 76], ['check', 'Check Badge', 70, 70]
     ];
     var btns = shapes.map(function (item) {
-      return '<button type="button" class="btn btn-sm shp-pick" data-shp="' + item[0] + '">' + item[1] + '</button>';
+      return '<button type="button" class="btn btn-sm shp-pick" data-shp="' + item[0] + '" data-w="' + item[2] + '" data-h="' + item[3] + '">' + item[1] + '</button>';
     }).join('');
 
     EWE.ui.openModal({
@@ -439,6 +677,7 @@
           '<div class="field-group"><label class="field-label">Fill Color</label><input id="shpFill" type="color" value="#dbeafe" /></div>' +
           '<div class="field-group"><label class="field-label">Stroke Color</label><input id="shpStroke" type="color" value="#1e293b" /></div>' +
         '</div>' +
+        '<div class="field-group" style="margin-bottom:8px;"><label class="field-label">Border Thickness (px)</label><input id="shpThick" class="form-input" type="number" min="0.5" max="12" step="0.5" value="2" /></div>' +
         '<div class="modal-grid-2">' + btns + '</div>',
       buttons: [{ label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }],
       onMount: function (body) {
@@ -446,13 +685,233 @@
           b.addEventListener('click', function () {
             var fill = body.querySelector('#shpFill').value;
             var stroke = body.querySelector('#shpStroke').value;
-            var svg = buildShapeSvg(b.dataset.shp, fill, stroke);
+            var sw = Number(body.querySelector('#shpThick').value) || 2;
+            var svg = buildShapeSvg(b.dataset.shp, fill, stroke, sw);
+            var w = b.dataset.w || 100;
+            var h = b.dataset.h || 70;
             EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret('<span class="ewe-shape-box" contenteditable="false" data-rot="0">' + svg + '</span>&nbsp;');
+            EWE.doc.insertHtmlAtCaret(
+              '<span class="ewe-insert-obj ewe-shape-box" contenteditable="false" data-obj-type="shape" data-rot="0" data-stroke-w="' + sw + '" data-fill="' + fill + '" data-stroke="' + stroke + '" style="width:' + w + 'px;height:' + h + 'px;left:0px;top:0px;">' + svg + '</span>&nbsp;'
+            );
           });
         });
       }
     });
+  }
+
+  function applyShapeStrokeWidth(box, sw) {
+    box.dataset.strokeW = String(sw);
+    box.querySelectorAll('svg *').forEach(function (el) {
+      el.setAttribute('stroke-width', String(sw));
+      el.setAttribute('vector-effect', 'non-scaling-stroke');
+    });
+    var lbl = global.document.getElementById('shpThickLabel');
+    if (lbl) lbl.textContent = sw + 'px';
+  }
+
+  function handleShapeAction(act) {
+    var box = state.activeShapeBox || state.activeObj;
+    if (!box) return;
+    if (act === 'thin' || act === 'thick') {
+      var cur = Number(box.dataset.strokeW || 2.5);
+      var next = stepThickness(cur, act === 'thick' ? 1 : -1);
+      applyShapeStrokeWidth(box, next);
+      EWE.doc.markDirty('Shape Thickness');
+    } else if (act === 'rotate') {
+      var nextRot = (Number(box.dataset.rot || 0) + 15) % 360;
+      box.dataset.rot = String(nextRot);
+      box.style.transform = 'rotate(' + nextRot + 'deg)';
+      EWE.doc.markDirty('Rotate Shape');
+    } else if (act === 'float') {
+      toggleFloatObject(box);
+    } else if (act === 'duplicate') {
+      var clone = box.cloneNode(true);
+      clone.classList.remove('selected');
+      clone.querySelectorAll('.ewe-obj-handle').forEach(function (h) { h.remove(); });
+      clone.style.left = (parseFloat(box.style.left || '0') + 16) + 'px';
+      clone.style.top = (parseFloat(box.style.top || '0') + 16) + 'px';
+      box.parentNode.insertBefore(clone, box.nextSibling);
+      selectObject(clone);
+      EWE.doc.markDirty('Duplicate Shape');
+    } else if (act === 'delete') {
+      box.remove();
+      selectObject(null);
+      EWE.doc.markDirty('Delete Shape');
+    } else if (act === 'edit') {
+      var curFill = box.dataset.fill || '#dbeafe';
+      var curStroke = box.dataset.stroke || '#1e293b';
+      EWE.ui.openModal({
+        title: 'Shape Color & Fill',
+        html:
+          '<div class="modal-grid-2">' +
+            '<div class="field-group"><label class="field-label">Fill Color</label><input id="shEdFill" type="color" value="' + curFill + '" /></div>' +
+            '<div class="field-group"><label class="field-label">Border Color</label><input id="shEdStroke" type="color" value="' + curStroke + '" /></div>' +
+          '</div>' +
+          '<label class="checkbox-inline"><input id="shEdNoFill" type="checkbox" /> Transparent Fill (খালি ভেতর)</label>',
+        buttons: [
+          {
+            label: 'Apply',
+            className: 'btn btn-primary',
+            onClick: function () {
+              var noFill = global.document.getElementById('shEdNoFill').checked;
+              var f = noFill ? 'none' : global.document.getElementById('shEdFill').value;
+              var s = global.document.getElementById('shEdStroke').value;
+              box.dataset.fill = f;
+              box.dataset.stroke = s;
+              box.querySelectorAll('svg *').forEach(function (el) {
+                if (el.getAttribute('fill') !== 'none') el.setAttribute('fill', f);
+                el.setAttribute('stroke', s);
+              });
+              EWE.ui.closeModal();
+              EWE.doc.markDirty('Shape Color');
+            }
+          }
+        ]
+      });
+    }
+  }
+
+  /* ========================================================================
+     INTERACTIVE LINE STUDIO (Short / Medium / Full / Thick / Thin / Drag Move)
+     ======================================================================== */
+  function buildLineHtml(widthCss, thicknessPx, lineStyle, colorHex) {
+    var t = thicknessPx || 1.5;
+    var st = lineStyle || 'solid';
+    var col = colorHex || '#111827';
+    return (
+      '<div class="ewe-insert-obj ewe-line-box" contenteditable="false" data-obj-type="line" ' +
+      'data-thickness="' + t + '" data-line-style="' + st + '" data-color="' + col + '" data-rot="0" ' +
+      'style="width:' + widthCss + ';left:0px;top:0px;">' +
+        '<div class="ewe-line-bar" style="border-top:' + t + 'px ' + st + ' ' + col + ';"></div>' +
+      '</div>'
+    );
+  }
+
+  function applyLineStyle(lineBox) {
+    var t = Number(lineBox.dataset.thickness || 1.5);
+    var st = lineBox.dataset.lineStyle || 'solid';
+    var col = lineBox.dataset.color || '#111827';
+    var bar = lineBox.querySelector('.ewe-line-bar');
+    if (bar) {
+      bar.style.borderTop = t + 'px ' + st + ' ' + col;
+    }
+    var lbl = global.document.getElementById('lineThickLabel');
+    if (lbl) lbl.textContent = t + 'px';
+  }
+
+  function openLineModal() {
+    EWE.doc.saveSelection();
+    EWE.ui.openModal({
+      title: '― লাইন বসান (টেনে মুভ ও বড়-ছোট করা যাবে)',
+      html:
+        '<div class="modal-grid-2" style="margin-bottom:8px;">' +
+          '<div class="field-group"><label class="field-label">চিকন / মোটা (px)</label><input id="lnThickInp" class="form-input" type="number" min="0.5" max="12" step="0.5" value="1.5" /></div>' +
+          '<div class="field-group"><label class="field-label">রঙ</label><input id="lnColorInp" class="form-input" type="color" value="#111827" style="height:36px;padding:2px;" /></div>' +
+        '</div>' +
+        '<div class="modal-grid-2">' +
+          '<button class="btn ln-opt" data-w="80px" data-st="solid" type="button">ছোট লাইন (80px)</button>' +
+          '<button class="btn ln-opt" data-w="160px" data-st="solid" type="button">মাঝারি লাইন (160px)</button>' +
+          '<button class="btn ln-opt" data-w="100%" data-st="solid" type="button">সম্পূর্ণ প্রস্থ (100%)</button>' +
+          '<button class="btn ln-opt" data-w="140px" data-st="dashed" type="button">ড্যাশ লাইন (---)</button>' +
+          '<button class="btn ln-opt" data-w="100%" data-st="double" type="button" style="grid-column:1/-1;">ডাবল লাইন (═══)</button>' +
+        '</div>',
+      buttons: [{ label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }],
+      onMount: function (body) {
+        body.querySelectorAll('.ln-opt').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var t = Number(body.querySelector('#lnThickInp').value) || 1.5;
+            var st = b.dataset.st || 'solid';
+            if (st === 'double' && t < 3) t = 3;
+            var col = body.querySelector('#lnColorInp').value || '#111827';
+            var w = b.dataset.w;
+            EWE.ui.closeModal();
+            EWE.doc.insertHtmlAtCaret(buildLineHtml(w, t, st, col) + '<p><br></p>');
+          });
+        });
+      }
+    });
+  }
+
+  function handleLineAction(act) {
+    var box = state.activeObj;
+    if (!box || getObjType(box) !== 'line') return;
+    if (act === 'thin' || act === 'thick') {
+      var cur = Number(box.dataset.thickness || 1.5);
+      box.dataset.thickness = String(stepThickness(cur, act === 'thick' ? 1 : -1));
+      applyLineStyle(box);
+      EWE.doc.markDirty('Line Thickness');
+    } else if (act === 'style') {
+      var order = ['solid', 'dashed', 'dotted', 'double'];
+      var curSt = box.dataset.lineStyle || 'solid';
+      var nextSt = order[(order.indexOf(curSt) + 1) % order.length];
+      box.dataset.lineStyle = nextSt;
+      if (nextSt === 'double' && Number(box.dataset.thickness || 1.5) < 3) {
+        box.dataset.thickness = '3';
+      }
+      applyLineStyle(box);
+      EWE.doc.markDirty('Line Style');
+      EWE.ui.showToast('লাইন স্টাইল: ' + nextSt);
+    } else if (act === 'rotate') {
+      var rot = (Number(box.dataset.rot || 0) + 15) % 360;
+      box.dataset.rot = String(rot);
+      box.style.transform = 'rotate(' + rot + 'deg)';
+      EWE.doc.markDirty('Rotate Line');
+    } else if (act === 'float') {
+      toggleFloatObject(box);
+    } else if (act === 'dup') {
+      var clone = box.cloneNode(true);
+      clone.classList.remove('selected');
+      clone.querySelectorAll('.ewe-obj-handle').forEach(function (h) { h.remove(); });
+      clone.style.left = (parseFloat(box.style.left || '0') + 12) + 'px';
+      clone.style.top = (parseFloat(box.style.top || '0') + 12) + 'px';
+      box.parentNode.insertBefore(clone, box.nextSibling);
+      selectObject(clone);
+      EWE.doc.markDirty('Duplicate Line');
+    } else if (act === 'del') {
+      box.remove();
+      selectObject(null);
+      EWE.doc.markDirty('Delete Line');
+    }
+  }
+
+  /* ========================================================================
+     INTERACTIVE TEXTBOX & NOTICE BOX
+     ======================================================================== */
+  function applyBoxStyle(box) {
+    var bw = Number(box.dataset.borderW || 1.5);
+    var bc = box.dataset.borderColor || '#334155';
+    var bg = box.dataset.bgColor || '#ffffff';
+    box.style.border = bw <= 0 ? '1px dashed rgba(148,163,184,0.35)' : (bw + 'px solid ' + bc);
+    box.style.backgroundColor = bg;
+    var lbl = global.document.getElementById('boxThickLabel');
+    if (lbl) lbl.textContent = bw + 'px';
+  }
+
+  function handleBoxAction(act) {
+    var box = state.activeObj;
+    if (!box || getObjType(box) !== 'box') return;
+    if (act === 'thin' || act === 'thick') {
+      var cur = Number(box.dataset.borderW || 1.5);
+      var next = act === 'thick' ? Math.min(12, cur + 0.5) : Math.max(0, cur - 0.5);
+      box.dataset.borderW = String(Math.round(next * 2) / 2);
+      applyBoxStyle(box);
+      EWE.doc.markDirty('Box Border');
+    } else if (act === 'float') {
+      toggleFloatObject(box);
+    } else if (act === 'dup') {
+      var clone = box.cloneNode(true);
+      clone.classList.remove('selected');
+      clone.querySelectorAll('.ewe-obj-handle').forEach(function (h) { h.remove(); });
+      clone.style.left = (parseFloat(box.style.left || '0') + 14) + 'px';
+      clone.style.top = (parseFloat(box.style.top || '0') + 14) + 'px';
+      box.parentNode.insertBefore(clone, box.nextSibling);
+      selectObject(clone);
+      EWE.doc.markDirty('Duplicate Box');
+    } else if (act === 'del') {
+      box.remove();
+      selectObject(null);
+      EWE.doc.markDirty('Delete Box');
+    }
   }
 
   function openDrawingPad(isSignature) {
@@ -509,34 +968,6 @@
         global.addEventListener('pointerup', function () { drawing = false; });
         body.querySelector('#btnPadClear').addEventListener('click', function () {
           ctx.clearRect(0, 0, cv.width, cv.height);
-        });
-      }
-    });
-  }
-
-  /* ========================================================================
-     DIVIDER LINES, NOTICE BOX, DATE, LINK & BREAKS
-     ======================================================================== */
-  function openLineModal() {
-    EWE.doc.saveSelection();
-    EWE.ui.openModal({
-      title: '― Insert Divider Line',
-      html:
-        '<div class="modal-grid-2">' +
-          '<button class="btn ln-opt" data-w="35%" data-b="1px solid #111827" type="button">Short Line</button>' +
-          '<button class="btn ln-opt" data-w="65%" data-b="1.5px solid #111827" type="button">Medium Line</button>' +
-          '<button class="btn ln-opt" data-w="100%" data-b="1.5px solid #111827" type="button">Full Width</button>' +
-          '<button class="btn ln-opt" data-w="100%" data-b="4px double #111827" type="button">Double Line</button>' +
-        '</div>',
-      buttons: [{ label: 'Cancel', className: 'btn', onClick: EWE.ui.closeModal }],
-      onMount: function (body) {
-        body.querySelectorAll('.ln-opt').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var w = b.dataset.w;
-            var border = b.dataset.b;
-            EWE.ui.closeModal();
-            EWE.doc.insertHtmlAtCaret('<hr style="width:' + w + ';border:none;border-top:' + border + ';margin:10pt auto;" /><p><br></p>');
-          });
         });
       }
     });
@@ -602,27 +1033,37 @@
     var container = global.document.getElementById('pagesContainer');
     if (!container) return;
 
+    container.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.ewe-obj-handle')) return;
+      var obj = e.target.closest('.ewe-insert-obj, .ewe-image-wrap, .ewe-shape-box, .ewe-notice-box');
+      if (obj && obj.classList.contains('selected')) {
+        var tp = getObjType(obj);
+        if (tp === 'line' || tp === 'shape' || tp === 'image') {
+          startObjectDrag(e, obj, 'move');
+        }
+      }
+    });
+
     container.addEventListener('click', function (e) {
-      var imgWrap = e.target.closest('.ewe-image-wrap');
-      var shapeBox = e.target.closest('.ewe-shape-box');
+      if (e.target.closest('.ewe-obj-handle')) return;
+      var obj = e.target.closest('.ewe-insert-obj, .ewe-image-wrap, .ewe-shape-box, .ewe-notice-box');
       var td = e.target.closest('td, th');
 
-      container.querySelectorAll('.selected').forEach(function (el) { el.classList.remove('selected'); });
-      hideAllContextBars();
+      if (obj) {
+        selectObject(obj);
+        return;
+      }
 
-      if (imgWrap) {
-        state.activeImageWrap = imgWrap;
-        imgWrap.classList.add('selected');
-        global.document.getElementById('contextImageBar').hidden = false;
-      } else if (shapeBox) {
-        state.activeShapeBox = shapeBox;
-        shapeBox.classList.add('selected');
-        global.document.getElementById('contextShapeBar').hidden = false;
-      } else if (td) {
+      selectObject(null);
+      if (td) {
         state.activeCell = td;
         global.document.getElementById('contextTableBar').hidden = false;
       }
     });
+
+    global.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
+    global.addEventListener('pointerup', onGlobalPointerUp);
+    global.addEventListener('pointercancel', onGlobalPointerUp);
   }
 
   function init() {
@@ -639,11 +1080,19 @@
     byId('btnInsertSignature').addEventListener('click', function () { openDrawingPad(true); });
 
     byId('btnInsertTextBox').addEventListener('click', function () {
-      EWE.doc.insertHtmlAtCaret('<div style="border:1.5px solid #334155;padding:10px;margin:8pt 0;background:#ffffff;width:85%;">টেক্সট বক্সে লিখুন...</div><p><br></p>');
+      EWE.doc.insertHtmlAtCaret(
+        '<div class="ewe-insert-obj ewe-text-box" contenteditable="false" data-obj-type="box" data-border-w="1.5" data-border-color="#334155" data-bg-color="#ffffff" style="width:220px;left:0px;top:0px;">' +
+          '<div class="ewe-box-content" contenteditable="true" style="outline:none;min-height:24px;">টেক্সট বক্সে লিখুন...</div>' +
+        '</div><p><br></p>'
+      );
     });
     byId('btnInsertLine').addEventListener('click', openLineModal);
     byId('btnInsertNoticeBox').addEventListener('click', function () {
-      EWE.doc.insertHtmlAtCaret('<div class="ewe-notice-box"><strong>বিজ্ঞপ্তি / নোটিশ:</strong><br/>এখানে বিস্তারিত লিখুন...</div><p><br></p>');
+      EWE.doc.insertHtmlAtCaret(
+        '<div class="ewe-insert-obj ewe-notice-box" contenteditable="false" data-obj-type="box" data-border-w="1.5" data-border-color="#1e293b" data-bg-color="#f8fafc" style="width:100%;left:0px;top:0px;">' +
+          '<div class="ewe-box-content" contenteditable="true" style="outline:none;min-height:24px;"><strong>বিজ্ঞপ্তি / নোটিশ:</strong><br/>এখানে বিস্তারিত লিখুন...</div>' +
+        '</div><p><br></p>'
+      );
     });
     byId('btnInsertDate').addEventListener('click', openDateModal);
     byId('btnInsertLink').addEventListener('click', openLinkModal);
@@ -660,7 +1109,6 @@
       EWE.doc.insertHtmlAtCaret('<div style="break-before:column;-webkit-column-break-before:always;"></div><p><br></p>');
     });
 
-    // Context bars delegation
     byId('contextTableBar').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-tbl]');
       if (btn) handleTableAction(btn.dataset.tbl);
@@ -671,41 +1119,54 @@
     });
     byId('contextShapeBar').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-shp]');
-      if (!btn || !state.activeShapeBox) return;
-      var act = btn.dataset.shp;
-      if (act === 'rotate') {
-        var nextRot = (Number(state.activeShapeBox.dataset.rot || 0) + 15) % 360;
-        state.activeShapeBox.dataset.rot = String(nextRot);
-        state.activeShapeBox.style.transform = 'rotate(' + nextRot + 'deg)';
-      } else if (act === 'duplicate') {
-        var clone = state.activeShapeBox.cloneNode(true);
-        clone.classList.remove('selected');
-        state.activeShapeBox.parentNode.insertBefore(clone, state.activeShapeBox.nextSibling);
-      } else if (act === 'delete') {
-        state.activeShapeBox.remove();
-        hideAllContextBars();
-      } else if (act === 'edit') {
-        var svg = state.activeShapeBox.querySelector('svg');
-        if (svg) {
-          EWE.ui.openModal({
-            title: 'Shape Color & Size',
-            html:
-              '<div class="field-group"><label class="field-label">Scale (%)</label><input id="shpScale" type="range" min="40" max="220" value="100" /></div>',
-            buttons: [{ label: 'Done', className: 'btn btn-primary', onClick: EWE.ui.closeModal }],
-            onMount: function (b) {
-              b.querySelector('#shpScale').addEventListener('input', function (ev) {
-                svg.style.transform = 'scale(' + (Number(ev.target.value) / 100) + ')';
-              });
-            }
-          });
-        }
-      }
-      EWE.doc.markDirty('Shape Edit');
+      if (btn) handleShapeAction(btn.dataset.shp);
     });
+
+    if (byId('contextLineBar')) {
+      byId('contextLineBar').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-line]');
+        if (btn) handleLineAction(btn.dataset.line);
+      });
+    }
+    if (byId('inpLineColor')) {
+      byId('inpLineColor').addEventListener('input', function (e) {
+        if (state.activeObj && getObjType(state.activeObj) === 'line') {
+          state.activeObj.dataset.color = e.target.value;
+          applyLineStyle(state.activeObj);
+          EWE.doc.markDirty('Line Color');
+        }
+      });
+    }
+
+    if (byId('contextBoxBar')) {
+      byId('contextBoxBar').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-box]');
+        if (btn) handleBoxAction(btn.dataset.box);
+      });
+    }
+    if (byId('inpBoxBorderColor')) {
+      byId('inpBoxBorderColor').addEventListener('input', function (e) {
+        if (state.activeObj && getObjType(state.activeObj) === 'box') {
+          state.activeObj.dataset.borderColor = e.target.value;
+          applyBoxStyle(state.activeObj);
+          EWE.doc.markDirty('Box Border Color');
+        }
+      });
+    }
+    if (byId('inpBoxBgColor')) {
+      byId('inpBoxBgColor').addEventListener('input', function (e) {
+        if (state.activeObj && getObjType(state.activeObj) === 'box') {
+          state.activeObj.dataset.bgColor = e.target.value;
+          applyBoxStyle(state.activeObj);
+          EWE.doc.markDirty('Box BG Color');
+        }
+      });
+    }
   }
 
   EWE.insertTools = {
     init: init,
-    insertImageDataUrl: insertImageDataUrl
+    insertImageDataUrl: insertImageDataUrl,
+    selectObject: selectObject
   };
 })(window);
