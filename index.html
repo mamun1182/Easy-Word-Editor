@@ -141,41 +141,71 @@
         </nav>
 
         <div class="ribbon-panels">
-          <!-- TAB 1: COMPACT HOME -->
+          <!-- TAB 1: COMPACT HOME (Font -> Size -> BIU -> 4-Align -> List -> Color/Highlight -> Pinned Tools) -->
           <div id="tab-home" class="ribbon-panel ribbon-home-compact active" role="tabpanel">
-            <div class="tool-group size-stepper-group">
-              <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="লেখা ছোট করুন">A−</button>
-              <button id="btnFontSizePicker" class="tool-btn size-readout" type="button" title="ফন্ট সাইজ">14</button>
-              <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="লেখা বড় করুন">A+</button>
-            </div>
+            <div class="home-scroll-track">
+              <div class="tool-group">
+                <select id="selFontFamily" class="tool-select tool-select-home" aria-label="Font Family" title="ফন্ট নির্বাচন করুন">
+                  <option value="'Kalpurush', 'Noto Sans Bengali', sans-serif">Kalpurush</option>
+                  <option value="'Nikosh', 'Noto Serif Bengali', serif">Nikosh</option>
+                  <option value="'SolaimanLipi', 'Noto Sans Bengali', sans-serif">SolaimanLipi</option>
+                  <option value="'Siyam Rupali', 'Noto Sans Bengali', sans-serif">Siyam Rupali</option>
+                  <option value="'AdorshoLipi', 'Noto Sans Bengali', sans-serif">AdorshoLipi</option>
+                  <option value="'Noto Sans Bengali', sans-serif">Noto Sans Bengali</option>
+                  <option value="'Noto Serif Bengali', serif">Noto Serif Bengali</option>
+                  <option value="'Tiro Bangla', serif">Tiro Bangla</option>
+                  <option value="'Hind Siliguri', sans-serif">Hind Siliguri</option>
+                  <option value="'Tinos', 'Times New Roman', serif">Times New Roman</option>
+                  <option value="'Arimo', Arial, sans-serif">Arial</option>
+                  <option value="'Carlito', Calibri, sans-serif">Calibri</option>
+                  <option value="'Courgette', cursive">Courgette (Corsiva)</option>
+                  <option value="'EB Garamond', Garamond, serif">Garamond</option>
+                  <option value="'Courier New', monospace">Courier New</option>
+                  <option value="'Roboto', sans-serif">Roboto</option>
+                  <option value="'Open Sans', sans-serif">Open Sans</option>
+                  <option value="'Merriweather', serif">Merriweather</option>
+                </select>
+              </div>
 
-            <div class="tool-group">
-              <button id="btnBold" class="tool-btn" type="button" title="Bold"><b>B</b></button>
-              <button id="btnItalic" class="tool-btn" type="button" title="Italic"><i>I</i></button>
-              <button id="btnUnderline" class="tool-btn" type="button" title="Underline"><u>U</u></button>
-            </div>
+              <div class="tool-group size-stepper-group">
+                <button id="btnFontDec" class="tool-btn stepper-btn" type="button" title="লেখা ছোট করুন">A−</button>
+                <button id="btnFontSizePicker" class="tool-btn size-readout" type="button" title="ফন্ট সাইজ (8pt–72pt)">14</button>
+                <button id="btnFontInc" class="tool-btn stepper-btn" type="button" title="লেখা বড় করুন">A+</button>
+              </div>
 
-            <div class="tool-group">
-              <button id="btnAlignLeft" class="tool-btn" type="button" title="বামে">◧</button>
-              <button id="btnAlignCenter" class="tool-btn" type="button" title="মাঝে">◫</button>
-              <button id="btnAlignRight" class="tool-btn" type="button" title="ডানে">◨</button>
-            </div>
+              <div class="tool-group">
+                <button id="btnBold" class="tool-btn" type="button" title="Bold"><b>B</b></button>
+                <button id="btnItalic" class="tool-btn" type="button" title="Italic"><i>I</i></button>
+                <button id="btnUnderline" class="tool-btn" type="button" title="Underline"><u>U</u></button>
+              </div>
 
-            <div class="tool-group">
-              <button id="btnNumberList" class="tool-btn" type="button" title="নম্বর (১.২. / ক.খ. / 1.2.)">১.২</button>
-              <button id="btnBulletList" class="tool-btn" type="button" title="বুলেট">•</button>
-            </div>
+              <div class="tool-group">
+                <button id="btnAlignLeft" class="tool-btn" type="button" title="বামে (Left)">◧</button>
+                <button id="btnAlignCenter" class="tool-btn" type="button" title="মাঝে (Center)">◫</button>
+                <button id="btnAlignRight" class="tool-btn" type="button" title="ডানে (Right)">◨</button>
+                <button id="btnAlignJustify" class="tool-btn" type="button" title="দুই পাশে সমান (Justify)">☰</button>
+              </div>
 
-            <div class="tool-group">
-              <button id="btnTextColorMenu" class="tool-btn color-menu-btn" type="button" title="ফন্ট কালার প্যালেট (MS Word-এর মতো)">
-                <span class="font-color-a">A</span>
-                <span id="textColorBar" class="font-color-bar" style="background:#dc2626;"></span>
-              </button>
-              <button id="btnMultiColor" class="tool-btn" type="button" title="১৬ রঙের মাল্টিকালার টাইপিং / সিলেকশন">🌈</button>
+              <div class="tool-group">
+                <button id="btnNumberList" class="tool-btn" type="button" title="নম্বর (১.২. / ক.খ. / 1.2.)">১.২</button>
+                <button id="btnBulletList" class="tool-btn" type="button" title="বুলেট">•</button>
+              </div>
+
+              <div class="tool-group">
+                <button id="btnTextColorMenu" class="tool-btn color-menu-btn" type="button" title="ফন্ট কালার প্যালেট (MS Word-এর মতো)">
+                  <span class="font-color-a">A</span>
+                  <span id="textColorBar" class="font-color-bar" style="background:#dc2626;"></span>
+                </button>
+                <label class="color-tool" title="Text Highlight">
+                  <span class="color-label hi">ab</span>
+                  <input id="inpHighlightColor" type="color" value="#fef08a" />
+                </label>
+                <button id="btnMultiColor" class="tool-btn" type="button" title="১৬ রঙের মাল্টিকালার টাইপিং / সিলেকশন">🌈</button>
+              </div>
             </div>
 
             <div class="tool-group home-more-group">
-              <button id="btnHomeMore" class="tool-btn tool-btn-accent" type="button" title="বাকি ফন্ট ও টুলস দেখুন/লুকান">⋯</button>
+              <button id="btnHomeMore" class="tool-btn tool-btn-accent" type="button" title="বাকি টুলস দেখুন/লুকান">🧰 টুলস</button>
             </div>
           </div>
 
@@ -220,6 +250,7 @@
               <button id="btnEditFooter" class="tool-btn" type="button">📍 Footer</button>
               <button id="btnPageNumSetup" class="tool-btn tool-btn-accent" type="button">🔢 Page No.</button>
               <button id="btnLeftMarginNote" class="tool-btn" type="button">📝 Left Margin</button>
+              <button id="btnRightMarginNote" class="tool-btn" type="button">📝 Right Margin</button>
               <button id="btnHeaderFooterSetup" class="tool-btn" type="button">📑 H/F All</button>
             </div>
             <div class="tool-group">
@@ -293,48 +324,23 @@
           </div>
         </div>
 
-        <!-- Secondary Collapsible Home Tools Row (Hidden by default) -->
+        <!-- Secondary Collapsible Extra Tools Row (Hidden by default inside 🧰 টুলস) -->
         <div id="homeMoreRow" class="home-more-row" hidden>
           <div class="tool-group">
-            <label class="color-tool" title="Text Highlight">
-              <span class="color-label hi">ab</span>
-              <input id="inpHighlightColor" type="color" value="#fef08a" />
-            </label>
             <button id="btnClearFormat" class="tool-btn" type="button" title="সব স্টাইল/বোল্ড/আন্ডারলাইন মুছুন">Tx</button>
-            <select id="selFontFamily" class="tool-select" aria-label="Font Family">
-              <option value="'Kalpurush', 'Noto Sans Bengali', sans-serif">Kalpurush</option>
-              <option value="'Nikosh', 'Noto Serif Bengali', serif">Nikosh</option>
-              <option value="'SolaimanLipi', 'Noto Sans Bengali', sans-serif">SolaimanLipi</option>
-              <option value="'Siyam Rupali', 'Noto Sans Bengali', sans-serif">Siyam Rupali</option>
-              <option value="'AdorshoLipi', 'Noto Sans Bengali', sans-serif">AdorshoLipi</option>
-              <option value="'Noto Sans Bengali', sans-serif">Noto Sans Bengali</option>
-              <option value="'Noto Serif Bengali', serif">Noto Serif Bengali</option>
-              <option value="'Tiro Bangla', serif">Tiro Bangla</option>
-              <option value="'Hind Siliguri', sans-serif">Hind Siliguri</option>
-              <option value="'Tinos', 'Times New Roman', serif">Times New Roman</option>
-              <option value="'Arimo', Arial, sans-serif">Arial</option>
-              <option value="'Carlito', Calibri, sans-serif">Calibri</option>
-              <option value="'Courgette', cursive">Courgette (Corsiva)</option>
-              <option value="'EB Garamond', Garamond, serif">Garamond</option>
-              <option value="'Courier New', monospace">Courier New</option>
-              <option value="'Roboto', sans-serif">Roboto</option>
-              <option value="'Open Sans', sans-serif">Open Sans</option>
-              <option value="'Merriweather', serif">Merriweather</option>
-            </select>
-            <button id="btnOpenFontManager" class="tool-btn" type="button" title="ফন্ট ইনস্টল ও ম্যানেজার">+Font</button>
-          </div>
-
-          <div class="tool-group">
-            <button id="btnDoubleUnderline" class="tool-btn" type="button" title="Double Underline">U̲̲</button>
-            <button id="btnStrike" class="tool-btn" type="button" title="Strikethrough"><s>S</s></button>
-            <button id="btnSub" class="tool-btn" type="button" title="Subscript">X₂</button>
-            <button id="btnSuper" class="tool-btn" type="button" title="Superscript">X²</button>
-            <button id="btnAlignJustify" class="tool-btn" type="button" title="সমান (Justify)">☰</button>
-            <button id="btnChecklist" class="tool-btn" type="button" title="চেকলিস্ট">☑</button>
+            <button id="btnQuickTab" class="tool-btn" type="button" title="প্যারার শুরুতে ফাঁকা (Tab)">⇥ Tab</button>
+            <button id="btnQuickSelectAll" class="tool-btn" type="button" title="সব লেখা সিলেক্ট করুন">❐ সব সিলেক্ট</button>
+            <button id="btnQuickPaste" class="tool-btn" type="button" title="ক্লিপবোর্ড থেকে পেস্ট করুন">📋 পেস্ট</button>
           </div>
 
           <div class="tool-group">
             <button id="btnOpenWordArt" class="tool-btn tool-btn-accent" type="button" title="স্টাইল বেছে সরাসরি পেজে টাইপ করুন">✨ WordArt</button>
+            <button id="btnLineSpacing" class="tool-btn" type="button" title="লাইন স্পেস (০ থেকে ৩.০)">↕ Line Space</button>
+            <button id="btnDoubleUnderline" class="tool-btn" type="button" title="Double Underline">U̲̲</button>
+            <button id="btnStrike" class="tool-btn" type="button" title="Strikethrough"><s>S</s></button>
+            <button id="btnSub" class="tool-btn" type="button" title="Subscript">X₂</button>
+            <button id="btnSuper" class="tool-btn" type="button" title="Superscript">X²</button>
+            <button id="btnChecklist" class="tool-btn" type="button" title="চেকলিস্ট">☑</button>
             <button id="btnChangeCase" class="tool-btn" type="button" title="Change Case">Aa</button>
           </div>
 
@@ -347,12 +353,12 @@
               <option value="h2">Heading 2</option>
               <option value="h3">Heading 3</option>
             </select>
-            <button id="btnLineSpacing" class="tool-btn" type="button" title="লাইন স্পেস (০ থেকে ৩.০)">↕ Line Space</button>
             <button id="btnOutdent" class="tool-btn" type="button" title="Decrease Indent">⇤</button>
             <button id="btnIndent" class="tool-btn" type="button" title="Increase Indent">⇥</button>
             <button id="btnIndentModal" class="tool-btn" type="button" title="First Line &amp; Tab Stop">Tab/Indent</button>
             <button id="btnTextDir" class="tool-btn" type="button" title="Text Direction LTR/RTL">⇄ Dir</button>
             <button id="btnConvertDigits" class="tool-btn" type="button" title="বাংলা-ইংরেজি সংখ্যা রূপান্তর">123↔১২৩</button>
+            <button id="btnOpenFontManager" class="tool-btn" type="button" title="ফন্ট ইনস্টল ও ম্যানেজার">+Font</button>
           </div>
         </div>
       </div>
@@ -360,9 +366,9 @@
       <!-- Contextual Header/Footer Alignment Bar -->
       <div id="contextHfBar" class="context-bar glass-panel" hidden>
         <span id="hfContextLabel" class="ctx-label">Header/Footer:</span>
-        <button data-hf-focus="left" class="tool-btn" type="button">◧ বামে লিখুন</button>
-        <button data-hf-focus="center" class="tool-btn" type="button">◫ মাঝে লিখুন</button>
-        <button data-hf-focus="right" class="tool-btn" type="button">◨ ডানে লিখুন</button>
+        <button data-hf-focus="left" class="tool-btn" type="button">◧ বামে</button>
+        <button data-hf-focus="center" class="tool-btn" type="button">◫ মাঝে</button>
+        <button data-hf-focus="right" class="tool-btn" type="button">◨ ডানে</button>
         <button id="btnHfDone" class="tool-btn tool-btn-accent" type="button">✓ Done</button>
       </div>
 
@@ -440,6 +446,7 @@
         <button id="sqAlignLeft" class="tool-btn" type="button" title="বামে">◧</button>
         <button id="sqAlignCenter" class="tool-btn" type="button" title="মাঝে">◫</button>
         <button id="sqAlignRight" class="tool-btn" type="button" title="ডানে">◨</button>
+        <button id="sqAlignJustify" class="tool-btn" type="button" title="সমান (Justify)">☰</button>
         <button id="sqTextColorBtn" class="tool-btn color-menu-btn" type="button" title="ফন্ট কালার">
           <span class="font-color-a">A</span>
           <span id="sqColorBar" class="font-color-bar" style="background:#dc2626;"></span>
@@ -449,7 +456,8 @@
         <button id="sqCut" class="tool-btn" type="button" title="Cut">✂</button>
         <button id="sqCopy" class="tool-btn" type="button" title="Copy">⧉</button>
         <button id="sqPaste" class="tool-btn" type="button" title="Paste">📋</button>
-        <button id="sqToggleGoogleBar" class="tool-btn btn-danger-soft" type="button" title="গুগলের কপি/কাট বার বন্ধ বা চালু করুন">✕ বার</button>
+        <button id="sqSelectAll" class="tool-btn" type="button" title="সব লেখা সিলেক্ট">❐ সব</button>
+        <button id="sqToggleGoogleBar" class="tool-btn active" type="button" title="গুগলের কপি/কাট বার বন্ধ বা চালু করুন">✓ বার বন্ধ</button>
         <button id="sqClose" class="tool-btn" type="button" title="এই বার লুকান">▾</button>
       </div>
 
@@ -770,7 +778,7 @@
           </label>
           <label class="setting-row">
             <span>লেখা সিলেক্ট করলে গুগলের Copy/Cut বার বন্ধ রাখুন</span>
-            <input id="setHideGoogleSelBar" type="checkbox" />
+            <input id="setHideGoogleSelBar" type="checkbox" checked />
           </label>
           <label class="setting-row">
             <span>টাইপ করার সময় মার্জিন গাইড অটো-হাইড</span>
