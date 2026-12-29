@@ -24,7 +24,7 @@
   --paper-bg: #ffffff;
   --paper-text: #111827;
   --workspace-bg: #262932;
-  --doc-lh: 1.15;
+  --doc-lh: 1.0;
   --p-before: 0pt;
   --p-after: 0pt;
 }
@@ -326,7 +326,7 @@ body[data-editor-mode="mobile"] .doc-page:last-child {
   flex: 1 0 auto;
 }
 body[data-editor-mode="mobile"] .doc-page-body {
-  line-height: var(--doc-lh, 1.15);
+  line-height: var(--doc-lh, 1.0);
   flex: 1;
   min-height: 280px;
 }
@@ -367,25 +367,25 @@ body.is-typing .margin-handle { opacity: 0 !important; }
 
 /* Left & Right Margin Notes — Transparent (inherits exact page color), always writable */
 .doc-left-margin-note {
-  position: absolute; left: 2mm; padding: 3px 3px; font-size: 10pt; line-height: 1.3; color: inherit;
+  position: absolute; left: 2mm; padding: 3px 3px; font-size: 10pt; line-height: 1.25; color: inherit;
   border: none; background: transparent;
   outline: none; z-index: 6; overflow-wrap: break-word; word-break: break-word;
   user-select: text; -webkit-user-select: text; min-height: 36px; cursor: text;
 }
 .doc-right-margin-note {
-  position: absolute; right: 2mm; padding: 3px 3px; font-size: 10pt; line-height: 1.3; color: inherit;
+  position: absolute; right: 2mm; padding: 3px 3px; font-size: 10pt; line-height: 1.25; color: inherit;
   border: none; background: transparent;
   outline: none; z-index: 6; overflow-wrap: break-word; word-break: break-word;
   user-select: text; -webkit-user-select: text; min-height: 36px; cursor: text;
 }
 
 body[data-editor-mode="mobile"] .doc-left-margin-note {
-  position: static; width: 100% !important; margin-bottom: 8px; padding: 4px 6px;
-  border-left: 2px dashed rgba(100, 116, 139, 0.4); background: transparent; min-height: 20px;
+  position: static; width: 100% !important; margin-bottom: 6px; padding: 3px 6px;
+  border-left: 2px dashed rgba(100, 116, 139, 0.4); background: transparent; min-height: 18px;
 }
 body[data-editor-mode="mobile"] .doc-right-margin-note {
-  position: static; width: 100% !important; margin-top: 8px; padding: 4px 6px;
-  border-right: 2px dashed rgba(100, 116, 139, 0.4); background: transparent; min-height: 20px;
+  position: static; width: 100% !important; margin-top: 6px; padding: 3px 6px;
+  border-right: 2px dashed rgba(100, 116, 139, 0.4); background: transparent; min-height: 18px;
 }
 body[data-editor-mode="mobile"] .doc-left-margin-note:empty,
 body[data-editor-mode="mobile"] .doc-right-margin-note:empty {
@@ -394,7 +394,7 @@ body[data-editor-mode="mobile"] .doc-right-margin-note:empty {
 
 .doc-stamp-gap { width: 100%; border-bottom: 1px dashed rgba(180, 83, 9, 0.35); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 10px; color: rgba(180, 83, 9, 0.7); pointer-events: none; }
 
-.doc-page-body { position: relative; z-index: 4; outline: none; word-break: break-word; overflow-wrap: anywhere; color: inherit; min-height: 40px; line-height: var(--doc-lh, 1.15); user-select: text; -webkit-user-select: text; }
+.doc-page-body { position: relative; z-index: 4; outline: none; word-break: break-word; overflow-wrap: anywhere; color: inherit; min-height: 40px; line-height: var(--doc-lh, 1.0); user-select: text; -webkit-user-select: text; }
 .doc-page-body.page-locked { background: rgba(243, 244, 246, 0.55); cursor: not-allowed; }
 .page-lock-badge { position: absolute; top: 4px; right: 8px; z-index: 12; background: #1e293b; color: #fbbf24; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
 
@@ -402,7 +402,12 @@ body[data-editor-mode="mobile"] .doc-right-margin-note:empty {
 .doc-page-body.cols-3 { column-count: 3; }
 .doc-page-body.cols-divider { column-rule: 1px solid #9ca3af; }
 
-.doc-page-body p, .doc-page-body h1, .doc-page-body h2, .doc-page-body h3 { margin-top: var(--p-before, 0pt); margin-bottom: var(--p-after, 0pt); }
+.doc-page-body p, .doc-page-body div:not(.ewe-insert-obj), .doc-page-body h1, .doc-page-body h2, .doc-page-body h3 {
+  margin-top: var(--p-before, 0pt);
+  margin-bottom: var(--p-after, 0pt);
+  line-height: inherit;
+}
+.doc-page-body span { line-height: inherit; }
 .doc-page-body ol, .doc-page-body ul { margin: 2pt 0; padding-left: 28px; }
 .doc-page-body table { width: 100%; max-width: 100%; border-collapse: collapse; table-layout: fixed; margin: 4pt 0; }
 .doc-page-body td, .doc-page-body th { border: 1px solid #374151; padding: 5px 6px; vertical-align: top; word-wrap: break-word; overflow-wrap: anywhere; }
