@@ -1,6 +1,6 @@
 /* ==========================================================================
-   EASY WORD EDITOR - Page Setup, 6-Position Page Numbers,
-   Header/Footer Toggle, Page Color & Watermark
+   EASY WORD EDITOR - Page Setup, Separate Inch/cm/mm Margin Studio,
+   6-Position Page Numbers, Header/Footer Toggle, Page Color & Watermark
    Shared Namespace: window.EWE.layout
    ========================================================================== */
 (function (global) {
@@ -9,9 +9,9 @@
   var EWE = (global.EWE = global.EWE || {});
 
   function toUnit(mm, unit) {
-    if (unit === 'cm') return Number((mm / 10).toFixed(2));
-    if (unit === 'in') return Number((mm / 25.4).toFixed(2));
-    return Number(Number(mm).toFixed(1));
+    if (unit === 'cm') return Number((Number(mm || 0) / 10).toFixed(2));
+    if (unit === 'in') return Number((Number(mm || 0) / 25.4).toFixed(2));
+    return Number(Number(mm || 0).toFixed(1));
   }
 
   function fromUnit(val, unit) {
@@ -19,6 +19,23 @@
     if (unit === 'cm') return Number((num * 10).toFixed(1));
     if (unit === 'in') return Number((num * 25.4).toFixed(1));
     return Number(num.toFixed(1));
+  }
+
+  function formatMarginVal(mm, unit) {
+    var v = toUnit(mm, unit);
+    if (unit === 'in') return v.toFixed(2) + '"';
+    if (unit === 'cm') return v.toFixed(2) + ' cm';
+    return v.toFixed(1) + ' mm';
+  }
+
+  function syncRulerUnit(unit) {
+    if ((unit === 'cm' || unit === 'in') && EWE.app && EWE.app.getSettings) {
+      var st = EWE.app.getSettings();
+      st.rulerUnit = unit;
+      var ruBtn = global.document.getElementById('btnToggleRulerUnit');
+      if (ruBtn) ruBtn.textContent = unit === 'cm' ? 'cm / in' : 'in / cm';
+      if (EWE.storage) EWE.storage.saveSettings(st);
+    }
   }
 
   function syncUiFromDoc() {
@@ -122,10 +139,10 @@
   function openPageSetupModal() {
     var doc = EWE.doc.getCurrent();
     var ps = doc.pageSetup;
-    var unit = ps.margins.unit || 'mm';
+    var activeUnit = ps.margins.unit || 'in';
 
     EWE.ui.openModal({
-      title: '📄 Page Setup (0mm মার্জিনসহ)',
+      title: '📄 Page Setup (ইঞ্চি / সেন্টিমিটার / mm)',
       html:
         '<div class="modal-grid-2">' +
           '<div class="field-group"><label class="field-label">Paper Size</label>' +
@@ -146,37 +163,38 @@
           '<div class="field-group"><label class="field-label">Width (mm)</label><input id="psW" class="form-input" type="number" step="0.1" value="' + ps.widthMm + '" /></div>' +
           '<div class="field-group"><label class="field-label">Height (mm)</label><input id="psH" class="form-input" type="number" step="0.1" value="' + ps.heightMm + '" /></div>' +
         '</div>' +
-        '<div class="field-group"><label class="field-label">Margin Unit</label>' +
-          '<select id="psUnit" class="form-select">' +
-            '<option value="mm"' + (unit === 'mm' ? ' selected' : '') + '>Millimeters (mm)</option>' +
-            '<option value="cm"' + (unit === 'cm' ? ' selected' : '') + '>Centimeters (cm)</option>' +
-            '<option value="in"' + (unit === 'in' ? ' selected' : '') + '>Inches (in)</option>' +
-          '</select>' +
+        '<div class="field-group">' +
+          '<label class="field-label">মার্জিনের একক বেছে নিন (Unit):</label>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+            '<button type="button" class="btn btn-sm ps-unit-btn' + (activeUnit === 'in' ? ' btn-primary' : '') + '" data-u="in">📏 ইঞ্চি (Inch)</button>' +
+            '<button type="button" class="btn btn-sm ps-unit-btn' + (activeUnit === 'cm' ? ' btn-primary' : '') + '" data-u="cm">📐 সেন্টিমিটার (cm)</button>' +
+            '<button type="button" class="btn btn-sm ps-unit-btn' + (activeUnit === 'mm' ? ' btn-primary' : '') + '" data-u="mm">mm</button>' +
+          '</div>' +
         '</div>' +
         '<div class="modal-grid-2">' +
-          '<div class="field-group"><label class="field-label">Top (0 পর্যন্ত)</label><input id="psMT" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.top, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Bottom (0 পর্যন্ত)</label><input id="psMB" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.bottom, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Left (0 পর্যন্ত)</label><input id="psML" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.left, unit) + '" /></div>' +
-          '<div class="field-group"><label class="field-label">Right (0 পর্যন্ত)</label><input id="psMR" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.right, unit) + '" /></div>' +
+          '<div class="field-group"><label id="psLblT" class="field-label">Top (' + activeUnit + ')</label><input id="psMT" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(ps.margins.top, activeUnit) + '" /></div>' +
+          '<div class="field-group"><label id="psLblB" class="field-label">Bottom (' + activeUnit + ')</label><input id="psMB" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(ps.margins.bottom, activeUnit) + '" /></div>' +
+          '<div class="field-group"><label id="psLblL" class="field-label">Left (' + activeUnit + ')</label><input id="psML" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(ps.margins.left, activeUnit) + '" /></div>' +
+          '<div class="field-group"><label id="psLblR" class="field-label">Right (' + activeUnit + ')</label><input id="psMR" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(ps.margins.right, activeUnit) + '" /></div>' +
         '</div>' +
-        '<div class="field-group"><label class="field-label">Binding Gutter</label><input id="psMG" class="form-input" type="number" min="0" step="0.1" value="' + toUnit(ps.margins.gutter || 0, unit) + '" /></div>',
+        '<div class="field-group"><label id="psLblG" class="field-label">Binding Gutter (' + activeUnit + ')</label><input id="psMG" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(ps.margins.gutter || 0, activeUnit) + '" /></div>',
       buttons: [
         {
           label: 'Apply Page Setup',
           className: 'btn btn-primary',
           onClick: function () {
-            var u = global.document.getElementById('psUnit').value;
             ps.paper = global.document.getElementById('psPaper').value;
             ps.orientation = global.document.getElementById('psOri').value;
             ps.widthMm = Number(global.document.getElementById('psW').value) || 210;
             ps.heightMm = Number(global.document.getElementById('psH').value) || 297;
-            ps.margins.unit = u;
-            ps.margins.top = fromUnit(global.document.getElementById('psMT').value, u);
-            ps.margins.bottom = fromUnit(global.document.getElementById('psMB').value, u);
-            ps.margins.left = fromUnit(global.document.getElementById('psML').value, u);
-            ps.margins.right = fromUnit(global.document.getElementById('psMR').value, u);
-            ps.margins.gutter = fromUnit(global.document.getElementById('psMG').value, u);
+            ps.margins.unit = activeUnit;
+            ps.margins.top = fromUnit(global.document.getElementById('psMT').value, activeUnit);
+            ps.margins.bottom = fromUnit(global.document.getElementById('psMB').value, activeUnit);
+            ps.margins.left = fromUnit(global.document.getElementById('psML').value, activeUnit);
+            ps.margins.right = fromUnit(global.document.getElementById('psMR').value, activeUnit);
+            ps.margins.gutter = fromUnit(global.document.getElementById('psMG').value, activeUnit);
 
+            syncRulerUnit(activeUnit);
             EWE.ui.closeModal();
             syncUiFromDoc();
             EWE.doc.markDirty('Page Setup');
@@ -194,35 +212,132 @@
             body.querySelector('#psH').value = dim.heightMm;
           }
         });
+
+        body.querySelectorAll('.ps-unit-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var nextU = btn.dataset.u;
+            if (nextU === activeUnit) return;
+            var ids = ['#psMT', '#psMB', '#psML', '#psMR', '#psMG'];
+            ids.forEach(function (id) {
+              var inp = body.querySelector(id);
+              if (!inp) return;
+              var mmVal = fromUnit(inp.value, activeUnit);
+              inp.value = toUnit(mmVal, nextU);
+            });
+            activeUnit = nextU;
+            body.querySelector('#psLblT').textContent = 'Top (' + activeUnit + ')';
+            body.querySelector('#psLblB').textContent = 'Bottom (' + activeUnit + ')';
+            body.querySelector('#psLblL').textContent = 'Left (' + activeUnit + ')';
+            body.querySelector('#psLblR').textContent = 'Right (' + activeUnit + ')';
+            body.querySelector('#psLblG').textContent = 'Binding Gutter (' + activeUnit + ')';
+            body.querySelectorAll('.ps-unit-btn').forEach(function (b) {
+              b.classList.toggle('btn-primary', b === btn);
+            });
+          });
+        });
       }
     });
   }
 
   function openMarginPresetsModal() {
+    var m = EWE.doc.getCurrent().pageSetup.margins;
+    var activeUnit = m.unit || 'in';
+
     var presets = [
-      ['Zero Margin (0 mm — চারদিক)', 0, 0, 0, 0],
-      ['Normal (1 inch / 25.4 mm)', 25.4, 25.4, 25.4, 25.4],
-      ['Narrow (12.7 mm)', 12.7, 12.7, 12.7, 12.7],
-      ['Moderate (25.4 / 19 mm)', 25.4, 25.4, 19.0, 19.0],
-      ['Wide Left Margin (বাম 38 mm)', 20.0, 25.4, 38.0, 20.0]
+      { title: 'Zero Margin (চারদিক ০)', t: 0, b: 0, l: 0, r: 0 },
+      { title: 'Normal (সাধারণ)', t: 25.4, b: 25.4, l: 25.4, r: 25.4 },
+      { title: 'Narrow (চিকন)', t: 12.7, b: 12.7, l: 12.7, r: 12.7 },
+      { title: 'Moderate (মাঝারি)', t: 25.4, b: 25.4, l: 19.05, r: 19.05 },
+      { title: 'Wide Left (বামে বেশি)', t: 20.3, b: 25.4, l: 38.1, r: 20.3 }
     ];
-    var html = presets.map(function (p, i) {
-      return '<button type="button" class="btn m-preset" data-i="' + i + '" style="justify-content:flex-start;">' + p[0] + '</button>';
-    }).join('');
+
     EWE.ui.openModal({
-      title: '📏 Margin Presets',
-      html: '<div style="display:flex;flex-direction:column;gap:8px;">' + html + '</div>',
-      buttons: [{ label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }],
-      onMount: function (body) {
-        body.querySelectorAll('.m-preset').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var p = presets[Number(b.dataset.i)];
-            var m = EWE.doc.getCurrent().pageSetup.margins;
-            m.top = p[1]; m.bottom = p[2]; m.left = p[3]; m.right = p[4];
+      title: '📏 Margins (ইঞ্চি / সেন্টিমিটার)',
+      html:
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+          '<button type="button" class="btn btn-sm m-unit-btn' + (activeUnit === 'in' ? ' btn-primary' : '') + '" data-u="in">📏 ইঞ্চি (Inch)</button>' +
+          '<button type="button" class="btn btn-sm m-unit-btn' + (activeUnit === 'cm' ? ' btn-primary' : '') + '" data-u="cm">📐 সেন্টিমিটার (cm)</button>' +
+          '<button type="button" class="btn btn-sm m-unit-btn' + (activeUnit === 'mm' ? ' btn-primary' : '') + '" data-u="mm">mm</button>' +
+        '</div>' +
+        '<div id="marginPresetList" style="display:flex;flex-direction:column;gap:6px;"></div>' +
+        '<div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;">' +
+          '<div id="mCustomTitle" class="field-label" style="margin-bottom:6px;font-weight:600;">কাস্টম মার্জিন (' + activeUnit + '):</div>' +
+          '<div class="modal-grid-2">' +
+            '<div class="field-group"><label id="mLblT" class="field-label">Top (' + activeUnit + ')</label><input id="mCusT" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(m.top, activeUnit) + '" /></div>' +
+            '<div class="field-group"><label id="mLblB" class="field-label">Bottom (' + activeUnit + ')</label><input id="mCusB" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(m.bottom, activeUnit) + '" /></div>' +
+            '<div class="field-group"><label id="mLblL" class="field-label">Left (' + activeUnit + ')</label><input id="mCusL" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(m.left, activeUnit) + '" /></div>' +
+            '<div class="field-group"><label id="mLblR" class="field-label">Right (' + activeUnit + ')</label><input id="mCusR" class="form-input" type="number" min="0" step="0.05" value="' + toUnit(m.right, activeUnit) + '" /></div>' +
+          '</div>' +
+        '</div>',
+      buttons: [
+        {
+          label: 'Apply Custom',
+          className: 'btn btn-primary',
+          onClick: function () {
+            m.unit = activeUnit;
+            m.top = fromUnit(global.document.getElementById('mCusT').value, activeUnit);
+            m.bottom = fromUnit(global.document.getElementById('mCusB').value, activeUnit);
+            m.left = fromUnit(global.document.getElementById('mCusL').value, activeUnit);
+            m.right = fromUnit(global.document.getElementById('mCusR').value, activeUnit);
+            syncRulerUnit(activeUnit);
             EWE.ui.closeModal();
-            EWE.doc.markDirty('Margin Preset');
+            EWE.doc.markDirty('Custom Margin');
             if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
             else EWE.pagination.renderDocument(false);
+          }
+        },
+        { label: 'Close', className: 'btn', onClick: EWE.ui.closeModal }
+      ],
+      onMount: function (body) {
+        var listEl = body.querySelector('#marginPresetList');
+
+        var renderPresets = function () {
+          listEl.innerHTML = '';
+          presets.forEach(function (p) {
+            var btn = global.document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-sm';
+            btn.style.justifyContent = 'space-between';
+            btn.innerHTML =
+              '<span>' + p.title + '</span>' +
+              '<span style="color:#93c5fd;font-size:11px;">' +
+                formatMarginVal(p.t, activeUnit) + ' / ' + formatMarginVal(p.l, activeUnit) +
+              '</span>';
+            btn.addEventListener('click', function () {
+              m.unit = activeUnit;
+              m.top = p.t; m.bottom = p.b; m.left = p.l; m.right = p.r;
+              syncRulerUnit(activeUnit);
+              EWE.ui.closeModal();
+              EWE.doc.markDirty('Margin Preset');
+              if (EWE.pagination.getMode() !== 'print') EWE.pagination.setMode('print');
+              else EWE.pagination.renderDocument(false);
+            });
+            listEl.appendChild(btn);
+          });
+        };
+
+        renderPresets();
+
+        body.querySelectorAll('.m-unit-btn').forEach(function (uBtn) {
+          uBtn.addEventListener('click', function () {
+            var nextU = uBtn.dataset.u;
+            if (nextU === activeUnit) return;
+            ['#mCusT', '#mCusB', '#mCusL', '#mCusR'].forEach(function (id) {
+              var inp = body.querySelector(id);
+              if (!inp) return;
+              var mm = fromUnit(inp.value, activeUnit);
+              inp.value = toUnit(mm, nextU);
+            });
+            activeUnit = nextU;
+            body.querySelector('#mCustomTitle').textContent = 'কাস্টম মার্জিন (' + activeUnit + '):';
+            body.querySelector('#mLblT').textContent = 'Top (' + activeUnit + ')';
+            body.querySelector('#mLblB').textContent = 'Bottom (' + activeUnit + ')';
+            body.querySelector('#mLblL').textContent = 'Left (' + activeUnit + ')';
+            body.querySelector('#mLblR').textContent = 'Right (' + activeUnit + ')';
+            body.querySelectorAll('.m-unit-btn').forEach(function (x) {
+              x.classList.toggle('btn-primary', x === uBtn);
+            });
+            renderPresets();
           });
         });
       }
