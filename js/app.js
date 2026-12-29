@@ -280,8 +280,8 @@
     var titleInput = global.document.getElementById('docTitleInput');
     if (titleInput) titleInput.value = doc.title || 'Untitled Document';
 
-    var szReadout = global.document.getElementById('btnFontSizePicker');
-    if (szReadout) szReadout.textContent = String(doc.defaultFontSizePt || 14);
+    var selSize = global.document.getElementById('selFontSize');
+    if (selSize) selSize.value = String(doc.defaultFontSizePt || 14);
     var fontSel = global.document.getElementById('selFontFamily');
     if (fontSel && doc.defaultFont) fontSel.value = doc.defaultFont;
 
@@ -343,6 +343,9 @@
   }
 
   function saveNow() {
+    if (EWE.insertTools && typeof EWE.insertTools.selectObject === 'function') {
+      EWE.insertTools.selectObject(null);
+    }
     var doc = EWE.doc.getCurrent();
     EWE.doc.syncFromDom();
     return EWE.storage.saveDocument(doc).then(function () {
@@ -353,6 +356,9 @@
   }
 
   function openSaveFormatModal() {
+    if (EWE.insertTools && typeof EWE.insertTools.selectObject === 'function') {
+      EWE.insertTools.selectObject(null);
+    }
     var doc = EWE.doc.getCurrent();
     var curTitle = (global.document.getElementById('docTitleInput').value || doc.title || 'Untitled Document').trim();
 
@@ -688,7 +694,9 @@
       if (!(e.ctrlKey || e.metaKey)) return;
 
       var k = e.key.toLowerCase();
-      if (k === 's') { e.preventDefault(); saveNow(); }
+      if (k === 's' && !e.shiftKey) { e.preventDefault(); saveNow(); }
+      else if (k === 's' && e.shiftKey && EWE.formatting) { e.preventDefault(); EWE.formatting.stepFontSize(-1); }
+      else if (k === 'l' && e.shiftKey && EWE.formatting) { e.preventDefault(); EWE.formatting.stepFontSize(1); }
       else if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (EWE.doc.undo()) EWE.pagination.renderDocument(false); }
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (EWE.doc.redo()) EWE.pagination.renderDocument(false); }
       else if (e.key === ']' && EWE.formatting) { e.preventDefault(); EWE.formatting.stepFontSize(1); }
