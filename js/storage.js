@@ -15,7 +15,7 @@
     theme: 'graphite',
     defaultIme: 'system', // 'system' | 'avro'
     avroDigits: true,
-    hideGoogleSelBar: false,
+    hideGoogleSelBar: true,
     autoHideGuides: true,
     autoFocusTyping: false,
     defaultFont: "'Kalpurush', 'Noto Sans Bengali', sans-serif",
