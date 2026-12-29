@@ -429,6 +429,7 @@ jobs:
           import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.database.Cursor;
+          import android.graphics.Rect;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
@@ -440,6 +441,9 @@ jobs:
           import android.speech.RecognizerIntent;
           import android.util.Base64;
           import android.view.ActionMode;
+          import android.view.Menu;
+          import android.view.MenuItem;
+          import android.view.View;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -466,7 +470,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
 
               private static final String APP_FOLDER_NAME = "EASY WORD EDITOR";
-              private boolean hideGoogleSelectionBar = false;
+              private boolean hideGoogleSelectionBar = true;
               private ActionMode activeActionMode = null;
 
               private final ActivityResultLauncher<Intent> voiceLauncher =
@@ -503,6 +507,82 @@ jobs:
                       settings.setAllowContentAccess(true);
                       webView.addJavascriptInterface(new AndroidOfficeBridge(this), "AndroidOffice");
                   }
+              }
+
+              @Override
+              public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+                  if (callback == null) {
+                      return super.onWindowStartingActionMode(callback, type);
+                  }
+                  ActionMode.Callback wrapped;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && callback instanceof ActionMode.Callback2) {
+                      final ActionMode.Callback2 cb2 = (ActionMode.Callback2) callback;
+                      wrapped = new ActionMode.Callback2() {
+                          @Override
+                          public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                              boolean ok = cb2.onCreateActionMode(mode, menu);
+                              if (hideGoogleSelectionBar && menu != null) {
+                                  menu.clear();
+                              }
+                              return ok;
+                          }
+
+                          @Override
+                          public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                              boolean ok = cb2.onPrepareActionMode(mode, menu);
+                              if (hideGoogleSelectionBar && menu != null) {
+                                  menu.clear();
+                              }
+                              return ok;
+                          }
+
+                          @Override
+                          public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                              return cb2.onActionItemClicked(mode, item);
+                          }
+
+                          @Override
+                          public void onDestroyActionMode(ActionMode mode) {
+                              cb2.onDestroyActionMode(mode);
+                          }
+
+                          @Override
+                          public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+                              cb2.onGetContentRect(mode, view, outRect);
+                          }
+                      };
+                  } else {
+                      wrapped = new ActionMode.Callback() {
+                          @Override
+                          public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                              boolean ok = callback.onCreateActionMode(mode, menu);
+                              if (hideGoogleSelectionBar && menu != null) {
+                                  menu.clear();
+                              }
+                              return ok;
+                          }
+
+                          @Override
+                          public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                              boolean ok = callback.onPrepareActionMode(mode, menu);
+                              if (hideGoogleSelectionBar && menu != null) {
+                                  menu.clear();
+                              }
+                              return ok;
+                          }
+
+                          @Override
+                          public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                              return callback.onActionItemClicked(mode, item);
+                          }
+
+                          @Override
+                          public void onDestroyActionMode(ActionMode mode) {
+                              callback.onDestroyActionMode(mode);
+                          }
+                      };
+                  }
+                  return super.onWindowStartingActionMode(wrapped, type);
               }
 
               @Override
@@ -606,12 +686,12 @@ jobs:
                   public void setHideSelectionBar(boolean hide) {
                       hideGoogleSelectionBar = hide;
                       runOnUiThread(() -> {
-                          if (hide && activeActionMode != null) {
+                          if (activeActionMode != null) {
                               try {
-                                  if (activeActionMode.getMenu() != null) {
+                                  if (hide && activeActionMode.getMenu() != null) {
                                       activeActionMode.getMenu().clear();
                                   }
-                                  activeActionMode.finish();
+                                  activeActionMode.invalidate();
                               } catch (Exception ignored) {}
                           }
                       });
@@ -625,7 +705,7 @@ jobs:
                                   if (activeActionMode.getMenu() != null) {
                                       activeActionMode.getMenu().clear();
                                   }
-                                  activeActionMode.finish();
+                                  activeActionMode.invalidate();
                               } catch (Exception ignored) {}
                           }
                       });
